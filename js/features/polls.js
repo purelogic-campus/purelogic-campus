@@ -44,11 +44,11 @@ let pollRealtimeChannel = null;
 
 function escapeHtml(str) {
     return String(str || '')
-        .replace(/&/g, '&')
-        .replace(/</g, '<')
-        .replace(/>/g, '>')
-        .replace(/"/g, '"')
-        .replace(/'/g, ''');
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 }
 
 function canUseNetwork() {
@@ -277,6 +277,42 @@ export async function attachPollIfEnabledOnPostPublish(targetId = null) {
 
     if (!created) return false;
     resetNewPostPollForm();
+    return true;
+}
+
+export async function publishPostWithOptionalPoll() {
+    injectNewPostPollOption();
+    const pollEnabled = Boolean(document.getElementById('new-post-poll-enabled')?.checked);
+    const fileInput = document.getElementById('media-file-input');
+    const hasMediaFile = Boolean(fileInput && fileInput.files && fileInput.files.length > 0);
+
+    if (!hasMediaFile && !pollEnabled) {
+        if (typeof window.uploadTrimmedMedia === 'function') {
+            await window.uploadTrimmedMedia();
+        } else {
+            alert('Bitte wähle zuerst eine Mediendatei aus oder aktiviere eine Umfrage.');
+        }
+        return false;
+    }
+
+    if (pollEnabled) {
+        const pollOk = await attachPollIfEnabledOnPostPublish();
+        if (!pollOk) {
+            return false;
+        }
+    }
+
+    if (hasMediaFile && typeof window.uploadTrimmedMedia === 'function') {
+        await window.uploadTrimmedMedia();
+    } else if (pollEnabled) {
+        if (typeof window.closeMediaUploadModal === 'function') {
+            window.closeMediaUploadModal();
+        } else {
+            document.getElementById('media-upload-modal')?.classList.add('hidden');
+        }
+        alert('Umfrage erfolgreich veröffentlicht! 📊');
+    }
+
     return true;
 }
 
@@ -564,7 +600,7 @@ export function injectPollWidgets() {
     if (reelsTab && !document.getElementById('campus-story-polls-box')) {
         const storyBox = document.createElement('div');
         storyBox.id = 'campus-story-polls-box';
-        storyBox.style.cssText = 'margin: 8px 12px 10px 12px; padding: 10px 12px; border-radius: 14px; background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(129, 140, 248, 0.35); flex-shrink: 0;';
+        storyBox.style.cssText = 'margin: 8px 12px 10px 12px; padding: 10px 12px; border-radius: 14px; background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(129, 140, 248, 0.35); flex-shrink: 0; max-height: 220px; overflow-y: auto;';
         const filterBar = document.getElementById('feed-filter-bar');
         if (filterBar && filterBar.parentElement === reelsTab) {
             filterBar.insertAdjacentElement('afterend', storyBox);
@@ -577,7 +613,7 @@ export function injectPollWidgets() {
     if (feedTab && !document.getElementById('campus-post-polls-box')) {
         const postBox = document.createElement('div');
         postBox.id = 'campus-post-polls-box';
-        postBox.style.cssText = 'margin: 8px 0 12px 0; padding: 10px 12px; border-radius: 14px; background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(129, 140, 248, 0.35); flex-shrink: 0;';
+        postBox.style.cssText = 'margin: 8px 0 12px 0; padding: 10px 12px; border-radius: 14px; background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(129, 140, 248, 0.35); flex-shrink: 0; max-height: 240px; overflow-y: auto;';
         const feedList = document.getElementById('feed-list');
         if (feedList && feedList.parentElement === feedTab) {
             feedTab.insertBefore(postBox, feedList);
@@ -671,6 +707,7 @@ window.injectNewPostPollOption = injectNewPostPollOption;
 window.toggleNewPostPollBuilder = toggleNewPostPollBuilder;
 window.resetNewPostPollForm = resetNewPostPollForm;
 window.attachPollIfEnabledOnPostPublish = attachPollIfEnabledOnPostPublish;
+window.publishPostWithOptionalPoll = publishPostWithOptionalPoll;
 
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {

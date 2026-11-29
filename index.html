@@ -634,7 +634,7 @@
         </div>
       </div>
       <div style="display: flex; gap: 8px;">
-        <button type="button" id="publish-post-with-poll-btn" onclick="if(window.attachPollIfEnabledOnPostPublish) attachPollIfEnabledOnPostPublish();" class="btn" style="margin-top: 0; background: var(--gradient-main); font-weight: 900; box-shadow: 0 4px 15px rgba(99,102,241,0.4);">Beitrag veröffentlichen 🚀</button>
+        <button type="button" id="publish-post-with-poll-btn" onclick="if(window.publishPostWithOptionalPoll){publishPostWithOptionalPoll();}else if(window.uploadTrimmedMedia){uploadTrimmedMedia();}" class="btn" style="margin-top: 0; background: var(--gradient-main); font-weight: 900; box-shadow: 0 4px 15px rgba(99,102,241,0.4);">Beitrag veröffentlichen 🚀</button>
         <button type="button" class="btn btn-secondary" onclick="closeMediaUploadModal()" style="margin-top: 0; width: auto;">Abbrechen</button>
       </div>
     </div>
