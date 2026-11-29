@@ -55,11 +55,11 @@ let previousFocusElement = null;
 
 function escapeHtml(str) {
     return String(str || '')
-        .replace(/&/g, '&')
-        .replace(/</g, '<')
-        .replace(/>/g, '>')
-        .replace(/"/g, '"')
-        .replace(/'/g, ''');
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 }
 
 function canUseNetwork() {
@@ -899,7 +899,7 @@ document.addEventListener('click', (event) => {
     const trigger = event.target instanceof Element
         ? event.target.closest('[data-open-group-chats], [onclick*="openLectureGroupChatsModal"]')
         : null;
-    if (trigger) {
+    if (trigger && !trigger.hasAttribute('onclick')) {
         event.preventDefault();
         openLectureGroupChatsModal();
     }
