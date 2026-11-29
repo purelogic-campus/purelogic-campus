@@ -144,7 +144,7 @@ export function injectNewPostPollOption() {
 
     section.innerHTML = `
         <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; color: #e2e8f0; cursor: pointer; margin: 0;">
-            <input type="checkbox" id="new-post-poll-enabled" onchange="toggleNewPostPollBuilder(this.checked)" style="width: 15px; height: 15px; cursor: pointer;">
+            <input type="checkbox" id="new-post-poll-enabled" style="width: 15px; height: 15px; cursor: pointer;">
             <span>📊 Umfrage zu diesem Beitrag / Story hinzufügen</span>
         </label>
 
@@ -166,20 +166,29 @@ export function injectNewPostPollOption() {
     } else {
         anchor.appendChild(section);
     }
+
+    const checkbox = section.querySelector('#new-post-poll-enabled');
+    if (checkbox) {
+        checkbox.addEventListener('change', () => {
+            toggleNewPostPollBuilder(checkbox.checked);
+        });
+    }
 }
 
 export function toggleNewPostPollBuilder(forceState = null) {
-    injectNewPostPollOption();
     const checkbox = document.getElementById('new-post-poll-enabled');
     const builder = document.getElementById('new-post-poll-builder');
     if (!checkbox || !builder) return;
 
     const enabled = typeof forceState === 'boolean' ? forceState : checkbox.checked;
     checkbox.checked = enabled;
-    builder.classList.toggle('hidden', !enabled);
+    
     if (enabled) {
+        builder.classList.remove('hidden');
         const qInput = document.getElementById('new-post-poll-question');
         if (qInput) qInput.focus();
+    } else {
+        builder.classList.add('hidden');
     }
 }
 
