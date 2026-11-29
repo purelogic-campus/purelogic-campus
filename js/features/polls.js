@@ -148,7 +148,7 @@ export function injectNewPostPollOption() {
             <span>📊 Umfrage zu diesem Beitrag / Story hinzufügen</span>
         </label>
 
-        <div id="new-post-poll-builder" class="hidden" style="margin-top: 10px; display: flex; flex-direction: column; gap: 6px;">
+        <div id="new-post-poll-builder" style="display: none; margin-top: 10px; flex-direction: column; gap: 6px;">
             <select id="new-post-poll-context" style="margin: 0; padding: 7px 10px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.16); background: #0f172a; color: #fff; font-size: 11px;">
                 <option value="post">📝 Im Beitrag / Feed anzeigen</option>
                 <option value="story">⚡ In Stories anzeigen</option>
@@ -168,9 +168,17 @@ export function injectNewPostPollOption() {
     }
 
     const checkbox = section.querySelector('#new-post-poll-enabled');
-    if (checkbox) {
+    const builder = section.querySelector('#new-post-poll-builder');
+    
+    if (checkbox && builder) {
         checkbox.addEventListener('change', () => {
-            toggleNewPostPollBuilder(checkbox.checked);
+            if (checkbox.checked) {
+                builder.style.display = 'flex';
+                const qInput = document.getElementById('new-post-poll-question');
+                if (qInput) qInput.focus();
+            } else {
+                builder.style.display = 'none';
+            }
         });
     }
 }
@@ -184,11 +192,11 @@ export function toggleNewPostPollBuilder(forceState = null) {
     checkbox.checked = enabled;
     
     if (enabled) {
-        builder.classList.remove('hidden');
+        builder.style.display = 'flex';
         const qInput = document.getElementById('new-post-poll-question');
         if (qInput) qInput.focus();
     } else {
-        builder.classList.add('hidden');
+        builder.style.display = 'none';
     }
 }
 
@@ -196,7 +204,7 @@ export function resetNewPostPollForm() {
     const checkbox = document.getElementById('new-post-poll-enabled');
     const builder = document.getElementById('new-post-poll-builder');
     if (checkbox) checkbox.checked = false;
-    if (builder) builder.classList.add('hidden');
+    if (builder) builder.style.display = 'none';
     ['new-post-poll-question', 'new-post-poll-opt-1', 'new-post-poll-opt-2', 'new-post-poll-opt-3', 'new-post-poll-opt-4'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.value = '';
