@@ -144,11 +144,11 @@ export function injectNewPostPollOption() {
 
     section.innerHTML = `
         <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; color: #e2e8f0; cursor: pointer; margin: 0;">
-            <input type="checkbox" id="new-post-poll-enabled" style="width: 15px; height: 15px; cursor: pointer;">
+            <input type="checkbox" id="new-post-poll-enabled" onchange="window.toggleNewPostPollBuilder(this.checked)" style="width: 15px; height: 15px; cursor: pointer;">
             <span>📊 Umfrage zu diesem Beitrag / Story hinzufügen</span>
         </label>
 
-        <div id="new-post-poll-builder" style="display: none; margin-top: 10px; flex-direction: column; gap: 6px;">
+        <div id="new-post-poll-builder" class="hidden" style="margin-top: 10px; display: flex; flex-direction: column; gap: 6px;">
             <select id="new-post-poll-context" style="margin: 0; padding: 7px 10px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.16); background: #0f172a; color: #fff; font-size: 11px;">
                 <option value="post">📝 Im Beitrag / Feed anzeigen</option>
                 <option value="story">⚡ In Stories anzeigen</option>
@@ -166,21 +166,6 @@ export function injectNewPostPollOption() {
     } else {
         anchor.appendChild(section);
     }
-
-    const checkbox = section.querySelector('#new-post-poll-enabled');
-    const builder = section.querySelector('#new-post-poll-builder');
-    
-    if (checkbox && builder) {
-        checkbox.addEventListener('change', () => {
-            if (checkbox.checked) {
-                builder.style.display = 'flex';
-                const qInput = document.getElementById('new-post-poll-question');
-                if (qInput) qInput.focus();
-            } else {
-                builder.style.display = 'none';
-            }
-        });
-    }
 }
 
 export function toggleNewPostPollBuilder(forceState = null) {
@@ -192,11 +177,11 @@ export function toggleNewPostPollBuilder(forceState = null) {
     checkbox.checked = enabled;
     
     if (enabled) {
-        builder.style.display = 'flex';
+        builder.classList.remove('hidden');
         const qInput = document.getElementById('new-post-poll-question');
         if (qInput) qInput.focus();
     } else {
-        builder.style.display = 'none';
+        builder.classList.add('hidden');
     }
 }
 
@@ -204,7 +189,7 @@ export function resetNewPostPollForm() {
     const checkbox = document.getElementById('new-post-poll-enabled');
     const builder = document.getElementById('new-post-poll-builder');
     if (checkbox) checkbox.checked = false;
-    if (builder) builder.style.display = 'none';
+    if (builder) builder.classList.add('hidden');
     ['new-post-poll-question', 'new-post-poll-opt-1', 'new-post-poll-opt-2', 'new-post-poll-opt-3', 'new-post-poll-opt-4'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.value = '';

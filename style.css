@@ -135,7 +135,6 @@ body {
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-/* Offline-Status-Banner & Fallback-Anzeigen */
 #pure-logic-offline-banner {
   position: fixed;
   top: 0;
@@ -208,7 +207,6 @@ body.theme-light .offline-fallback-title {
   line-height: 1.4;
 }
 
-/* App Haupt-Container */
 .app-card {
   width: 100vw;
   height: 100vh;
@@ -220,7 +218,6 @@ body.theme-light .offline-fallback-title {
   transition: background-color 0.2s ease;
 }
 
-/* Wiederverwendbarer Container-Box Look */
 .container-box {
   background: var(--card);
   border: 1px solid var(--border);
@@ -232,7 +229,6 @@ body.theme-light .offline-fallback-title {
   transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
-/* Header: PURE LOGIC Banner oben zentriert, Leiste direkt darunter */
 .header {
   display: flex;
   flex-direction: column;
@@ -1165,6 +1161,17 @@ input:focus, select:focus, textarea:focus {
 
 .hidden {
   display: none !important;
+}
+
+/* Sichtbarkeits-Steuerung für den Umfrage-Builder im Uploader */
+#new-post-poll-builder.hidden {
+  display: none !important;
+}
+#new-post-poll-builder {
+  display: flex !important;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
 }
 
 @media (min-width: 768px) {
