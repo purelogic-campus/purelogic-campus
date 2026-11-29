@@ -224,6 +224,10 @@
             <button type="button" class="feed-subtab-btn" style="font-size: 12px; font-weight: 800; cursor: pointer; color: var(--danger);" id="subtab-live" onclick="switchTab('live')">🔴 LIVE</button>
           </div>
         </div>
+        <div class="feed-search-bar" id="feed-search-bar" style="display: flex; align-items: center; gap: 6px; padding: 6px 12px; flex-shrink: 0;">
+          <input type="search" id="feed-search-input" placeholder="🔍 Feed durchsuchen oder #hashtag..." aria-label="Feed nach Text, Autor oder Hashtag durchsuchen" style="flex: 1; margin: 0; padding: 8px 12px; font-size: 12px; border-radius: 10px; background: var(--input-bg); border: 1px solid var(--border); color: var(--text); outline: none;">
+          <button type="button" class="btn btn-sm" onclick="if(window.runFeedSearch) window.runFeedSearch()" aria-label="Feed durchsuchen" style="margin: 0; padding: 8px 12px; font-size: 11px; flex-shrink: 0;">Suchen</button>
+        </div>
         <div class="reel-card-wrapper" id="reels-list" style="flex: 1; overflow-y: auto; scroll-snap-type: y mandatory; padding: 0 12px 10px 12px;">
           <p style="color: var(--text-muted); font-size: 12px; text-align:center; padding: 20px;">Lade Campus-Feeds...</p>
         </div>
