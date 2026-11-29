@@ -400,6 +400,13 @@
             </div>
           </div>
 
+          <div style="background: rgba(99,102,241,0.1); border: 1px solid rgba(99,102,241,0.35); border-radius: 12px; padding: 12px; margin-bottom: 14px;">
+            <h4 style="font-size: 13px; font-weight: 800; color: #818cf8; margin-bottom: 4px;">🛡️ Datenbank-Integritätsprüfung (Test-Profile)</h4>
+            <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 8px;">Prüft alle Profile in <code>users</code> auf ungültige E-Mails, Duplikate sowie fehlende Pflichtfelder.</p>
+            <button type="button" id="admin-integrity-check-btn" class="btn" onclick="runTestProfileIntegrityCheck()" style="margin: 0; background: var(--primary); color: #fff; font-weight: 800; padding: 9px 14px; font-size: 12px;">🔍 Test-Profile &amp; DB-Integrität prüfen</button>
+            <div id="admin-integrity-report-box" class="hidden" style="margin-top: 10px; font-size: 11px; line-height: 1.45; padding: 10px; border-radius: 8px; background: rgba(0,0,0,0.25); border: 1px solid var(--border);"></div>
+          </div>
+
           <h4 style="font-size: 14px; font-weight: 800; margin-bottom: 6px; color: var(--admin);">📍 Neuen Campus-Drop erstellen</h4>
           <label for="admin-drop-title" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Drop Titel / Info:</label>
           <input type="text" id="admin-drop-title" placeholder="z. B. 50 Punkte im Lokal X!">

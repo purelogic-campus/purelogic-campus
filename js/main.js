@@ -23,6 +23,15 @@ let adminMapInstance = null;
 let adminMarkerInstance = null;
 let deferredPrompt = null;
 
+function escapeIntegrityHtml(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 // Punkt 23: Zentrale Wiederherstellung & Synchronisierung bei Netzwerk-Reconnect
 window.retryNetworkSync = async function() {
     if (!navigator.onLine) {
@@ -57,6 +66,14 @@ window.retryNetworkSync = async function() {
 
 // Punkt 21: Datenbank-Integritätsprüfung für Benutzer- und Test-Profile
 window.runTestProfileIntegrityCheck = async function() {
+    const reportBox = document.getElementById('admin-integrity-report-box');
+    if (reportBox) {
+        reportBox.classList.remove('hidden');
+        reportBox.style.color = 'var(--text-muted)';
+        reportBox.style.borderColor = 'var(--border)';
+        reportBox.textContent = 'Prüfe Datenbank-Integrität... ⏳';
+    }
+
     const { data: users, error } = await safeAsyncAction(
         () => _supabase
             .from('users')
@@ -69,9 +86,15 @@ window.runTestProfileIntegrityCheck = async function() {
 
     if (error) {
         console.error('Fehler bei Punkt 21 Integritätsprüfung:', error);
+        if (reportBox) {
+            reportBox.style.color = '#ef4444';
+            reportBox.style.borderColor = 'rgba(239, 68, 68, 0.4)';
+            reportBox.textContent = 'Fehler bei der Datenbankabfrage: ' + (error.message || 'Unbekannter Fehler');
+        }
         return null;
     }
 
+    const emailFormatRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     const list = Array.isArray(users) ? users : [];
     const issues = [];
     const seenEmails = new Set();
@@ -84,6 +107,8 @@ window.runTestProfileIntegrityCheck = async function() {
 
         if (!emailNorm) {
             issues.push(`${label}: E-Mail fehlt`);
+        } else if (!emailFormatRegex.test(emailNorm)) {
+            issues.push(`${label}: Ungültiges E-Mail-Format (${u.email})`);
         } else if (seenEmails.has(emailNorm)) {
             issues.push(`${label}: Doppelte E-Mail-Adresse`);
         } else {
@@ -102,6 +127,10 @@ window.runTestProfileIntegrityCheck = async function() {
             issues.push(`${label}: Vollständiger Name fehlt`);
         }
 
+        if (!u.university || !u.university.trim()) {
+            issues.push(`${label}: Universität fehlt`);
+        }
+
         if (typeof u.logic_score !== 'number' || Number.isNaN(u.logic_score)) {
             issues.push(`${label}: logic_score ist ungültig oder leer`);
         }
@@ -116,6 +145,29 @@ window.runTestProfileIntegrityCheck = async function() {
 
     window.lastProfileIntegrityReport = report;
     console.log('Punkt 21 • Profil-Integritätsbericht:', report);
+
+    if (reportBox) {
+        reportBox.classList.remove('hidden');
+        if (issues.length === 0) {
+            reportBox.style.color = '#10b981';
+            reportBox.style.borderColor = 'rgba(16, 185, 129, 0.45)';
+            reportBox.innerHTML = `
+                <div style="font-weight: 800;">✅ Integritätsprüfung bestanden</div>
+                <div style="margin-top: 4px; color: var(--text-muted);">
+                    Geprüfte Profile: <strong>${list.length}</strong> • Gefundene Probleme: <strong>0</strong>
+                </div>
+            `;
+        } else {
+            reportBox.style.color = '#f59e0b';
+            reportBox.style.borderColor = 'rgba(245, 158, 11, 0.45)';
+            reportBox.innerHTML = `
+                <div style="font-weight: 800;">⚠️ ${issues.length} Problem(e) bei ${list.length} Profilen gefunden</div>
+                <ul style="margin: 6px 0 0 16px; color: var(--text);">
+                    ${issues.slice(0, 20).map((issue) => `<li>${escapeIntegrityHtml(issue)}</li>`).join('')}
+                </ul>
+            `;
+        }
+    }
 
     if (issues.length === 0) {
         alert(`Integritätsprüfung erfolgreich! ✅\nGeprüfte Profile: ${list.length}\nGefundene Probleme: 0`);
