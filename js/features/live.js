@@ -1,4 +1,4 @@
-// js/features/live.js • PURE LOGIC Live-Stream, Vorschau-Logik (PC vs. Smartphone), Ranking-Sortierung, Auto-Weiterleitung, Geschenk-Animation (5s+), Geschenk-Sounds, Rubber-Stamp "Beendet", Vertikaler PC-Chat & Offline-Schutz
+// js/features/live.js • PURE LOGIC Live-Stream (Echtes WebRTC + Canvas-Fallback, Entzerrtes Mobile-Overlay & Web-Vorschau, Inaktivitäts-Timeout, Punkte-Regeln & Monatsranking, Host-Controls, Auto-Weiterleitung, Geschenk-Animation & Sounds, Rubber-Stamp "Beendet", Vertikaler PC-Chat & Offline-Schutz)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
@@ -6,13 +6,25 @@ import { renderOfflineBanner, isNetworkError } from '../network.js';
 
 const MAX_STREAM_DURATION_MS = 12 * 60 * 60 * 1000;
 const WARNING_BEFORE_END_MS = 15 * 60 * 1000;
+const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
+const INACTIVITY_WARNING_MS = 2 * 60 * 1000;
 const GRID_POLL_MS = 2500;
 const VIEWER_POLL_MS = 1500;
-const FRAME_POLL_MS = 250;
+const FRAME_POLL_MS = 400;
+const HOST_FRAME_BROADCAST_MS = 500;
 const CHAT_POLL_MS = 2500;
+const SUBSCRIPTION_COST_POINTS = 150;
+const SUBSCRIPTION_RANKING_POINTS = 5000;
+
+const WEBRTC_ICE_SERVERS = [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' }
+];
 
 let localStream = null;
 let activeStreamId = null;
+let activeViewerTrackedStreamId = null;
 let activeStreamExpiresAtMs = null;
 let warningShownForStreamId = null;
 let selectedMainCategory = '💬 Plaudern';
@@ -26,10 +38,31 @@ let broadcastInterval = null;
 let framePollInterval = null;
 let gridPollInterval = null;
 let streamLimitCheckInterval = null;
+let inactivityCheckInterval = null;
+let lastLiveActivityAt = Date.now();
+let inactivityWarningShown = false;
+let inactivityIsHost = false;
+let inactivityBoundModal = null;
+let inactivityEventListener = null;
 let isFetchingFrame = false;
 let audioCtx = null;
 let desktopChatOpacity = 0.6;
 let desktopChatCollapsed = false;
+
+// WebRTC Signaling & Peer State
+let webrtcSignalChannel = null;
+let myPeerId = null;
+let viewerPeerConnection = null;
+let viewerRemoteStream = null;
+let viewerPendingCandidates = [];
+let viewerJoinRetryInterval = null;
+let viewerTargetHostPeerId = null;
+let isHostMicMuted = false;
+let isHostCamHidden = false;
+let currentCameraFacingMode = 'user';
+const hostPeerConnections = new Map();
+const hostPendingCandidates = new Map();
+
 const animatedGiftMsgIds = new Set();
 const endedStreamIds = new Set();
 
@@ -76,6 +109,41 @@ const subCategoriesMap = {
     '📚 Lernen': ['Study With Me (Pomodoro)', 'Coding & Programming', 'Mathematik & Statistik', 'Vorbereitung Klausur', 'Fremdsprachen']
 };
 
+function escapeAttr(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/'/g, '&#39;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+}
+
+function escapeHtml(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+}
+
+function getOrCreatePeerId() {
+    if (myPeerId) return myPeerId;
+    try {
+        const stored = sessionStorage.getItem('pure_logic_webrtc_peer_id');
+        if (stored) {
+            myPeerId = stored;
+            return myPeerId;
+        }
+        const generated = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+            ? crypto.randomUUID()
+            : `peer_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+        sessionStorage.setItem('pure_logic_webrtc_peer_id', generated);
+        myPeerId = generated;
+    } catch (_e) {
+        myPeerId = `peer_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+    }
+    return myPeerId;
+}
+
 function canPollNetwork() {
     return typeof navigator === 'undefined' || navigator.onLine !== false;
 }
@@ -84,6 +152,902 @@ function isLiveTabVisible() {
     const liveTab = document.getElementById('tab-live');
     return Boolean(liveTab && !liveTab.classList.contains('hidden'));
 }
+
+function removeInactivityWarningBanner() {
+    const existing = document.getElementById('stream-inactivity-warning-banner');
+    if (existing) existing.remove();
+}
+
+function showOrUpdateInactivityWarningBanner(remainingSeconds, isHostSession) {
+    const playerContainer = document.getElementById('live-stream-player-container') || document.body;
+    if (!playerContainer) return;
+
+    const secs = Math.max(1, Math.ceil(remainingSeconds));
+    let banner = document.getElementById('stream-inactivity-warning-banner');
+
+    if (!banner) {
+        banner = document.createElement('div');
+        banner.id = 'stream-inactivity-warning-banner';
+        banner.className = 'live-player-warning-banner';
+        banner.setAttribute('role', 'alert');
+        banner.style.cssText = `
+            position: ${playerContainer === document.body ? 'fixed' : 'absolute'};
+            top: 62px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 99999;
+            max-width: 92%;
+            background: rgba(146, 64, 14, 0.96);
+            color: #fff;
+            border: 2px solid #fbbf24;
+            border-radius: 12px;
+            padding: 10px 14px;
+            font-size: 12px;
+            font-weight: 800;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        `;
+        playerContainer.appendChild(banner);
+    }
+
+    const msgText = isHostSession
+        ? `💤 Inaktivität erkannt: Dein Live-Stream wird in <strong>${secs} Sek.</strong> beendet.`
+        : `💤 Inaktivität erkannt: Deine Live-Session wird in <strong>${secs} Sek.</strong> getrennt.`;
+    const btnLabel = isHostSession ? 'Ich bin noch aktiv ✓' : 'Weiter zuschauen ✓';
+
+    banner.innerHTML = `
+        <span>${msgText}</span>
+        <button type="button" id="stream-inactivity-confirm-btn" style="background: #fbbf24; color: #0f172a; border: none; border-radius: 8px; padding: 5px 10px; font-size: 11px; font-weight: 900; cursor: pointer; white-space: nowrap;">${btnLabel}</button>
+    `;
+
+    const confirmBtn = banner.querySelector('#stream-inactivity-confirm-btn');
+    if (confirmBtn) {
+        confirmBtn.onclick = (e) => {
+            e.stopPropagation();
+            resetLiveInactivityTimer();
+        };
+    }
+}
+
+export function resetLiveInactivityTimer() {
+    lastLiveActivityAt = Date.now();
+    inactivityWarningShown = false;
+    removeInactivityWarningBanner();
+}
+
+function stopLiveInactivityWatch() {
+    if (inactivityCheckInterval) {
+        clearInterval(inactivityCheckInterval);
+        inactivityCheckInterval = null;
+    }
+    if (inactivityBoundModal && inactivityEventListener) {
+        ['pointerdown', 'keydown', 'touchstart', 'input'].forEach((evt) => {
+            inactivityBoundModal.removeEventListener(evt, inactivityEventListener, true);
+        });
+    }
+    inactivityBoundModal = null;
+    inactivityEventListener = null;
+    inactivityWarningShown = false;
+    removeInactivityWarningBanner();
+}
+
+function startLiveInactivityWatch(streamId, isHostSession) {
+    stopLiveInactivityWatch();
+    inactivityIsHost = Boolean(isHostSession);
+    lastLiveActivityAt = Date.now();
+    inactivityWarningShown = false;
+
+    const modal = document.getElementById('live-fullscreen-modal');
+    if (modal) {
+        inactivityBoundModal = modal;
+        inactivityEventListener = (event) => {
+            if (!activeStreamId) return;
+            const target = event?.target;
+            if (target instanceof Element && target.closest('#stream-inactivity-warning-banner') && target.id !== 'stream-inactivity-confirm-btn') {
+                return;
+            }
+            resetLiveInactivityTimer();
+        };
+        ['pointerdown', 'keydown', 'touchstart', 'input'].forEach((evt) => {
+            modal.addEventListener(evt, inactivityEventListener, true);
+        });
+    }
+
+    inactivityCheckInterval = setInterval(async () => {
+        if (!activeStreamId || String(activeStreamId) !== String(streamId)) {
+            stopLiveInactivityWatch();
+            return;
+        }
+
+        const idleMs = Date.now() - lastLiveActivityAt;
+        const remainingMs = INACTIVITY_TIMEOUT_MS - idleMs;
+
+        if (remainingMs <= 0) {
+            const wasHost = inactivityIsHost;
+            stopLiveInactivityWatch();
+
+            if (wasHost) {
+                await runScheduledStreamTermination(String(streamId), 'inactivity');
+            } else {
+                alert('Deine Live-Stream-Session wurde nach 30 Minuten Inaktivität automatisch getrennt.');
+                await closeLiveFullscreen();
+            }
+            return;
+        }
+
+        if (remainingMs <= INACTIVITY_WARNING_MS) {
+            inactivityWarningShown = true;
+            showOrUpdateInactivityWarningBanner(remainingMs / 1000, inactivityIsHost);
+        } else if (inactivityWarningShown) {
+            inactivityWarningShown = false;
+            removeInactivityWarningBanner();
+        }
+    }, 1000);
+}
+
+async function awardHostLogicPoints(hostEmail, pointsToAdd) {
+    const delta = Number(pointsToAdd) || 0;
+    if (!hostEmail || delta <= 0 || !canPollNetwork()) return;
+
+    try {
+        const { data: hostData } = await _supabase
+            .from('users')
+            .select('logic_score')
+            .eq('email', hostEmail)
+            .maybeSingle();
+
+        if (hostData) {
+            const nextScore = (Number(hostData.logic_score) || 0) + delta;
+            await _supabase
+                .from('users')
+                .update({ logic_score: nextScore })
+                .eq('email', hostEmail);
+
+            if (state.currentUserEmail && state.currentUserEmail.toLowerCase() === hostEmail.toLowerCase()) {
+                const scoreBadge = document.getElementById('score');
+                if (scoreBadge) scoreBadge.textContent = `${nextScore} P`;
+            }
+        }
+    } catch (_err) {}
+}
+
+function ensureLiveRankingButtonInLiveTab() {
+    const startBtn = document.getElementById('start-stream-btn');
+    if (!startBtn || !startBtn.parentElement) return;
+    if (document.getElementById('open-streamer-ranking-btn')) return;
+
+    const btn = document.createElement('button');
+    btn.id = 'open-streamer-ranking-btn';
+    btn.type = 'button';
+    btn.className = 'btn btn-secondary';
+    btn.textContent = '🏆 Ranking';
+    btn.title = 'Monatliches Streamer-Ranking öffnen';
+    btn.style.cssText = 'width: auto; margin: 0 6px 0 0; padding: 6px 10px; font-size: 11px; flex-shrink: 0;';
+    btn.onclick = () => openStreamerRankingModal();
+    startBtn.parentElement.insertBefore(btn, startBtn);
+}
+
+export function openStreamerRankingModal() {
+    let modal = document.getElementById('streamer-ranking-modal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'streamer-ranking-modal';
+        modal.className = 'hidden';
+        modal.style.cssText = 'position: fixed; inset: 0; background: rgba(9, 13, 22, 0.92); z-index: 10050; display: flex; align-items: center; justify-content: center; padding: 14px; backdrop-filter: blur(6px);';
+        modal.innerHTML = `
+            <div class="container-box" style="width: 100%; max-width: 520px; max-height: 85vh; display: flex; flex-direction: column; overflow: hidden;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px;">
+                    <h3 style="font-size: 16px; font-weight: 900; color: #f59e0b; margin: 0;">🎥 Monatliches Streamer-Ranking</h3>
+                    <button type="button" onclick="closeStreamerRankingModal()" aria-label="Streamer-Ranking schließen" style="background: rgba(255,255,255,0.08); border: 1px solid var(--border); color: var(--text); width: 30px; height: 30px; border-radius: 50%; cursor: pointer; font-weight: 900;">✕</button>
+                </div>
+                <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px; line-height: 1.4;">
+                    Punkte-Regeln: <strong>❤️ Like = 1 P</strong> • <strong>🎁 Geschenk = 2× Punkte</strong> • <strong>⭐ Abo = 5.000 P</strong>
+                </p>
+                <div id="live-modal-streamer-ranking-list" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px;">
+                    <p style="font-size: 12px; color: var(--text-muted); text-align: center; padding: 16px;">Lade Monatsranking...</p>
+                </div>
+            </div>
+        `;
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeStreamerRankingModal();
+        });
+        document.body.appendChild(modal);
+    }
+
+    modal.classList.remove('hidden');
+    loadMonthlyStreamerRanking(document.getElementById('live-modal-streamer-ranking-list'));
+}
+
+export function closeStreamerRankingModal() {
+    const modal = document.getElementById('streamer-ranking-modal');
+    if (modal) modal.classList.add('hidden');
+}
+
+export async function loadMonthlyStreamerRanking(targetContainer = null) {
+    const container =
+        targetContainer ||
+        document.getElementById('monthly-streamer-ranking-list') ||
+        document.getElementById('live-modal-streamer-ranking-list');
+
+    if (!container) return;
+
+    if (!canPollNetwork()) {
+        container.innerHTML = '<p style="color: var(--text-muted); font-size: 12px;">Offline – Monatsranking kann aktuell nicht geladen werden.</p>';
+        return;
+    }
+
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+    const monthStartIso = monthStart.toISOString();
+    const monthLabel = now.toLocaleDateString('de-AT', { month: 'long', year: 'numeric' });
+
+    container.innerHTML = `<p style="color: var(--text-muted); font-size: 12px;">Berechne Streamer-Ranking (${escapeHtml(monthLabel)})...</p>`;
+
+    try {
+        const [{ data: streams }, { data: giftMessages }, { data: subs }, { data: users }] = await Promise.all([
+            _supabase
+                .from('live_streams')
+                .select('id, host_email, likes_count, viewers_count, created_at')
+                .gte('created_at', monthStartIso),
+            _supabase
+                .from('live_chat_messages')
+                .select('stream_id, message_text, created_at')
+                .gte('created_at', monthStartIso)
+                .ilike('message_text', '%🎁%GESENDET%'),
+            _supabase
+                .from('channel_subscriptions')
+                .select('creator_email, subscriber_email, monthly_points, expires_at'),
+            _supabase
+                .from('users')
+                .select('email, full_name, username, avatar_url')
+        ]);
+
+        const statsByHost = new Map();
+        const streamHostMap = new Map();
+
+        const ensureHostStats = (rawEmail) => {
+            const key = String(rawEmail || '').trim().toLowerCase();
+            if (!key) return null;
+            if (!statsByHost.has(key)) {
+                statsByHost.set(key, {
+                    email: key,
+                    likesCount: 0,
+                    giftsCount: 0,
+                    giftCoins: 0,
+                    giftDoublePoints: 0,
+                    subsCount: 0,
+                    subsPoints: 0,
+                    streamsCount: 0,
+                    peakViewers: 0,
+                    totalPoints: 0
+                });
+            }
+            return statsByHost.get(key);
+        };
+
+        (streams || []).forEach((s) => {
+            if (!s?.host_email) return;
+            const hostKey = String(s.host_email).trim().toLowerCase();
+            if (s.id) streamHostMap.set(String(s.id), hostKey);
+
+            const entry = ensureHostStats(hostKey);
+            if (!entry) return;
+            entry.likesCount += Math.max(0, Number(s.likes_count) || 0);
+            entry.streamsCount += 1;
+            entry.peakViewers = Math.max(entry.peakViewers, Number(s.viewers_count) || 0);
+        });
+
+        (giftMessages || []).forEach((msg) => {
+            const hostKey = streamHostMap.get(String(msg.stream_id));
+            if (!hostKey) return;
+            const entry = ensureHostStats(hostKey);
+            if (!entry) return;
+
+            const costMatch = String(msg.message_text || '').match(/\((\d+)\s*P\)/i);
+            const giftCost = costMatch ? Math.max(0, parseInt(costMatch[1], 10) || 0) : 0;
+            entry.giftsCount += 1;
+            entry.giftCoins += giftCost;
+            entry.giftDoublePoints += giftCost * 2;
+        });
+
+        const monthStartMs = monthStart.getTime();
+        const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+        (subs || []).forEach((sub) => {
+            if (!sub?.creator_email) return;
+            const expMs = sub.expires_at ? new Date(sub.expires_at).getTime() : 0;
+            const estStartMs = expMs ? expMs - thirtyDaysMs : 0;
+            if (expMs && expMs < monthStartMs) return;
+            if (estStartMs && estStartMs < monthStartMs && expMs < now.getTime()) return;
+
+            const entry = ensureHostStats(sub.creator_email);
+            if (!entry) return;
+            entry.subsCount += 1;
+            entry.subsPoints += SUBSCRIPTION_RANKING_POINTS;
+        });
+
+        const userLookup = new Map();
+        (users || []).forEach((u) => {
+            if (u?.email) userLookup.set(String(u.email).toLowerCase(), u);
+        });
+
+        const ranked = Array.from(statsByHost.values())
+            .map((entry) => ({
+                ...entry,
+                totalPoints: entry.likesCount + entry.giftDoublePoints + entry.subsPoints
+            }))
+            .sort((a, b) => {
+                if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
+                if (b.likesCount !== a.likesCount) return b.likesCount - a.likesCount;
+                return b.peakViewers - a.peakViewers;
+            });
+
+        if (ranked.length === 0) {
+            container.innerHTML = `<p style="color: var(--text-muted); font-size: 12px;">Im ${escapeHtml(monthLabel)} wurden noch keine Streamer-Punkte gesammelt. Starte einen Live-Stream! 🔴</p>`;
+            return;
+        }
+
+        container.innerHTML = `
+            <div style="font-size: 10px; font-weight: 800; color: var(--text-muted); margin-bottom: 4px;">
+                Zeitraum: ${escapeHtml(monthLabel)} • ❤️ 1 P | 🎁 2× Punkte | ⭐ 5.000 P/Abo
+            </div>
+        `;
+
+        ranked.forEach((item, index) => {
+            const rank = index + 1;
+            const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `#${rank}`;
+            const user = userLookup.get(item.email);
+            const displayName = user?.full_name || user?.username || item.email.split('@')[0];
+            const avatar = user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(item.email)}`;
+            const isMe = state.currentUserEmail && state.currentUserEmail.toLowerCase() === item.email;
+
+            const row = document.createElement('div');
+            row.style.cssText = `
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                padding: 10px 12px;
+                border-radius: 12px;
+                background: ${isMe ? 'rgba(245, 158, 11, 0.14)' : 'rgba(255, 255, 255, 0.03)'};
+                border: 1px solid ${rank === 1 ? 'rgba(245, 158, 11, 0.5)' : isMe ? 'rgba(245, 158, 11, 0.4)' : 'var(--border)'};
+                cursor: pointer;
+            `;
+            row.onclick = () => {
+                if (typeof window.openPublicProfile === 'function') {
+                    window.openPublicProfile(item.email);
+                }
+            };
+
+            row.innerHTML = `
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                    <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+                        <span style="font-size: 14px; font-weight: 900; min-width: 26px; text-align: center;">${medal}</span>
+                        <img src="${avatar}" alt="${escapeAttr(displayName)}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1px solid var(--border); flex-shrink: 0;">
+                        <div style="min-width: 0;">
+                            <div style="font-size: 12px; font-weight: 800; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                ${escapeHtml(displayName)} ${isMe ? '<span style="color:#f59e0b; font-size:10px;">(Du)</span>' : ''}
+                            </div>
+                            <div style="font-size: 10px; color: var(--text-muted);">
+                                ${item.streamsCount} ${item.streamsCount === 1 ? 'Stream' : 'Streams'} • Peak ${item.peakViewers} 👥
+                            </div>
+                        </div>
+                    </div>
+                    <div style="font-size: 13px; font-weight: 900; color: #f59e0b; white-space: nowrap;">
+                        ${item.totalPoints.toLocaleString('de-AT')} P
+                    </div>
+                </div>
+                <div style="display: flex; flex-wrap: wrap; gap: 6px; font-size: 10px; color: var(--text-muted);">
+                    <span class="campus-badge">❤️ ${item.likesCount} Likes (${item.likesCount} P)</span>
+                    <span class="campus-badge accent">🎁 ${item.giftsCount} Geschenke (2× = ${item.giftDoublePoints.toLocaleString('de-AT')} P)</span>
+                    <span class="campus-badge warning">⭐ ${item.subsCount} Abos (${item.subsPoints.toLocaleString('de-AT')} P)</span>
+                </div>
+            `;
+            container.appendChild(row);
+        });
+    } catch (err) {
+        console.error('Fehler beim Laden des monatlichen Streamer-Rankings:', err);
+        container.innerHTML = '<p style="color: #ef4444; font-size: 12px;">Fehler beim Laden des Monatsrankings.</p>';
+    }
+}
+
+function updateWebRtcBadge(label, isConnected = false) {
+    const badge = document.getElementById('webrtc-connection-badge');
+    if (!badge) return;
+    badge.textContent = label;
+    if (isConnected) {
+        badge.style.background = 'rgba(16, 185, 129, 0.25)';
+        badge.style.borderColor = '#10b981';
+        badge.style.color = '#6ee7b7';
+    } else {
+        badge.style.background = 'rgba(99, 102, 241, 0.25)';
+        badge.style.borderColor = '#818cf8';
+        badge.style.color = '#c7d2fe';
+    }
+}
+
+function sendWebRtcSignal(payload) {
+    if (!webrtcSignalChannel) return;
+    try {
+        webrtcSignalChannel.send({
+            type: 'broadcast',
+            event: 'webrtc-signal',
+            payload
+        });
+    } catch (err) {
+        console.warn('WebRTC Signal-Sendefehler:', err);
+    }
+}
+
+async function flushPendingIceCandidates(pc, queue) {
+    if (!pc || !pc.remoteDescription || !Array.isArray(queue) || queue.length === 0) return;
+    while (queue.length > 0) {
+        const cand = queue.shift();
+        try {
+            await pc.addIceCandidate(new RTCIceCandidate(cand));
+        } catch (_err) {}
+    }
+}
+
+function closeHostPeerConnection(viewerId) {
+    const pc = hostPeerConnections.get(viewerId);
+    if (pc) {
+        try {
+            pc.ontrack = null;
+            pc.onicecandidate = null;
+            pc.onconnectionstatechange = null;
+            pc.close();
+        } catch (_e) {}
+        hostPeerConnections.delete(viewerId);
+    }
+    hostPendingCandidates.delete(viewerId);
+    if (hostPeerConnections.size === 0) {
+        state.peerConnection = null;
+    }
+}
+
+function cleanupAllWebRtcConnections(notifyLeave = false) {
+    if (viewerJoinRetryInterval) {
+        clearInterval(viewerJoinRetryInterval);
+        viewerJoinRetryInterval = null;
+    }
+
+    if (notifyLeave && webrtcSignalChannel && myPeerId) {
+        sendWebRtcSignal({
+            type: 'viewer-leave',
+            from: myPeerId
+        });
+    }
+
+    if (viewerPeerConnection) {
+        try {
+            viewerPeerConnection.ontrack = null;
+            viewerPeerConnection.onicecandidate = null;
+            viewerPeerConnection.onconnectionstatechange = null;
+            viewerPeerConnection.close();
+        } catch (_e) {}
+        viewerPeerConnection = null;
+    }
+    viewerRemoteStream = null;
+    viewerPendingCandidates = [];
+    viewerTargetHostPeerId = null;
+
+    Array.from(hostPeerConnections.keys()).forEach((vId) => closeHostPeerConnection(vId));
+    hostPeerConnections.clear();
+    hostPendingCandidates.clear();
+
+    if (webrtcSignalChannel) {
+        try {
+            _supabase.removeChannel(webrtcSignalChannel);
+        } catch (_e) {}
+        webrtcSignalChannel = null;
+    }
+
+    state.peerConnection = null;
+    state.liveSignalChannel = null;
+    state.activePeerStreamId = null;
+    state.isStreamingBroadcaster = false;
+    state.broadcasterStream = null;
+}
+
+async function createHostPeerForViewer(viewerId) {
+    if (!viewerId || !localStream || typeof RTCPeerConnection === 'undefined') return;
+    closeHostPeerConnection(viewerId);
+
+    const pc = new RTCPeerConnection({ iceServers: WEBRTC_ICE_SERVERS });
+    hostPeerConnections.set(viewerId, pc);
+    hostPendingCandidates.set(viewerId, []);
+    state.peerConnection = pc;
+
+    localStream.getTracks().forEach((track) => {
+        pc.addTrack(track, localStream);
+    });
+
+    pc.onicecandidate = (event) => {
+        if (event.candidate) {
+            sendWebRtcSignal({
+                type: 'ice',
+                to: viewerId,
+                from: getOrCreatePeerId(),
+                candidate: event.candidate.toJSON ? event.candidate.toJSON() : event.candidate
+            });
+        }
+    };
+
+    pc.onconnectionstatechange = () => {
+        const connState = pc.connectionState;
+        if (connState === 'connected') {
+            updateWebRtcBadge(`WebRTC HD (${hostPeerConnections.size})`, true);
+        } else if (connState === 'failed' || connState === 'closed' || connState === 'disconnected') {
+            closeHostPeerConnection(viewerId);
+            updateWebRtcBadge(
+                hostPeerConnections.size > 0 ? `WebRTC HD (${hostPeerConnections.size})` : 'Live bereit',
+                hostPeerConnections.size > 0
+            );
+        }
+    };
+
+    try {
+        const offer = await pc.createOffer({ offerToReceiveAudio: false, offerToReceiveVideo: false });
+        await pc.setLocalDescription(offer);
+        sendWebRtcSignal({
+            type: 'offer',
+            to: viewerId,
+            from: getOrCreatePeerId(),
+            sdp: pc.localDescription
+        });
+    } catch (err) {
+        console.warn('Host WebRTC Offer-Fehler:', err);
+        closeHostPeerConnection(viewerId);
+    }
+}
+
+function showViewerUnmuteOverlay(viewerVideo) {
+    const playerContainer = document.getElementById('live-stream-player-container');
+    if (!playerContainer || !viewerVideo) return;
+
+    let unmuteBtn = document.getElementById('webrtc-unmute-prompt-btn');
+    if (!unmuteBtn) {
+        unmuteBtn = document.createElement('button');
+        unmuteBtn.id = 'webrtc-unmute-prompt-btn';
+        unmuteBtn.type = 'button';
+        unmuteBtn.textContent = '🔊 Ton aktivieren';
+        unmuteBtn.style.cssText = 'position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 99999; background: rgba(15, 23, 42, 0.9); color: #fff; border: 2px solid #818cf8; border-radius: 999px; padding: 8px 16px; font-size: 12px; font-weight: 900; cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,0.6);';
+        unmuteBtn.onclick = (e) => {
+            e.stopPropagation();
+            resetLiveInactivityTimer();
+            viewerVideo.muted = false;
+            state.isStreamMuted = false;
+            viewerVideo.play().catch(() => {});
+            unmuteBtn.remove();
+            const toggleBtn = document.getElementById('viewer-mute-toggle-btn');
+            if (toggleBtn) toggleBtn.textContent = '🔊';
+        };
+        playerContainer.appendChild(unmuteBtn);
+    }
+}
+
+function ensureViewerAudioToggleButton() {
+    const playerContainer = document.getElementById('live-stream-player-container');
+    if (!playerContainer) return;
+
+    let toggleBtn = document.getElementById('viewer-mute-toggle-btn');
+    if (!toggleBtn) {
+        toggleBtn = document.createElement('button');
+        toggleBtn.id = 'viewer-mute-toggle-btn';
+        toggleBtn.type = 'button';
+        toggleBtn.title = 'Stream-Ton umschalten';
+        toggleBtn.setAttribute('aria-label', 'Stream-Ton umschalten');
+        toggleBtn.textContent = state.isStreamMuted ? '🔇' : '🔊';
+        toggleBtn.style.cssText = 'position: absolute; bottom: 16px; right: 16px; z-index: 99998; width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.28); background: rgba(15, 23, 42, 0.85); color: #fff; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,0.5);';
+        toggleBtn.onclick = (e) => {
+            e.stopPropagation();
+            resetLiveInactivityTimer();
+            const viewerVideo = document.getElementById('active-webrtc-viewer-video');
+            if (!viewerVideo) return;
+            viewerVideo.muted = !viewerVideo.muted;
+            state.isStreamMuted = viewerVideo.muted;
+            toggleBtn.textContent = viewerVideo.muted ? '🔇' : '🔊';
+            if (!viewerVideo.muted) {
+                document.getElementById('webrtc-unmute-prompt-btn')?.remove();
+            }
+            viewerVideo.play().catch(() => {});
+        };
+        playerContainer.appendChild(toggleBtn);
+    }
+}
+
+function startViewerWebRtcPeer() {
+    if (typeof RTCPeerConnection === 'undefined') return null;
+
+    if (viewerPeerConnection) {
+        try {
+            viewerPeerConnection.close();
+        } catch (_e) {}
+    }
+
+    viewerPendingCandidates = [];
+    viewerRemoteStream = new MediaStream();
+
+    const pc = new RTCPeerConnection({ iceServers: WEBRTC_ICE_SERVERS });
+    viewerPeerConnection = pc;
+    state.peerConnection = pc;
+
+    pc.ontrack = (event) => {
+        const viewerVideo = document.getElementById('active-webrtc-viewer-video');
+        const statusMsg = document.getElementById('webrtc-status-msg');
+        if (!viewerVideo) return;
+
+        if (event.streams && event.streams[0]) {
+            viewerRemoteStream = event.streams[0];
+        } else if (event.track) {
+            viewerRemoteStream.addTrack(event.track);
+        }
+
+        if (viewerVideo.srcObject !== viewerRemoteStream) {
+            viewerVideo.srcObject = viewerRemoteStream;
+        }
+        viewerVideo.style.display = 'block';
+        viewerVideo.muted = Boolean(state.isStreamMuted);
+        if (statusMsg) statusMsg.remove();
+
+        if (viewerJoinRetryInterval) {
+            clearInterval(viewerJoinRetryInterval);
+            viewerJoinRetryInterval = null;
+        }
+
+        ensureViewerAudioToggleButton();
+        updateWebRtcBadge('WebRTC HD ⚡', true);
+
+        const playPromise = viewerVideo.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => {
+                viewerVideo.muted = true;
+                state.isStreamMuted = true;
+                viewerVideo.play().catch(() => {});
+                showViewerUnmuteOverlay(viewerVideo);
+                const toggleBtn = document.getElementById('viewer-mute-toggle-btn');
+                if (toggleBtn) toggleBtn.textContent = '🔇';
+            });
+        }
+    };
+
+    pc.onicecandidate = (event) => {
+        if (event.candidate && viewerTargetHostPeerId) {
+            sendWebRtcSignal({
+                type: 'ice',
+                to: viewerTargetHostPeerId,
+                from: getOrCreatePeerId(),
+                candidate: event.candidate.toJSON ? event.candidate.toJSON() : event.candidate
+            });
+        }
+    };
+
+    pc.onconnectionstatechange = () => {
+        if (pc.connectionState === 'connected') {
+            updateWebRtcBadge('WebRTC HD ⚡', true);
+        } else if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
+            updateWebRtcBadge('Fallback-Stream 📡', false);
+            const viewerVideo = document.getElementById('active-webrtc-viewer-video');
+            if (viewerVideo && pc.connectionState === 'failed') {
+                viewerVideo.style.display = 'none';
+            }
+        }
+    };
+
+    return pc;
+}
+
+function initWebRtcSignaling(streamId, isHost) {
+    cleanupAllWebRtcConnections(false);
+    if (!streamId || !canPollNetwork()) return;
+
+    const peerId = getOrCreatePeerId();
+    state.activePeerStreamId = streamId;
+    state.isStreamingBroadcaster = Boolean(isHost);
+    if (isHost) {
+        state.broadcasterStream = localStream;
+    }
+
+    const channel = _supabase.channel(`live-webrtc-${streamId}`, {
+        config: {
+            broadcast: { self: false }
+        }
+    });
+    webrtcSignalChannel = channel;
+    state.liveSignalChannel = channel;
+
+    channel.on('broadcast', { event: 'webrtc-signal' }, async ({ payload }) => {
+        if (!payload || !activeStreamId || String(activeStreamId) !== String(streamId)) return;
+        if (payload.to && payload.to !== peerId) return;
+
+        if (isHost) {
+            if (payload.type === 'viewer-join' && payload.from) {
+                await createHostPeerForViewer(payload.from);
+                return;
+            }
+
+            if (payload.type === 'answer' && payload.from && payload.sdp) {
+                const pc = hostPeerConnections.get(payload.from);
+                if (!pc) return;
+                try {
+                    await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+                    await flushPendingIceCandidates(pc, hostPendingCandidates.get(payload.from));
+                } catch (err) {
+                    console.warn('Host setRemoteDescription Fehler:', err);
+                }
+                return;
+            }
+
+            if (payload.type === 'ice' && payload.from && payload.candidate) {
+                const pc = hostPeerConnections.get(payload.from);
+                if (!pc) return;
+                if (pc.remoteDescription) {
+                    try {
+                        await pc.addIceCandidate(new RTCIceCandidate(payload.candidate));
+                    } catch (_e) {}
+                } else {
+                    const q = hostPendingCandidates.get(payload.from) || [];
+                    q.push(payload.candidate);
+                    hostPendingCandidates.set(payload.from, q);
+                }
+                return;
+            }
+
+            if (payload.type === 'viewer-leave' && payload.from) {
+                closeHostPeerConnection(payload.from);
+                return;
+            }
+        } else {
+            if (payload.type === 'host-ready' && payload.from) {
+                viewerTargetHostPeerId = payload.from;
+                sendWebRtcSignal({
+                    type: 'viewer-join',
+                    to: payload.from,
+                    from: peerId
+                });
+                return;
+            }
+
+            if (payload.type === 'offer' && payload.from && payload.sdp) {
+                viewerTargetHostPeerId = payload.from;
+                const pc = startViewerWebRtcPeer();
+                if (!pc) return;
+                try {
+                    await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+                    await flushPendingIceCandidates(pc, viewerPendingCandidates);
+                    const answer = await pc.createAnswer();
+                    await pc.setLocalDescription(answer);
+                    sendWebRtcSignal({
+                        type: 'answer',
+                        to: payload.from,
+                        from: peerId,
+                        sdp: pc.localDescription
+                    });
+                } catch (err) {
+                    console.warn('Viewer WebRTC Answer-Fehler:', err);
+                }
+                return;
+            }
+
+            if (payload.type === 'ice' && payload.candidate) {
+                const pc = viewerPeerConnection;
+                if (!pc) return;
+                if (pc.remoteDescription) {
+                    try {
+                        await pc.addIceCandidate(new RTCIceCandidate(payload.candidate));
+                    } catch (_e) {}
+                } else {
+                    viewerPendingCandidates.push(payload.candidate);
+                }
+            }
+        }
+    });
+
+    channel.subscribe((status) => {
+        if (status !== 'SUBSCRIBED') return;
+        if (isHost) {
+            updateWebRtcBadge('WebRTC bereit 📡', true);
+            sendWebRtcSignal({
+                type: 'host-ready',
+                from: peerId
+            });
+        } else {
+            updateWebRtcBadge('Verbinde WebRTC...', false);
+            sendWebRtcSignal({
+                type: 'viewer-join',
+                from: peerId
+            });
+
+            let retryCount = 0;
+            if (viewerJoinRetryInterval) clearInterval(viewerJoinRetryInterval);
+            viewerJoinRetryInterval = setInterval(() => {
+                retryCount += 1;
+                const viewerVideo = document.getElementById('active-webrtc-viewer-video');
+                const alreadyPlaying = Boolean(viewerVideo && viewerVideo.style.display === 'block' && viewerVideo.srcObject);
+                if (alreadyPlaying || retryCount > 5 || !activeStreamId) {
+                    clearInterval(viewerJoinRetryInterval);
+                    viewerJoinRetryInterval = null;
+                    return;
+                }
+                sendWebRtcSignal({
+                    type: 'viewer-join',
+                    from: peerId
+                });
+            }, 3500);
+        }
+    });
+}
+
+window.toggleHostMicrophone = function() {
+    resetLiveInactivityTimer();
+    if (!localStream) return;
+    isHostMicMuted = !isHostMicMuted;
+    localStream.getAudioTracks().forEach((track) => {
+        track.enabled = !isHostMicMuted;
+    });
+    const micBtn = document.getElementById('host-mic-toggle-btn');
+    if (micBtn) {
+        micBtn.textContent = isHostMicMuted ? '🔇 Mikro aus' : '🎤 Mikro an';
+        micBtn.style.background = isHostMicMuted ? 'rgba(239, 68, 68, 0.25)' : 'rgba(255, 255, 255, 0.1)';
+    }
+};
+
+window.toggleHostCamera = function() {
+    resetLiveInactivityTimer();
+    if (!localStream) return;
+    isHostCamHidden = !isHostCamHidden;
+    localStream.getVideoTracks().forEach((track) => {
+        track.enabled = !isHostCamHidden;
+    });
+    const camBtn = document.getElementById('host-cam-toggle-btn');
+    if (camBtn) {
+        camBtn.textContent = isHostCamHidden ? '🚫 Kamera aus' : '📷 Kamera an';
+        camBtn.style.background = isHostCamHidden ? 'rgba(239, 68, 68, 0.25)' : 'rgba(255, 255, 255, 0.1)';
+    }
+};
+
+window.switchHostCamera = async function() {
+    resetLiveInactivityTimer();
+    if (!localStream || !navigator.mediaDevices?.getUserMedia) return;
+    const nextFacing = currentCameraFacingMode === 'user' ? 'environment' : 'user';
+    try {
+        const newVideoStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: nextFacing }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+        });
+        const newVideoTrack = newVideoStream.getVideoTracks()[0];
+        if (!newVideoTrack) return;
+
+        currentCameraFacingMode = nextFacing;
+        newVideoTrack.enabled = !isHostCamHidden;
+
+        const oldTracks = localStream.getVideoTracks();
+        oldTracks.forEach((t) => {
+            localStream.removeTrack(t);
+            t.stop();
+        });
+        localStream.addTrack(newVideoTrack);
+
+        const hostVidEl = document.getElementById('active-web-rtc-video');
+        if (hostVidEl) {
+            hostVidEl.srcObject = localStream;
+            hostVidEl.play().catch(() => {});
+        }
+
+        for (const pc of hostPeerConnections.values()) {
+            const videoSender = pc.getSenders().find((s) => s.track && s.track.kind === 'video');
+            if (videoSender) {
+                await videoSender.replaceTrack(newVideoTrack);
+            }
+        }
+    } catch (err) {
+        console.warn('Kamera-Wechsel nicht unterstützt:', err);
+        alert('Kamera konnte auf diesem Gerät nicht gewechselt werden.');
+    }
+};
 
 function applyStreamFrameToViewer(frameSrc) {
     if (!frameSrc || typeof frameSrc !== 'string' || !frameSrc.startsWith('data:image/')) {
@@ -124,6 +1088,7 @@ function showFifteenMinuteWarningBanner() {
 
     const banner = document.createElement('div');
     banner.id = 'stream-15min-warning-banner';
+    banner.className = 'live-player-warning-banner';
     banner.style.cssText = `
         position: ${playerContainer === document.body ? 'fixed' : 'absolute'};
         top: 64px;
@@ -177,7 +1142,7 @@ function startHostStreamDurationWatch(streamId, expiresAtIso) {
                 clearInterval(streamLimitCheckInterval);
                 streamLimitCheckInterval = null;
             }
-            await runScheduledStreamTermination(String(streamId));
+            await runScheduledStreamTermination(String(streamId), 'duration');
         }
     };
 
@@ -185,7 +1150,7 @@ function startHostStreamDurationWatch(streamId, expiresAtIso) {
     streamLimitCheckInterval = setInterval(checkRemaining, 5000);
 }
 
-async function runScheduledStreamTermination(streamIdToEnd) {
+async function runScheduledStreamTermination(streamIdToEnd, reason = 'duration') {
     if (!streamIdToEnd) return;
     if (broadcastInterval) clearInterval(broadcastInterval);
     if (framePollInterval) clearInterval(framePollInterval);
@@ -195,6 +1160,7 @@ async function runScheduledStreamTermination(streamIdToEnd) {
     endedStreamIds.add(streamIdToEnd);
     const warnBanner = document.getElementById('stream-15min-warning-banner');
     if (warnBanner) warnBanner.remove();
+    stopLiveInactivityWatch();
 
     const liveList = document.getElementById('live-streams-list');
     const cardEl = liveList?.querySelector(`[data-stream-id="${streamIdToEnd}"]`);
@@ -227,7 +1193,11 @@ async function runScheduledStreamTermination(streamIdToEnd) {
         } catch (err) {}
     }
 
-    alert('Die maximale Stream-Dauer von 12 Stunden ist erreicht. Dein Stream wurde automatisch beendet.');
+    if (reason === 'inactivity') {
+        alert('Dein Live-Stream wurde nach 30 Minuten Inaktivität automatisch beendet.');
+    } else {
+        alert('Die maximale Stream-Dauer von 12 Stunden ist erreicht. Dein Stream wurde automatisch beendet.');
+    }
     await closeLiveFullscreen();
 }
 
@@ -302,6 +1272,112 @@ function ensureGiftAndDesktopStyles() {
             }
         `;
         document.head.appendChild(style);
+    }
+
+    if (!document.getElementById('live-top-overlay-responsive-styles')) {
+        const overlayStyle = document.createElement('style');
+        overlayStyle.id = 'live-top-overlay-responsive-styles';
+        overlayStyle.textContent = `
+            #live-top-overlay-bar.live-top-overlay-bar {
+                position: absolute;
+                top: 16px;
+                left: 16px;
+                right: 16px;
+                min-height: 34px;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                z-index: 99999;
+                pointer-events: none;
+            }
+            #live-top-overlay-bar .live-top-bar-left {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                pointer-events: auto;
+                min-width: 0;
+                flex-wrap: wrap;
+            }
+            #live-top-overlay-bar .live-top-bar-right {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                pointer-events: auto;
+                flex-shrink: 0;
+            }
+            #live-top-overlay-bar #live-likes-counter-badge {
+                pointer-events: auto;
+                position: absolute;
+                left: 50%;
+                transform: translateX(-50%);
+                height: 32px;
+                background: rgba(15, 23, 42, 0.85);
+                border: 2px solid #ec4899;
+                color: #fff;
+                padding: 0 14px;
+                border-radius: 20px;
+                font-size: 12px;
+                font-weight: 900;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 5px;
+                cursor: pointer;
+                box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+                white-space: nowrap;
+            }
+            @media (max-width: 767px) {
+                #live-top-overlay-bar.live-top-overlay-bar {
+                    top: 10px;
+                    left: 10px;
+                    right: 10px;
+                    flex-wrap: wrap;
+                    align-items: flex-start;
+                    gap: 6px;
+                }
+                #live-top-overlay-bar .live-top-bar-left {
+                    flex: 1 1 auto;
+                    gap: 5px;
+                }
+                #live-top-overlay-bar #live-likes-counter-badge {
+                    position: static;
+                    transform: none;
+                    height: 30px;
+                    padding: 0 10px;
+                    font-size: 11px;
+                }
+                #live-top-overlay-bar .live-abo-btn {
+                    height: 30px !important;
+                    padding: 0 10px !important;
+                    font-size: 10px !important;
+                }
+                #live-top-overlay-bar #webrtc-connection-badge {
+                    height: 24px !important;
+                    padding: 0 8px !important;
+                    font-size: 9px !important;
+                }
+                #live-top-overlay-bar #guaranteed-live-viewer-badge {
+                    height: 30px !important;
+                    padding: 0 10px !important;
+                    font-size: 11px !important;
+                }
+                .live-player-warning-banner {
+                    top: 88px !important;
+                    font-size: 11px !important;
+                    padding: 8px 12px !important;
+                }
+            }
+            @media (max-width: 420px) {
+                #live-top-overlay-bar .live-viewers-label {
+                    display: none;
+                }
+                #live-top-overlay-bar .live-abo-period {
+                    display: none;
+                }
+            }
+        `;
+        document.head.appendChild(overlayStyle);
     }
 
     if (!document.getElementById('live-rubber-stamp-styles')) {
@@ -554,6 +1630,7 @@ function applyDesktopChatLayout() {
 }
 
 window.toggleDesktopLiveChatCollapse = function(forceCollapse = null) {
+    resetLiveInactivityTimer();
     if (typeof forceCollapse === 'boolean') {
         desktopChatCollapsed = forceCollapse;
     } else {
@@ -563,6 +1640,7 @@ window.toggleDesktopLiveChatCollapse = function(forceCollapse = null) {
 };
 
 window.setDesktopLiveChatOpacity = function(percentValue) {
+    resetLiveInactivityTimer();
     const parsed = Number(percentValue);
     const num = Number.isFinite(parsed) ? Math.max(15, Math.min(100, parsed)) : 60;
     desktopChatOpacity = num / 100;
@@ -637,7 +1715,7 @@ export function playLiveGiftAnimation(giftText, senderLabel = 'Jemand', giftObj 
         white-space: nowrap;
         animation: liveGiftBannerPop ${animationDurationMs}ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
     `;
-    banner.innerHTML = `${giftEmoji} <strong>${cleanSender}</strong> sendet <strong>${shortLabel || giftText}</strong> ✨`;
+    banner.innerHTML = `${giftEmoji} <strong>${escapeHtml(cleanSender)}</strong> sendet <strong>${escapeHtml(shortLabel || giftText)}</strong> ✨`;
     playerContainer.appendChild(banner);
     setTimeout(() => banner.remove(), animationDurationMs + 150);
 
@@ -684,14 +1762,18 @@ export async function handlePreLiveCheck() {
         return;
     }
 
+    isHostMicMuted = false;
+    isHostCamHidden = false;
+    currentCameraFacingMode = 'user';
+
     try {
         localStream = await navigator.mediaDevices.getUserMedia({ 
-            video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, 
-            audio: true 
+            video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, 
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } 
         });
     } catch (err) {
         console.warn('Kamera-Zugriff verweigert oder nicht verfügbar:', err);
-        alert('Kamera-Zugriff wird für den Live-Stream benötigt.');
+        alert('Kamera- und Mikrofon-Zugriff wird für den Live-Stream benötigt.');
         return;
     }
 
@@ -717,7 +1799,7 @@ function showPreLivePreviewModal() {
                 
                 <div style="position: relative; width: 100%; height: 180px; background: #000; flex-shrink: 0;">
                     <video id="preview-camera-video" autoplay muted playsinline style="width: 100%; height: 100%; object-fit: cover;"></video>
-                    <div style="position: absolute; top: 10px; left: 10px; background: rgba(16,185,129,0.2); border: 1px solid #10b981; color: #10b981; padding: 3px 8px; border-radius: 20px; font-size: 10px; font-weight: 800;">Kamera bereit 🎥</div>
+                    <div style="position: absolute; top: 10px; left: 10px; background: rgba(16,185,129,0.2); border: 1px solid #10b981; color: #10b981; padding: 3px 8px; border-radius: 20px; font-size: 10px; font-weight: 800;">Kamera bereit (WebRTC HD) 🎥</div>
                 </div>
 
                 <div style="padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; flex: 1;">
@@ -896,8 +1978,8 @@ async function startLiveStreamBroadcast(category, location, title, streamUrl = '
 function startCanvasBroadcasting() {
     if (broadcastInterval) clearInterval(broadcastInterval);
     const canvas = document.createElement('canvas');
-    canvas.width = 1280;
-    canvas.height = 720;
+    canvas.width = 960;
+    canvas.height = 540;
     const ctx = canvas.getContext('2d');
     const video = document.createElement('video');
     video.autoplay = true;
@@ -910,14 +1992,18 @@ function startCanvasBroadcasting() {
         if (!activeStreamId || !localStream || endedStreamIds.has(String(activeStreamId))) return;
         if (!canPollNetwork()) return;
         try {
+            if (video.srcObject !== localStream) {
+                video.srcObject = localStream;
+                video.play().catch(() => {});
+            }
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-            const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.55);
             await _supabase
                 .from('live_streams')
                 .update({ current_frame: dataUrl })
                 .eq('id', activeStreamId);
         } catch (e) {}
-    }, 250);
+    }, HOST_FRAME_BROADCAST_MS);
 }
 
 function buildStreamCardHtml(stream, options) {
@@ -962,7 +2048,7 @@ function buildStreamCardHtml(stream, options) {
         const previewImageSrc = stream.current_frame || streamerAvatarUrl;
         backgroundMediaHtml = `
             <div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; overflow: hidden; background: #000;">
-                <img id="grid-thumb-img-${streamId}" src="${previewImageSrc}" style="width: 100%; height: 100%; object-fit: cover;" muted playsinline alt="Live Vorschau">
+                <img id="grid-thumb-img-${escapeAttr(streamId)}" src="${previewImageSrc}" style="width: 100%; height: 100%; object-fit: cover;" muted playsinline alt="Live Vorschau">
             </div>
         `;
     }
@@ -978,10 +2064,10 @@ function buildStreamCardHtml(stream, options) {
         ${backgroundMediaHtml}
         ${badgeHtml}
         <div style="position: absolute; bottom: 0; left: 0; width: 100%; background: linear-gradient(0deg, rgba(9,13,22,0.98) 20%, rgba(9,13,22,0.7) 75%, transparent 100%); padding: 20px 14px 14px 14px; display: flex; flex-direction: column; align-items: flex-start; z-index: 10; box-sizing: border-box;">
-            <div style="font-size: 11px; font-weight: 800; color: #818cf8; margin-bottom: 2px;">${isEnded ? '⏹️' : '🔴'} ${category}</div>
-            <div style="font-size: 13px; color: #fff; font-weight: 900; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%;">${streamTitle}</div>
+            <div style="font-size: 11px; font-weight: 800; color: #818cf8; margin-bottom: 2px;">${isEnded ? '⏹️' : '🔴'} ${escapeHtml(category)}</div>
+            <div style="font-size: 13px; color: #fff; font-weight: 900; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%;">${escapeHtml(streamTitle)}</div>
             <div style="font-size: 10px; color: var(--text-muted); margin-bottom: 8px;">${isEnded ? 'Stream beendet' : `👥 ${viewers} Zuschauer aktiv`}</div>
-            <button type="button" class="btn" style="width: 100%; padding: 7px; font-size: 11px; font-weight: 900; background: var(--gradient-main); cursor: pointer; border-radius: 8px;" onclick="event.stopPropagation(); openLiveFullscreen('${streamId}', '${category}', '${location}', '${streamTitle}', ${isMyStream}, '${hostEmail}')">${isEnded ? 'Details ansehen 🔍' : 'Vollbild beitreten 🚀'}</button>
+            <button type="button" class="btn" style="width: 100%; padding: 7px; font-size: 11px; font-weight: 900; background: var(--gradient-main); cursor: pointer; border-radius: 8px;" onclick="event.stopPropagation(); openLiveFullscreen('${escapeAttr(streamId)}', '${escapeAttr(category)}', '${escapeAttr(location)}', '${escapeAttr(streamTitle)}', ${Boolean(isMyStream)}, '${escapeAttr(hostEmail)}')">${isEnded ? 'Details ansehen 🔍' : 'Vollbild beitreten 🚀'}</button>
         </div>
     `;
 }
@@ -1007,6 +2093,7 @@ function markCardAsEnded(cardEl, streamObj, meta) {
 
 export async function loadLiveStreams() {
     ensureGiftAndDesktopStyles();
+    ensureLiveRankingButtonInLiveTab();
     const liveList = document.getElementById('live-streams-list');
     if (!liveList) return;
 
@@ -1038,7 +2125,7 @@ export async function loadLiveStreams() {
         }
         liveList.innerHTML = `
             <div style="text-align: center; padding: 40px 20px;">
-                <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 12px;">Keine Streams für "${currentActiveFilter}".</p>
+                <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 12px;">Keine Streams für "${escapeHtml(currentActiveFilter)}".</p>
                 <p style="color: var(--text-muted); font-size: 11px;">Starte deinen eigenen Stream mit dem "+ Start"-Button!</p>
             </div>
         `;
@@ -1230,14 +2317,17 @@ export async function openLiveFullscreen(streamId, category, location, streamTit
     activeStreamId = streamId;
     isFetchingFrame = false;
     desktopChatCollapsed = false;
+    ensureGiftAndDesktopStyles();
     const modal = document.getElementById('live-fullscreen-modal');
     if (modal) modal.classList.remove('hidden');
 
     const titleDisplay = document.getElementById('active-live-title-display');
+    const hostDisplay = document.getElementById('active-live-host-display');
     const playerContainer = document.getElementById('live-stream-player-container');
     const chatInputContainer = document.getElementById('live-chat-input-container');
 
     if (titleDisplay) titleDisplay.textContent = `🔴 ${streamTitle || category}`;
+    if (hostDisplay) hostDisplay.textContent = `📍 ${location || 'Wien / Campus'}${hostEmail ? ` • ${hostEmail.split('@')[0]}` : ''}`;
     
     const currentUserIsHost = isHost || (Boolean(state.currentUserEmail) && Boolean(hostEmail) && state.currentUserEmail.toLowerCase() === hostEmail.toLowerCase());
 
@@ -1259,8 +2349,8 @@ export async function openLiveFullscreen(streamId, category, location, streamTit
 
             if (streamData) {
                 if (streamData.host_email && !hostEmail) hostEmail = streamData.host_email;
-                currentViewers = streamData.viewers_count || 1;
-                currentLikes = streamData.likes_count || 0;
+                currentViewers = Math.max(1, Number(streamData.viewers_count) || 1);
+                currentLikes = Number(streamData.likes_count) || 0;
                 initialFrame = streamData.current_frame || null;
                 
                 const realIsHost = Boolean(state.currentUserEmail) && Boolean(hostEmail) && state.currentUserEmail.toLowerCase() === hostEmail.toLowerCase();
@@ -1269,7 +2359,8 @@ export async function openLiveFullscreen(streamId, category, location, streamTit
                     startHostStreamDurationWatch(streamId, streamData.expires_at);
                 }
 
-                if (!realIsHost) {
+                if (!realIsHost && activeViewerTrackedStreamId !== String(streamId)) {
+                    activeViewerTrackedStreamId = String(streamId);
                     currentViewers += 1;
                     await _supabase
                         .from('live_streams')
@@ -1284,19 +2375,36 @@ export async function openLiveFullscreen(streamId, category, location, streamTit
 
     const finalIsHost = Boolean(state.currentUserEmail) && Boolean(hostEmail) && state.currentUserEmail.toLowerCase() === hostEmail.toLowerCase();
 
+    if (finalIsHost && !localStream && navigator.mediaDevices?.getUserMedia) {
+        try {
+            localStream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: currentCameraFacingMode, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+                audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+            });
+            startCanvasBroadcasting();
+        } catch (_camErr) {}
+    }
+
     let topBar = document.getElementById('live-top-overlay-bar');
     if (!topBar && playerContainer) {
         topBar = document.createElement('div');
         topBar.id = 'live-top-overlay-bar';
-        topBar.style.cssText = 'position: absolute; top: 16px; left: 16px; right: 16px; height: 34px; display: flex; align-items: center; justify-content: space-between; z-index: 99999; pointer-events: none;';
+        topBar.className = 'live-top-overlay-bar';
         playerContainer.style.position = 'relative';
+    } else if (topBar) {
+        topBar.className = 'live-top-overlay-bar';
     }
 
     if (topBar) {
         topBar.innerHTML = `
-            <button type="button" onclick="subscribeToCreator('${hostEmail}')" class="btn" style="pointer-events: auto; margin: 0; width: auto; height: 32px; background: linear-gradient(135deg, #8b5cf6, #3b82f6); color: #fff; font-size: 11px; font-weight: 900; padding: 0 14px; border-radius: 20px; border: none; cursor: pointer; box-shadow: 0 4px 15px rgba(139,92,246,0.4); display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;">⭐ Abo (150P/Mo)</button>
-            <div id="live-likes-counter-badge" onclick="sendScreenTapLike()" style="pointer-events: auto; position: absolute; left: 50%; transform: translateX(-50%); height: 32px; background: rgba(15, 23, 42, 0.85); border: 2px solid #ec4899; color: #fff; padding: 0 14px; border-radius: 20px; font-size: 12px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.5); white-space: nowrap;">❤️ <span id="live-likes-count-num">${currentLikes}</span></div>
-            <div id="guaranteed-live-viewer-badge" style="pointer-events: auto; height: 32px; background: rgba(15, 23, 42, 0.85); border: 2px solid #10b981; color: #fff; padding: 0 14px; border-radius: 20px; font-size: 12px; font-weight: 900; box-shadow: 0 4px 15px rgba(0,0,0,0.5); display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;">👥 <span id="live-viewer-count" style="color: #10b981;">${currentViewers}</span> Zuschauer</div>
+            <div class="live-top-bar-left">
+                <button type="button" onclick="subscribeToCreator('${escapeAttr(hostEmail)}')" class="btn live-abo-btn" style="margin: 0; width: auto; height: 32px; background: linear-gradient(135deg, #8b5cf6, #3b82f6); color: #fff; font-size: 11px; font-weight: 900; padding: 0 14px; border-radius: 20px; border: none; cursor: pointer; box-shadow: 0 4px 15px rgba(139,92,246,0.4); display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;">⭐ Abo (${SUBSCRIPTION_COST_POINTS}P<span class="live-abo-period">/Mo</span>)</button>
+                <span id="webrtc-connection-badge" style="height: 26px; background: rgba(99, 102, 241, 0.25); border: 1px solid #818cf8; color: #c7d2fe; padding: 0 9px; border-radius: 999px; font-size: 10px; font-weight: 800; display: inline-flex; align-items: center; white-space: nowrap;">WebRTC...</span>
+            </div>
+            <div class="live-top-bar-right">
+                <div id="live-likes-counter-badge" onclick="sendScreenTapLike()">❤️ <span id="live-likes-count-num">${currentLikes}</span></div>
+                <div id="guaranteed-live-viewer-badge" style="pointer-events: auto; height: 32px; background: rgba(15, 23, 42, 0.85); border: 2px solid #10b981; color: #fff; padding: 0 14px; border-radius: 20px; font-size: 12px; font-weight: 900; box-shadow: 0 4px 15px rgba(0,0,0,0.5); display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;">👥 <span id="live-viewer-count" style="color: #10b981;">${currentViewers}</span><span class="live-viewers-label"> Zuschauer</span></div>
+            </div>
         `;
     }
 
@@ -1309,6 +2417,11 @@ export async function openLiveFullscreen(streamId, category, location, streamTit
         if (finalIsHost && localStream) {
             playerContainer.innerHTML = `
                 <video id="active-web-rtc-video" autoplay playsinline muted style="width: 100%; height: 100%; object-fit: cover; background: #000; position: absolute; top:0; left:0;"></video>
+                <div style="position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 99998; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;">
+                    <button type="button" id="host-mic-toggle-btn" onclick="toggleHostMicrophone()" style="background: rgba(15,23,42,0.86); border: 1px solid rgba(255,255,255,0.28); color: #fff; font-size: 11px; font-weight: 800; padding: 7px 12px; border-radius: 999px; cursor: pointer;">${isHostMicMuted ? '🔇 Mikro aus' : '🎤 Mikro an'}</button>
+                    <button type="button" id="host-cam-toggle-btn" onclick="toggleHostCamera()" style="background: rgba(15,23,42,0.86); border: 1px solid rgba(255,255,255,0.28); color: #fff; font-size: 11px; font-weight: 800; padding: 7px 12px; border-radius: 999px; cursor: pointer;">${isHostCamHidden ? '🚫 Kamera aus' : '📷 Kamera an'}</button>
+                    <button type="button" id="host-cam-switch-btn" onclick="switchHostCamera()" style="background: rgba(15,23,42,0.86); border: 1px solid rgba(255,255,255,0.28); color: #fff; font-size: 11px; font-weight: 800; padding: 7px 12px; border-radius: 999px; cursor: pointer;">🔄 Kamera drehen</button>
+                </div>
             `;
             const vidEl = document.getElementById('active-web-rtc-video');
             if (vidEl && localStream) {
@@ -1317,8 +2430,9 @@ export async function openLiveFullscreen(streamId, category, location, streamTit
             }
         } else {
             playerContainer.innerHTML = `
-                <img id="active-stream-image-view" src="" style="width: 100%; height: 100%; object-fit: cover; background: #000; position: absolute; top:0; left:0; display: ${initialFrame ? 'block' : 'none'};" alt="Live Stream">
-                <div id="webrtc-status-msg" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #fff; font-size: 13px; background: rgba(0,0,0,0.85); padding: 10px 20px; border-radius: 10px; z-index: 6; border: 1px solid var(--border);">${initialFrame ? 'Verbinde Live-Feed... 🔴' : 'Warte auf Live-Bild des Hosts... 🔴'}</div>
+                <img id="active-stream-image-view" src="" style="width: 100%; height: 100%; object-fit: cover; background: #000; position: absolute; top:0; left:0; z-index: 1; display: ${initialFrame ? 'block' : 'none'};" alt="Live Stream">
+                <video id="active-webrtc-viewer-video" autoplay playsinline style="width: 100%; height: 100%; object-fit: cover; background: #000; position: absolute; top:0; left:0; z-index: 2; display: none;"></video>
+                <div id="webrtc-status-msg" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #fff; font-size: 13px; background: rgba(0,0,0,0.85); padding: 10px 20px; border-radius: 10px; z-index: 6; border: 1px solid var(--border);">${initialFrame ? 'Verbinde WebRTC-Stream... 🔴' : 'Warte auf Live-Bild des Hosts... 🔴'}</div>
             `;
 
             if (initialFrame) {
@@ -1328,6 +2442,9 @@ export async function openLiveFullscreen(streamId, category, location, streamTit
         
         if (topBar) playerContainer.appendChild(topBar);
     }
+
+    initWebRtcSignaling(streamId, finalIsHost);
+    startLiveInactivityWatch(streamId, finalIsHost);
 
     if (viewerInterval) clearInterval(viewerInterval);
     viewerInterval = setInterval(async () => {
@@ -1349,12 +2466,14 @@ export async function openLiveFullscreen(streamId, category, location, streamTit
 
             if (sData) {
                 const vSpan = document.getElementById('live-viewer-count');
-                if (vSpan) vSpan.textContent = sData.viewers_count || 1;
+                if (vSpan) vSpan.textContent = Math.max(1, Number(sData.viewers_count) || 1);
 
                 const lSpan = document.getElementById('live-likes-count-num');
                 if (lSpan) lSpan.textContent = sData.likes_count || 0;
 
-                if (!checkIsHost && sData.current_frame) {
+                const viewerVideo = document.getElementById('active-webrtc-viewer-video');
+                const isWebRtcPlaying = Boolean(viewerVideo && viewerVideo.style.display === 'block' && viewerVideo.srcObject);
+                if (!checkIsHost && !isWebRtcPlaying && sData.current_frame) {
                     applyStreamFrameToViewer(sData.current_frame);
                 }
             }
@@ -1365,6 +2484,10 @@ export async function openLiveFullscreen(streamId, category, location, streamTit
     if (!finalIsHost) {
         framePollInterval = setInterval(async () => {
             if (!activeStreamId || !canPollNetwork() || isFetchingFrame) return;
+            const viewerVideo = document.getElementById('active-webrtc-viewer-video');
+            if (viewerVideo && viewerVideo.style.display === 'block' && viewerVideo.srcObject) {
+                return;
+            }
             isFetchingFrame = true;
             try {
                 const { data: fData } = await _supabase
@@ -1395,7 +2518,7 @@ export async function openLiveFullscreen(streamId, category, location, streamTit
         } else {
             chatInputContainer.innerHTML = `
                 <div style="display: flex; gap: 6px; margin-bottom: 6px; align-items: center; overflow-x: auto; padding-bottom: 2px; justify-content: center;">
-                    <button type="button" onclick="openGiftsGalleryModal('${hostEmail}')" class="btn" style="background: linear-gradient(135deg, #f59e0b, #ec4899); color: #fff; font-size: 10px; font-weight: 900; padding: 6px 14px; border-radius: 16px; border: none; cursor: pointer; box-shadow: 0 4px 12px rgba(245,158,11,0.3);">🎁 Geschenke senden</button>
+                    <button type="button" onclick="openGiftsGalleryModal('${escapeAttr(hostEmail)}')" class="btn" style="background: linear-gradient(135deg, #f59e0b, #ec4899); color: #fff; font-size: 10px; font-weight: 900; padding: 6px 14px; border-radius: 16px; border: none; cursor: pointer; box-shadow: 0 4px 12px rgba(245,158,11,0.3);">🎁 Geschenke senden (2× P für Host)</button>
                 </div>
                 <div style="display: flex; gap: 4px; width: 100%;">
                     <input type="text" id="live-chat-input" placeholder="Nachricht in den Chat schreiben..." style="margin: 0; font-size: 11px; padding: 8px 10px; flex: 1;" onkeydown="if(event.key==='Enter') sendLiveChatMessage()">
@@ -1456,6 +2579,7 @@ async function redirectViewerToNextLiveStream(endedStreamId) {
 
         if (nextStreams && nextStreams.length > 0) {
             const next = nextStreams[0];
+            activeViewerTrackedStreamId = null;
             await openLiveFullscreen(
                 String(next.id),
                 next.category || 'Live Stream',
@@ -1474,18 +2598,35 @@ async function redirectViewerToNextLiveStream(endedStreamId) {
 }
 
 window.sendScreenTapLike = async function() {
+    resetLiveInactivityTimer();
     if (!activeStreamId) return;
     if (!canPollNetwork()) {
         renderOfflineBanner(true);
         return;
     }
     try {
-        const { data } = await _supabase.from('live_streams').select('likes_count').eq('id', activeStreamId).single();
+        const { data } = await _supabase
+            .from('live_streams')
+            .select('likes_count, host_email')
+            .eq('id', activeStreamId)
+            .single();
+
         const newLikes = (data?.likes_count || 0) + 1;
-        await _supabase.from('live_streams').update({ likes_count: newLikes }).eq('id', activeStreamId);
+        await _supabase
+            .from('live_streams')
+            .update({ likes_count: newLikes })
+            .eq('id', activeStreamId);
         
         const lSpan = document.getElementById('live-likes-count-num');
         if (lSpan) lSpan.textContent = newLikes;
+
+        // Punkte-Regel: 1 Like = +1 Punkt für den Streamer
+        if (data?.host_email) {
+            const isOwnStream = state.currentUserEmail && state.currentUserEmail.toLowerCase() === data.host_email.toLowerCase();
+            if (!isOwnStream) {
+                await awardHostLogicPoints(data.host_email, 1);
+            }
+        }
     } catch (e) {
         if (isNetworkError(e)) renderOfflineBanner(true);
     }
@@ -1514,6 +2655,7 @@ window.handlePureLogicLogoClick = async function() {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
+    ensureLiveRankingButtonInLiveTab();
     const logoEls = document.querySelectorAll('.logo, #logo, [onclick*="Home"], [onclick*="feed"]');
     logoEls.forEach(el => {
         const origOnClick = el.onclick;
@@ -1570,7 +2712,7 @@ function appendMessageToChatUI(msg, skipGiftAnimation = false) {
     const msgDiv = document.createElement('div');
     msgDiv.setAttribute('data-msg-id', msg.id);
     msgDiv.style.cssText = 'background: rgba(255,255,255,0.06); padding: 4px 8px; border-radius: 6px; font-size: 11px; line-height: 1.35; word-break: break-word; flex-shrink: 0;';
-    msgDiv.innerHTML = `<strong style="color: ${color};">${sender}:</strong> ${msg.message_text}`;
+    msgDiv.innerHTML = `<strong style="color: ${color};">${escapeHtml(sender)}:</strong> ${msg.message_text}`;
     
     chatList.appendChild(msgDiv);
     chatList.scrollTop = chatList.scrollHeight;
@@ -1581,6 +2723,7 @@ function appendMessageToChatUI(msg, skipGiftAnimation = false) {
 }
 
 export async function sendLiveChatMessage() {
+    resetLiveInactivityTimer();
     const input = document.getElementById('live-chat-input');
     if (!input) return;
 
@@ -1631,6 +2774,7 @@ export async function sendLiveChatMessage() {
 }
 
 window.openGiftsGalleryModal = function(hostEmail) {
+    resetLiveInactivityTimer();
     getAudioContext();
     let modal = document.getElementById('gifts-gallery-modal');
     if (!modal) {
@@ -1644,7 +2788,7 @@ window.openGiftsGalleryModal = function(hostEmail) {
                 <div style="padding: 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.02);">
                     <div>
                         <h3 style="font-size: 16px; font-weight: 900; color: #fff; margin: 0;">🎁 Campus Geschenke-Galerie</h3>
-                        <p style="font-size: 10px; color: var(--text-muted); margin: 2px 0 0 0;">Zahle mit Campus-Punkten (Coins kommen bald! 🪙)</p>
+                        <p style="font-size: 10px; color: var(--text-muted); margin: 2px 0 0 0;">Der Streamer erhält doppelte Ranking- & Campus-Punkte (2×)!</p>
                     </div>
                     <button type="button" onclick="closeGiftsGalleryModal()" style="background: none; border: none; color: var(--text-muted); font-size: 20px; cursor: pointer;">&times;</button>
                 </div>
@@ -1684,13 +2828,14 @@ function renderGiftsGrid(hostEmail) {
         card.innerHTML = `
             <div style="font-size: 28px;">${gift.name.split(' ').pop()}</div>
             <div style="font-size: 12px; font-weight: 800; color: #fff;">${gift.name}</div>
-            <div style="font-size: 11px; font-weight: 900; color: #f59e0b; background: rgba(245,158,11,0.15); padding: 2px 8px; border-radius: 10px; border: 1px solid rgba(245,158,11,0.3);">⚡ ${gift.cost} P</div>
+            <div style="font-size: 11px; font-weight: 900; color: #f59e0b; background: rgba(245,158,11,0.15); padding: 2px 8px; border-radius: 10px; border: 1px solid rgba(245,158,11,0.3);">⚡ ${gift.cost} P (Host: +${gift.cost * 2} P)</div>
         `;
         grid.appendChild(card);
     });
 }
 
 export async function subscribeToCreator(creatorEmail) {
+    resetLiveInactivityTimer();
     if (!state.currentUserEmail) {
         alert('Bitte logge dich ein, um einen Creator zu abonnieren.');
         return;
@@ -1707,9 +2852,7 @@ export async function subscribeToCreator(creatorEmail) {
         return;
     }
 
-    const subCost = 150;
-
-    if (!confirm(`Möchtest du diesen Creator für 1 Monat abonnieren? Kosten: ${subCost} Campus-Punkte ⚡`)) {
+    if (!confirm(`Möchtest du diesen Creator für 1 Monat abonnieren? Kosten: ${SUBSCRIPTION_COST_POINTS} Campus-Punkte ⚡ (Streamer erhält ${SUBSCRIPTION_RANKING_POINTS.toLocaleString('de-AT')} Monatsranking-Punkte!)`)) {
         return;
     }
 
@@ -1720,12 +2863,12 @@ export async function subscribeToCreator(creatorEmail) {
             .eq('email', state.currentUserEmail)
             .single();
 
-        if (myErr || !myData || (myData.logic_score || 0) < subCost) {
-            alert(`Du hast nicht genügend Campus-Punkte! Ein Abo kostet ${subCost} P.`);
+        if (myErr || !myData || (myData.logic_score || 0) < SUBSCRIPTION_COST_POINTS) {
+            alert(`Du hast nicht genügend Campus-Punkte! Ein Abo kostet ${SUBSCRIPTION_COST_POINTS} P.`);
             return;
         }
 
-        const newMyScore = myData.logic_score - subCost;
+        const newMyScore = myData.logic_score - SUBSCRIPTION_COST_POINTS;
 
         await _supabase
             .from('users')
@@ -1736,17 +2879,7 @@ export async function subscribeToCreator(creatorEmail) {
         if (scoreBadge) scoreBadge.textContent = `${newMyScore} P`;
 
         if (creatorEmail) {
-            const { data: hostData } = await _supabase
-                .from('users')
-                .select('logic_score')
-                .eq('email', creatorEmail)
-                .single();
-
-            const hostNewScore = (hostData?.logic_score || 0) + subCost;
-            await _supabase
-                .from('users')
-                .update({ logic_score: hostNewScore })
-                .eq('email', creatorEmail);
+            await awardHostLogicPoints(creatorEmail, SUBSCRIPTION_COST_POINTS);
         }
 
         const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -1756,12 +2889,24 @@ export async function subscribeToCreator(creatorEmail) {
                 {
                     subscriber_email: state.currentUserEmail,
                     creator_email: creatorEmail,
-                    monthly_points: subCost,
+                    monthly_points: SUBSCRIPTION_RANKING_POINTS,
                     expires_at: expiresAt
                 }
             ], { onConflict: 'subscriber_email, creator_email' });
 
-        alert('Abo erfolgreich abgeschlossen! Du hast nun exklusive VIP-Vorteile in diesem Stream. 🎉');
+        if (activeStreamId) {
+            await _supabase.from('live_chat_messages').insert([
+                {
+                    id: crypto.randomUUID(),
+                    stream_id: activeStreamId,
+                    sender_email: state.currentUserEmail,
+                    message_text: `⭐ HAT DEN STREAMER ABONNIERT! (+${SUBSCRIPTION_RANKING_POINTS.toLocaleString('de-AT')} Monatsranking-P) 🎉`,
+                    created_at: new Date().toISOString()
+                }
+            ]);
+        }
+
+        alert(`Abo erfolgreich abgeschlossen! Der Streamer erhält ${SUBSCRIPTION_RANKING_POINTS.toLocaleString('de-AT')} Punkte im monatlichen Streamer-Ranking. 🎉`);
 
     } catch (err) {
         if (isNetworkError(err)) renderOfflineBanner(true);
@@ -1769,6 +2914,7 @@ export async function subscribeToCreator(creatorEmail) {
 }
 
 export async function sendLiveGift(giftName, cost, hostEmail, matchedGift = null) {
+    resetLiveInactivityTimer();
     getAudioContext();
     if (!state.currentUserEmail) {
         alert('Bitte logge dich ein, um Geschenke zu senden.');
@@ -1808,18 +2954,10 @@ export async function sendLiveGift(giftName, cost, hostEmail, matchedGift = null
         const scoreBadge = document.getElementById('score');
         if (scoreBadge) scoreBadge.textContent = `${newMyScore} P`;
 
+        // Punkte-Regel: Geschenke geben dem Streamer doppelte Punkte (cost * 2)
+        const doubleHostPoints = cost * 2;
         if (hostEmail) {
-            const { data: hostData } = await _supabase
-                .from('users')
-                .select('logic_score')
-                .eq('email', hostEmail)
-                .single();
-
-            const hostNewScore = (hostData?.logic_score || 0) + cost;
-            await _supabase
-                .from('users')
-                .update({ logic_score: hostNewScore })
-                .eq('email', hostEmail);
+            await awardHostLogicPoints(hostEmail, doubleHostPoints);
         }
 
         closeGiftsGalleryModal();
@@ -1859,6 +2997,7 @@ export async function terminateActiveStream() {
         clearInterval(streamLimitCheckInterval);
         streamLimitCheckInterval = null;
     }
+    stopLiveInactivityWatch();
 
     const streamIdToEnd = activeStreamId ? String(activeStreamId) : null;
     if (streamIdToEnd) {
@@ -1911,15 +3050,22 @@ export async function closeLiveFullscreen() {
         clearInterval(streamLimitCheckInterval);
         streamLimitCheckInterval = null;
     }
+    stopLiveInactivityWatch();
+
     if (chatChannel) {
         _supabase.removeChannel(chatChannel);
         chatChannel = null;
     }
 
+    cleanupAllWebRtcConnections(true);
+
     const warnBanner = document.getElementById('stream-15min-warning-banner');
     if (warnBanner) warnBanner.remove();
     
-    if (activeStreamId && canPollNetwork()) {
+    const trackedId = activeViewerTrackedStreamId;
+    activeViewerTrackedStreamId = null;
+
+    if (activeStreamId && canPollNetwork() && trackedId === String(activeStreamId)) {
         try {
             const { data: sData } = await _supabase
                 .from('live_streams')
@@ -1950,6 +3096,8 @@ export async function closeLiveFullscreen() {
     activeStreamId = null;
     activeStreamExpiresAtMs = null;
     warningShownForStreamId = null;
+    isHostMicMuted = false;
+    isHostCamHidden = false;
     loadLiveStreams();
 }
 
@@ -1969,3 +3117,13 @@ window.sendScreenTapLike = sendScreenTapLike;
 window.handlePureLogicLogoClick = handlePureLogicLogoClick;
 window.playLiveGiftAnimation = playLiveGiftAnimation;
 window.playGiftSound = playGiftSound;
+window.openStreamerRankingModal = openStreamerRankingModal;
+window.closeStreamerRankingModal = closeStreamerRankingModal;
+window.loadMonthlyStreamerRanking = loadMonthlyStreamerRanking;
+window.resetLiveInactivityTimer = resetLiveInactivityTimer;
+window.getLiveInactivityStatus = () => ({
+    activeStreamId,
+    isHost: inactivityIsHost,
+    idleMs: Date.now() - lastLiveActivityAt,
+    remainingMs: Math.max(0, INACTIVITY_TIMEOUT_MS - (Date.now() - lastLiveActivityAt))
+});
