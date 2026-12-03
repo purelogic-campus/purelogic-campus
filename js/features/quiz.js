@@ -1,4 +1,4 @@
-// js/features/quiz.js - Tägliches Campus- & Allgemein-Quiz für PURE LOGIC (inkl. Offline-Fehlerhandling)
+// js/features/quiz.js - Tägliches Campus- & Allgemein-Quiz für PURE LOGIC (inkl. A11y, Kontrast, Escape, Fokus-Management & Offline-Fehlerhandling)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { renderOfflineBanner, isNetworkError } from '../network.js';
@@ -7,6 +7,7 @@ let currentQuizQuestionIndex = 0;
 let userQuizScore = 0;
 let quizTimerInterval = null;
 let timeLeft = 15;
+let previousFocusQuiz = null;
 
 function isDeviceOnline() {
     return typeof navigator === 'undefined' || navigator.onLine !== false;
@@ -44,7 +45,11 @@ export function openCampusQuizModal() {
     const modal = document.getElementById('quiz-modal');
     if (!modal) return;
     
+    previousFocusQuiz = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
     modal.classList.remove('hidden');
+
     if (!isDeviceOnline()) {
         renderOfflineBanner(true);
     }
@@ -57,6 +62,10 @@ export function closeCampusQuizModal() {
     const modal = document.getElementById('quiz-modal');
     if (modal) modal.classList.add('hidden');
     if (quizTimerInterval) clearInterval(quizTimerInterval);
+    if (previousFocusQuiz && previousFocusQuiz.isConnected) {
+        previousFocusQuiz.focus();
+    }
+    previousFocusQuiz = null;
 }
 
 function loadQuizQuestion() {
@@ -91,15 +100,22 @@ function loadQuizQuestion() {
 
     q.options.forEach((opt, idx) => {
         const btn = document.createElement('button');
+        btn.type = 'button';
         btn.className = 'btn btn-secondary';
-        btn.style.cssText = 'text-align: left; padding: 10px 14px; font-size: 12px; margin-top: 0; background: rgba(255,255,255,0.05); border: 1px solid var(--border);';
+        btn.style.cssText = 'text-align: left; padding: 10px 14px; font-size: 12px; margin-top: 0; background: var(--surface-subtle); border: 1px solid var(--border); color: var(--text);';
         btn.textContent = opt;
+        btn.setAttribute('aria-label', `Antwort ${idx + 1}: ${opt}`);
         btn.onclick = () => {
             clearInterval(quizTimerInterval);
             handleQuizAnswer(idx, q.correct);
         };
         optionsContainer.appendChild(btn);
     });
+
+    const firstOptionBtn = optionsContainer.querySelector('button');
+    if (firstOptionBtn) {
+        requestAnimationFrame(() => firstOptionBtn.focus());
+    }
 }
 
 async function handleQuizAnswer(selectedIndex, correctIndex) {
@@ -111,11 +127,13 @@ async function handleQuizAnswer(selectedIndex, correctIndex) {
     const buttons = optionsContainer.getElementsByTagName('button');
     for (let i = 0; i < buttons.length; i++) {
         if (i === correctIndex) {
-            buttons[i].style.background = 'rgba(16, 185, 129, 0.3)';
+            buttons[i].style.background = 'rgba(16, 185, 129, 0.25)';
             buttons[i].style.borderColor = '#10b981';
+            buttons[i].textContent = `✓ ${buttons[i].textContent}`;
         } else if (i === selectedIndex && selectedIndex !== correctIndex) {
-            buttons[i].style.background = 'rgba(239, 68, 68, 0.3)';
+            buttons[i].style.background = 'rgba(239, 68, 68, 0.25)';
             buttons[i].style.borderColor = '#ef4444';
+            buttons[i].textContent = `✕ ${buttons[i].textContent}`;
         }
         buttons[i].disabled = true;
     }
@@ -180,6 +198,14 @@ async function handleQuizAnswer(selectedIndex, correctIndex) {
         }
     }, 1800);
 }
+
+document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    const modal = document.getElementById('quiz-modal');
+    if (modal && !modal.classList.contains('hidden')) {
+        closeCampusQuizModal();
+    }
+});
 
 window.openCampusQuizModal = openCampusQuizModal;
 window.closeCampusQuizModal = closeCampusQuizModal;

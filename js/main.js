@@ -1,4 +1,4 @@
-// js/main.js - Vollständiges Hauptskript für PURE LOGIC
+// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23)
 import { _supabase } from './config.js';
 import { state } from './state.js';
 import { checkPasswordRecoveryFlow } from './auth.js';
@@ -22,6 +22,101 @@ const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 let adminMapInstance = null;
 let adminMarkerInstance = null;
 let deferredPrompt = null;
+let lastFocusedBeforeModal = null;
+
+function openAccessibleModalById(modalId) {
+    const modal = document.getElementById(modalId);
+    if (!modal) return;
+    lastFocusedBeforeModal = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    modal.classList.remove('hidden');
+
+    const focusTarget = modal.querySelector(
+        'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    );
+    if (focusTarget instanceof HTMLElement) {
+        requestAnimationFrame(() => focusTarget.focus());
+    }
+}
+
+function closeAccessibleModalById(modalId) {
+    const modal = document.getElementById(modalId);
+    if (modal) {
+        modal.classList.add('hidden');
+    }
+    if (lastFocusedBeforeModal && lastFocusedBeforeModal.isConnected) {
+        lastFocusedBeforeModal.focus();
+    }
+    lastFocusedBeforeModal = null;
+}
+
+function initGlobalModalEscapeAndBackdropA11y() {
+    const managedModalIds = [
+        'register-modal',
+        'more-points-modal',
+        'active-spots-modal',
+        'media-upload-modal',
+        'public-profile-modal',
+        'impressum-modal',
+        'agb-modal',
+        'report-modal',
+        'comments-modal',
+        'dynamic-info-modal'
+    ];
+
+    managedModalIds.forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el || el.dataset.backdropBound === '1') return;
+        el.dataset.backdropBound = '1';
+        el.addEventListener('click', (event) => {
+            if (event.target === el) {
+                if (id === 'media-upload-modal' && typeof window.closeMediaUploadModal === 'function') {
+                    window.closeMediaUploadModal();
+                } else if (id === 'public-profile-modal' && typeof window.closePublicProfileModal === 'function') {
+                    window.closePublicProfileModal();
+                } else {
+                    closeAccessibleModalById(id);
+                }
+            }
+        });
+    });
+
+    if (document.body?.dataset.globalModalEscBound === '1') return;
+    if (document.body) document.body.dataset.globalModalEscBound = '1';
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+
+        const pointsMenu = document.getElementById('points-dropdown-menu');
+        if (pointsMenu && !pointsMenu.classList.contains('hidden')) {
+            pointsMenu.classList.add('hidden');
+            const scoreBtn = document.getElementById('score');
+            if (scoreBtn) {
+                scoreBtn.setAttribute('aria-expanded', 'false');
+                scoreBtn.focus();
+            }
+            return;
+        }
+
+        for (const id of managedModalIds) {
+            const modalEl = document.getElementById(id);
+            if (modalEl && !modalEl.classList.contains('hidden')) {
+                if (id === 'media-upload-modal' && typeof window.closeMediaUploadModal === 'function') {
+                    window.closeMediaUploadModal();
+                } else if (id === 'public-profile-modal' && typeof window.closePublicProfileModal === 'function') {
+                    window.closePublicProfileModal();
+                } else {
+                    closeAccessibleModalById(id);
+                }
+                return;
+            }
+        }
+
+        const liveModal = document.getElementById('live-fullscreen-modal');
+        if (liveModal && !liveModal.classList.contains('hidden') && typeof window.closeLiveFullscreen === 'function') {
+            window.closeLiveFullscreen();
+        }
+    });
+}
 
 function escapeIntegrityHtml(str) {
     return String(str || '')
@@ -403,6 +498,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     setupAuthFormHandlers();
     checkPasswordRecoveryFlow();
     bindProfileAvatarClick();
+    initGlobalModalEscapeAndBackdropA11y();
 
     window.resetUser = async function() {
         await safeAsyncAction(() => _supabase.auth.signOut(), { silent: true });
@@ -446,13 +542,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     }, 500);
 });
 
-// Registrierungs-Modale Steuerung
+// Registrierungs-Modale Steuerung (inkl. A11y-Fokus)
 window.openRegisterModal = function() {
-    document.getElementById('register-modal')?.classList.remove('hidden');
+    openAccessibleModalById('register-modal');
 };
 
 window.closeRegisterModal = function() {
-    document.getElementById('register-modal')?.classList.add('hidden');
+    closeAccessibleModalById('register-modal');
 };
 
 window.toggleRegisterPasswordVisibility = function() {
@@ -720,6 +816,16 @@ function setupGlobalWindowHandlers() {
             targetTab.classList.remove('hidden');
         }
 
+        document.querySelectorAll('#bottom-nav-bar .tab-btn').forEach(btn => {
+            const isTarget = btn.id === `btn-tab-${tabName}`;
+            btn.classList.toggle('active', isTarget);
+            if (isTarget) {
+                btn.setAttribute('aria-current', 'page');
+            } else {
+                btn.removeAttribute('aria-current');
+            }
+        });
+
         if (tabName === 'profile') {
             bindProfileAvatarClick();
         } else if (tabName === 'admin') {
@@ -797,8 +903,11 @@ function setupGlobalWindowHandlers() {
     window.togglePointsDropdown = function(event) {
         event.stopPropagation();
         const menu = document.getElementById('points-dropdown-menu');
+        const scoreBtn = document.getElementById('score');
         if (menu) {
+            const willOpen = menu.classList.contains('hidden');
             menu.classList.toggle('hidden');
+            if (scoreBtn) scoreBtn.setAttribute('aria-expanded', String(willOpen));
         }
     };
 
@@ -819,31 +928,31 @@ function setupGlobalWindowHandlers() {
     };
 
     window.openMorePointsModal = function() {
-        document.getElementById('more-points-modal')?.classList.remove('hidden');
+        openAccessibleModalById('more-points-modal');
     };
     window.closeMorePointsModal = function() {
-        document.getElementById('more-points-modal')?.classList.add('hidden');
+        closeAccessibleModalById('more-points-modal');
     };
 
     window.openActiveSpotsModal = function() {
-        document.getElementById('active-spots-modal')?.classList.remove('hidden');
+        openAccessibleModalById('active-spots-modal');
     };
     window.closeActiveSpotsModal = function() {
-        document.getElementById('active-spots-modal')?.classList.add('hidden');
+        closeAccessibleModalById('active-spots-modal');
     };
 
     window.openImpressumModal = function() {
-        document.getElementById('impressum-modal')?.classList.remove('hidden');
+        openAccessibleModalById('impressum-modal');
     };
     window.openAgbModal = function() {
-        document.getElementById('agb-modal')?.classList.remove('hidden');
+        openAccessibleModalById('agb-modal');
     };
 
     window.openUploadModal = function() {
-        document.getElementById('media-upload-modal')?.classList.remove('hidden');
+        openAccessibleModalById('media-upload-modal');
     };
     window.closeMediaUploadModal = function() {
-        document.getElementById('media-upload-modal')?.classList.add('hidden');
+        closeAccessibleModalById('media-upload-modal');
     };
 
     window.changeAvatarDirectly = function() {
@@ -921,7 +1030,9 @@ function setupGlobalWindowHandlers() {
 // Dropdown Menü bei Klick außerhalb schließen
 document.addEventListener('click', () => {
     const menu = document.getElementById('points-dropdown-menu');
+    const scoreBtn = document.getElementById('score');
     if (menu && !menu.classList.contains('hidden')) {
         menu.classList.add('hidden');
+        if (scoreBtn) scoreBtn.setAttribute('aria-expanded', 'false');
     }
 });

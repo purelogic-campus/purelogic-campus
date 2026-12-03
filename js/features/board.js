@@ -1,10 +1,11 @@
-// js/features/board.js - Schwarzes Brett & Marktplatz für PURE LOGIC (inkl. Offline-Fallback & Fehlerhandling)
+// js/features/board.js - Schwarzes Brett & Marktplatz für PURE LOGIC (inkl. A11y, Theme-Kontrast, Escape, Fokus-Management & Offline-Fallback)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
 import { renderOfflineBanner, isNetworkError } from '../network.js';
 
 const BOARD_CACHE_KEY = 'pure_logic_board_cache_v1';
+let previousFocusBoard = null;
 
 function isDeviceOnline() {
     return typeof navigator === 'undefined' || navigator.onLine !== false;
@@ -37,48 +38,67 @@ function writeCachedBoardPosts(posts) {
 }
 
 export async function openBlackboardModal() {
+    previousFocusBoard = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const modal = document.getElementById('blackboard-modal') || createBlackboardModal();
     modal.classList.remove('hidden');
+
+    const titleInput = document.getElementById('board-title-input');
+    if (titleInput) {
+        requestAnimationFrame(() => titleInput.focus());
+    }
+
     await loadBlackboardPosts();
 }
 
 export function closeBlackboardModal() {
     const modal = document.getElementById('blackboard-modal');
     if (modal) modal.classList.add('hidden');
+    if (previousFocusBoard && previousFocusBoard.isConnected) {
+        previousFocusBoard.focus();
+    }
+    previousFocusBoard = null;
 }
 
 function createBlackboardModal() {
     const modalDiv = document.createElement('div');
     modalDiv.id = 'blackboard-modal';
     modalDiv.className = 'hidden';
+    modalDiv.setAttribute('role', 'dialog');
+    modalDiv.setAttribute('aria-modal', 'true');
+    modalDiv.setAttribute('aria-labelledby', 'blackboard-modal-title');
     modalDiv.style.cssText = 'position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.85); z-index: 9999; display: flex; justify-content: center; align-items: center; backdrop-filter: blur(5px);';
     modalDiv.innerHTML = `
-        <div style="background: var(--card); border: 1px solid var(--border); width: 92%; max-width: 500px; height: 85vh; border-radius: 16px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+        <div style="background: var(--card); border: 1px solid var(--border); color: var(--text); width: 92%; max-width: 500px; height: 85vh; border-radius: 16px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
             <div style="padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
-                <h3 style="font-size: 16px; font-weight: 900; color: #fff; margin: 0;">📌 Schwarzes Brett & Marktplatz</h3>
-                <button type="button" onclick="closeBlackboardModal()" style="background: none; border: none; color: var(--text-muted); font-size: 18px; cursor: pointer;">✕</button>
+                <h3 id="blackboard-modal-title" style="font-size: 16px; font-weight: 900; color: var(--text); margin: 0;">📌 Schwarzes Brett & Marktplatz</h3>
+                <button type="button" onclick="closeBlackboardModal()" aria-label="Schwarzes Brett schließen" style="background: transparent; border: none; color: var(--text-muted); font-size: 18px; cursor: pointer; padding: 4px 8px; border-radius: 8px;">✕</button>
             </div>
             
-            <div style="padding: 12px 16px; border-bottom: 1px solid var(--border); background: rgba(255,255,255,0.02); display: flex; flex-direction: column; gap: 8px;">
-                <h4 style="font-size: 12px; font-weight: 800; color: #818cf8; margin: 0;">+ Neuen Eintrag erstellen</h4>
-                <input type="text" id="board-title-input" placeholder="Titel (z. B. Suche WG-Zimmer in 8. Bezirk)" style="font-size: 11px; padding: 8px 10px; background: rgba(255,255,255,0.04); border: 1px solid var(--border); border-radius: 8px; color: #fff;">
+            <div style="padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--surface-subtle); display: flex; flex-direction: column; gap: 8px;">
+                <h4 style="font-size: 12px; font-weight: 800; color: var(--primary-text); margin: 0;">+ Neuen Eintrag erstellen</h4>
+                <input type="text" id="board-title-input" aria-label="Titel des Eintrags" placeholder="Titel (z. B. Suche WG-Zimmer in 8. Bezirk)" style="font-size: 11px; padding: 8px 10px; background: var(--input-bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text); margin-bottom: 0;">
                 <div style="display: flex; gap: 6px;">
-                    <select id="board-category-select" style="flex: 1; font-size: 11px; padding: 8px; background: var(--card); color: #fff; border: 1px solid var(--border); border-radius: 8px;">
+                    <select id="board-category-select" aria-label="Kategorie wählen" style="flex: 1; font-size: 11px; padding: 8px; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 0;">
                         <option value="WG & Wohnen">🏠 WG & Wohnen</option>
                         <option value="Lernpartner">📚 Lernpartner</option>
                         <option value="Bücher & Skripten">📖 Bücher & Skripten</option>
                         <option value="Jobs & Sonstiges">💼 Jobs & Sonstiges</option>
                     </select>
                 </div>
-                <textarea id="board-desc-input" rows="2" placeholder="Beschreibung, Details und Kontaktinfos..." style="font-size: 11px; padding: 8px 10px; background: rgba(255,255,255,0.04); border: 1px solid var(--border); border-radius: 8px; color: #fff; resize: none;"></textarea>
-                <button type="button" onclick="window.submitBlackboardPost()" class="btn" style="padding: 8px; font-size: 11px; font-weight: 800; background: var(--gradient-main);">Eintrag veröffentlichen 🚀</button>
+                <textarea id="board-desc-input" rows="2" aria-label="Beschreibung und Kontaktinfos" placeholder="Beschreibung, Details und Kontaktinfos..." style="font-size: 11px; padding: 8px 10px; background: var(--input-bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text); resize: none; margin-bottom: 0;"></textarea>
+                <button type="button" onclick="window.submitBlackboardPost()" class="btn" style="padding: 8px; font-size: 11px; font-weight: 800; background: var(--gradient-main); margin-top: 2px;">Eintrag veröffentlichen 🚀</button>
             </div>
 
-            <div id="board-posts-container" style="flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px;">
+            <div id="board-posts-container" aria-live="polite" style="flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px;">
                 <p style="color: var(--text-muted); font-size: 12px; text-align: center;">Lade Anzeigen...</p>
             </div>
         </div>
     `;
+    modalDiv.addEventListener('click', (event) => {
+        if (event.target === modalDiv) {
+            closeBlackboardModal();
+        }
+    });
     document.body.appendChild(modalDiv);
     return modalDiv;
 }
@@ -134,19 +154,19 @@ async function renderBoardPostsList(container, posts, isOfflineFallback = false)
         }
 
         const card = document.createElement('div');
-        card.style.cssText = 'background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px;';
+        card.style.cssText = 'background: var(--surface-subtle); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px;';
         card.innerHTML = `
             <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-size: 10px; font-weight: 800; background: rgba(99,102,241,0.2); color: #818cf8; padding: 2px 8px; border-radius: 12px; border: 1px solid rgba(99,102,241,0.3);">${escapeHtml(post.category)}</span>
+                <span style="font-size: 10px; font-weight: 800; background: rgba(99,102,241,0.18); color: var(--primary-text); padding: 2px 8px; border-radius: 12px; border: 1px solid rgba(99,102,241,0.35);">${escapeHtml(post.category)}</span>
                 <span style="font-size: 10px; color: var(--text-muted);">${new Date(post.created_at).toLocaleDateString()}</span>
             </div>
-            <h4 style="font-size: 13px; font-weight: 800; color: #fff; margin: 0;">${escapeHtml(post.title)}</h4>
+            <h4 style="font-size: 13px; font-weight: 800; color: var(--text); margin: 0;">${escapeHtml(post.title)}</h4>
             <p style="font-size: 12px; color: var(--text-muted); margin: 0; word-break: break-word; line-height: 1.4;">${escapeHtml(post.description)}</p>
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 6px;">
-                <div style="display: flex; align-items: center; gap: 6px; cursor: pointer;" onclick="window.openPublicProfile('${escapeHtml(authorEmail)}')">
-                    <img src="${authorAvatar}" style="width: 22px; height: 22px; border-radius: 50%; object-fit: cover; border: 1px solid var(--primary);">
-                    <span style="font-size: 11px; font-weight: 700; color: #fff;">${escapeHtml(authorName)}</span>
-                </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px; border-top: 1px solid var(--border); padding-top: 6px;">
+                <button type="button" onclick="window.openPublicProfile('${escapeHtml(authorEmail)}')" aria-label="Profil von ${escapeHtml(authorName)} öffnen" style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; background: transparent; border: none; padding: 2px 4px; border-radius: 8px;">
+                    <img src="${authorAvatar}" alt="Avatar von ${escapeHtml(authorName)}" style="width: 22px; height: 22px; border-radius: 50%; object-fit: cover; border: 1px solid var(--primary);">
+                    <span style="font-size: 11px; font-weight: 700; color: var(--text);">${escapeHtml(authorName)}</span>
+                </button>
                 ${state.currentUserEmail && state.currentUserEmail !== authorEmail ? `
                 <button type="button" onclick="window.openDirectMessageWith('${escapeHtml(authorEmail)}')" class="btn" style="width: auto; padding: 4px 10px; font-size: 10px; font-weight: 800; background: var(--gradient-main); margin-top: 0;">Nachricht senden 💬</button>
                 ` : ''}
@@ -260,6 +280,14 @@ window.submitBlackboardPost = async function() {
         }
     }
 };
+
+document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    const modal = document.getElementById('blackboard-modal');
+    if (modal && !modal.classList.contains('hidden')) {
+        closeBlackboardModal();
+    }
+});
 
 window.openBlackboardModal = openBlackboardModal;
 window.closeBlackboardModal = closeBlackboardModal;

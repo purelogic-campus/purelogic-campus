@@ -1,4 +1,4 @@
-// js/features/live.js • PURE LOGIC Live-Stream (Echtes WebRTC + Canvas-Fallback, Entzerrtes Mobile-Overlay & Web-Vorschau, Inaktivitäts-Timeout, Punkte-Regeln & Monatsranking, Host-Controls, Auto-Weiterleitung, Geschenk-Animation & Sounds, Rubber-Stamp "Beendet", Vertikaler PC-Chat & Offline-Schutz)
+// js/features/live.js • PURE LOGIC Live-Stream (Echtes WebRTC + Canvas-Fallback, Entzerrtes Mobile-Overlay & Web-Vorschau, Inaktivitäts-Timeout, Punkte-Regeln & Monatsranking, Host-Controls, Auto-Weiterleitung bei Stream-Ende, Geschenk-Animation & Sounds, Rubber-Stamp "Beendet", Vertikaler PC-Chat & Offline-Schutz)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
@@ -34,6 +34,7 @@ let viewerInterval = null;
 let chatPollInterval = null;
 let chatChannel = null;
 let streamGridChannel = null;
+let streamStatusChannel = null;
 let broadcastInterval = null;
 let framePollInterval = null;
 let gridPollInterval = null;
@@ -45,6 +46,8 @@ let inactivityIsHost = false;
 let inactivityBoundModal = null;
 let inactivityEventListener = null;
 let isFetchingFrame = false;
+let isRedirectingAfterEnd = false;
+let redirectToastTimer = null;
 let audioCtx = null;
 let desktopChatOpacity = 0.6;
 let desktopChatCollapsed = false;
@@ -901,6 +904,11 @@ function initWebRtcSignaling(streamId, isHost) {
                 return;
             }
         } else {
+            if (payload.type === 'stream-ended') {
+                await handleActiveStreamEnded(streamId, payload.reason || 'host');
+                return;
+            }
+
             if (payload.type === 'host-ready' && payload.from) {
                 viewerTargetHostPeerId = payload.from;
                 sendWebRtcSignal({
@@ -979,6 +987,158 @@ function initWebRtcSignaling(streamId, isHost) {
             }, 3500);
         }
     });
+}
+
+function subscribeToActiveStreamStatus(streamId) {
+    if (streamStatusChannel) {
+        try {
+            _supabase.removeChannel(streamStatusChannel);
+        } catch (_e) {}
+        streamStatusChannel = null;
+    }
+
+    if (!streamId || !canPollNetwork()) return;
+
+    streamStatusChannel = _supabase
+        .channel(`live-stream-status-${streamId}`)
+        .on('postgres_changes', {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'live_streams',
+            filter: `id=eq.${streamId}`
+        }, async (payload) => {
+            const updated = payload?.new;
+            if (!updated || !activeStreamId || String(activeStreamId) !== String(streamId)) return;
+
+            const isHost = Boolean(state.currentUserEmail) && Boolean(updated.host_email) && state.currentUserEmail.toLowerCase() === updated.host_email.toLowerCase();
+            if (!isHost && isStreamEnded(updated, Date.now())) {
+                await handleActiveStreamEnded(streamId, 'host');
+                return;
+            }
+
+            const vSpan = document.getElementById('live-viewer-count');
+            if (vSpan && updated.viewers_count !== undefined) {
+                vSpan.textContent = Math.max(1, Number(updated.viewers_count) || 1);
+            }
+            const lSpan = document.getElementById('live-likes-count-num');
+            if (lSpan && updated.likes_count !== undefined) {
+                lSpan.textContent = updated.likes_count || 0;
+            }
+        })
+        .on('postgres_changes', {
+            event: 'DELETE',
+            schema: 'public',
+            table: 'live_streams',
+            filter: `id=eq.${streamId}`
+        }, async () => {
+            if (!activeStreamId || String(activeStreamId) !== String(streamId)) return;
+            await handleActiveStreamEnded(streamId, 'host');
+        })
+        .subscribe();
+}
+
+function showStreamRedirectOverlay(nextStream, reason = 'host') {
+    const playerContainer = document.getElementById('live-stream-player-container');
+    if (!playerContainer || !nextStream) return;
+
+    const existing = document.getElementById('stream-redirect-overlay');
+    if (existing) existing.remove();
+    if (redirectToastTimer) {
+        clearTimeout(redirectToastTimer);
+        redirectToastTimer = null;
+    }
+
+    const hostLabel = nextStream.host_email ? `@${nextStream.host_email.split('@')[0]}` : 'nächstem Streamer';
+    const titleLabel = nextStream.title || nextStream.category || 'Live-Stream';
+    const reasonPrefix = reason === 'already-ended'
+        ? '⏹️ Dieser Stream war bereits beendet'
+        : '⏹️ Vorheriger Stream wurde beendet';
+
+    const banner = document.createElement('div');
+    banner.id = 'stream-redirect-overlay';
+    banner.setAttribute('role', 'status');
+    banner.style.cssText = `
+        position: absolute;
+        top: 62px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 99999;
+        max-width: 92%;
+        background: rgba(15, 23, 42, 0.94);
+        color: #fff;
+        border: 2px solid #818cf8;
+        border-radius: 14px;
+        padding: 10px 16px;
+        font-size: 12px;
+        font-weight: 800;
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        backdrop-filter: blur(8px);
+    `;
+    banner.innerHTML = `
+        <span>${reasonPrefix} • Weitergeleitet zu <strong>${escapeHtml(hostLabel)}</strong> (${escapeHtml(titleLabel)}) 🚀</span>
+        <button type="button" onclick="this.parentElement.remove()" aria-label="Hinweis schließen" style="background: rgba(255,255,255,0.14); border: none; color: #fff; border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 900; cursor: pointer;">✕</button>
+    `;
+
+    playerContainer.appendChild(banner);
+    redirectToastTimer = setTimeout(() => {
+        banner.remove();
+        redirectToastTimer = null;
+    }, 4500);
+}
+
+function cleanupResourcesBeforeStreamSwitch() {
+    if (viewerInterval) {
+        clearInterval(viewerInterval);
+        viewerInterval = null;
+    }
+    if (chatPollInterval) {
+        clearInterval(chatPollInterval);
+        chatPollInterval = null;
+    }
+    if (framePollInterval) {
+        clearInterval(framePollInterval);
+        framePollInterval = null;
+    }
+    isFetchingFrame = false;
+
+    if (chatChannel) {
+        try {
+            _supabase.removeChannel(chatChannel);
+        } catch (_e) {}
+        chatChannel = null;
+    }
+    if (streamStatusChannel) {
+        try {
+            _supabase.removeChannel(streamStatusChannel);
+        } catch (_e) {}
+        streamStatusChannel = null;
+    }
+
+    stopLiveInactivityWatch();
+    cleanupAllWebRtcConnections(true);
+
+    document.getElementById('stream-15min-warning-banner')?.remove();
+    document.getElementById('webrtc-unmute-prompt-btn')?.remove();
+    document.getElementById('viewer-mute-toggle-btn')?.remove();
+    document.getElementById('stream-redirect-overlay')?.remove();
+}
+
+async function handleActiveStreamEnded(endedId, reason = 'host') {
+    if (!endedId) return;
+    if (!activeStreamId || String(activeStreamId) !== String(endedId)) return;
+    if (isRedirectingAfterEnd) return;
+
+    isRedirectingAfterEnd = true;
+    endedStreamIds.add(String(endedId));
+
+    try {
+        await redirectViewerToNextLiveStream(String(endedId), reason);
+    } finally {
+        isRedirectingAfterEnd = false;
+    }
 }
 
 window.toggleHostMicrophone = function() {
@@ -1161,6 +1321,12 @@ async function runScheduledStreamTermination(streamIdToEnd, reason = 'duration')
     const warnBanner = document.getElementById('stream-15min-warning-banner');
     if (warnBanner) warnBanner.remove();
     stopLiveInactivityWatch();
+
+    sendWebRtcSignal({
+        type: 'stream-ended',
+        streamId: streamIdToEnd,
+        reason
+    });
 
     const liveList = document.getElementById('live-streams-list');
     const cardEl = liveList?.querySelector(`[data-stream-id="${streamIdToEnd}"]`);
@@ -2314,6 +2480,11 @@ export function setLiveFilter(element, category) {
 }
 
 export async function openLiveFullscreen(streamId, category, location, streamTitle = '', isHost = false, hostEmail = '') {
+    const previousRedirectOverlay = document.getElementById('stream-redirect-overlay');
+    const preservedRedirectNode = previousRedirectOverlay ? previousRedirectOverlay.cloneNode(true) : null;
+
+    cleanupResourcesBeforeStreamSwitch();
+
     activeStreamId = streamId;
     isFetchingFrame = false;
     desktopChatCollapsed = false;
@@ -2341,19 +2512,26 @@ export async function openLiveFullscreen(streamId, category, location, streamTit
     let initialFrame = null;
     if (canPollNetwork()) {
         try {
-            const { data: streamData } = await _supabase
+            const { data: streamData, error: streamErr } = await _supabase
                 .from('live_streams')
-                .select('viewers_count, likes_count, current_frame, host_email, expires_at')
+                .select('*')
                 .eq('id', streamId)
                 .single();
+
+            const fetchedHostEmail = streamData?.host_email || hostEmail;
+            const realIsHost = Boolean(state.currentUserEmail) && Boolean(fetchedHostEmail) && state.currentUserEmail.toLowerCase() === fetchedHostEmail.toLowerCase();
+
+            if (!realIsHost && (streamErr || !streamData || isStreamEnded(streamData, Date.now()))) {
+                endedStreamIds.add(String(streamId));
+                await redirectViewerToNextLiveStream(String(streamId), 'already-ended');
+                return;
+            }
 
             if (streamData) {
                 if (streamData.host_email && !hostEmail) hostEmail = streamData.host_email;
                 currentViewers = Math.max(1, Number(streamData.viewers_count) || 1);
                 currentLikes = Number(streamData.likes_count) || 0;
                 initialFrame = streamData.current_frame || null;
-                
-                const realIsHost = Boolean(state.currentUserEmail) && Boolean(hostEmail) && state.currentUserEmail.toLowerCase() === hostEmail.toLowerCase();
 
                 if (realIsHost && streamData.expires_at) {
                     startHostStreamDurationWatch(streamId, streamData.expires_at);
@@ -2441,10 +2619,16 @@ export async function openLiveFullscreen(streamId, category, location, streamTit
         }
         
         if (topBar) playerContainer.appendChild(topBar);
+        if (preservedRedirectNode instanceof HTMLElement) {
+            playerContainer.appendChild(preservedRedirectNode);
+        }
     }
 
     initWebRtcSignaling(streamId, finalIsHost);
     startLiveInactivityWatch(streamId, finalIsHost);
+    if (!finalIsHost) {
+        subscribeToActiveStreamStatus(streamId);
+    }
 
     if (viewerInterval) clearInterval(viewerInterval);
     viewerInterval = setInterval(async () => {
@@ -2460,7 +2644,7 @@ export async function openLiveFullscreen(streamId, category, location, streamTit
             const checkIsHost = Boolean(state.currentUserEmail) && Boolean(sData?.host_email) && state.currentUserEmail.toLowerCase() === sData.host_email.toLowerCase();
 
             if (!checkIsHost && streamEndedOrMissing) {
-                await redirectViewerToNextLiveStream(activeStreamId);
+                await handleActiveStreamEnded(activeStreamId, 'host');
                 return;
             }
 
@@ -2562,24 +2746,67 @@ export async function openLiveFullscreen(streamId, category, location, streamTit
     }, CHAT_POLL_MS);
 }
 
-async function redirectViewerToNextLiveStream(endedStreamId) {
+export async function redirectViewerToNextLiveStream(endedStreamId, reason = 'host') {
+    endedStreamIds.add(String(endedStreamId));
+    cleanupResourcesBeforeStreamSwitch();
+    activeViewerTrackedStreamId = null;
+
     if (!canPollNetwork()) {
         await closeLiveFullscreen();
-        return;
+        return null;
     }
 
     try {
-        const { data: nextStreams } = await _supabase
+        const nowIso = new Date().toISOString();
+        const nowMs = Date.now();
+        const { data: candidates } = await _supabase
             .from('live_streams')
             .select('*')
-            .gt('expires_at', new Date().toISOString())
+            .gt('expires_at', nowIso)
             .neq('id', endedStreamId)
             .order('viewers_count', { ascending: false })
-            .limit(1);
+            .limit(20);
 
-        if (nextStreams && nextStreams.length > 0) {
-            const next = nextStreams[0];
-            activeViewerTrackedStreamId = null;
+        const activeCandidates = (candidates || []).filter((s) => {
+            if (!s || !s.id) return false;
+            if (String(s.id) === String(endedStreamId)) return false;
+            if (isStreamEnded(s, nowMs)) return false;
+            if (state.currentUserEmail && s.host_email && s.host_email.toLowerCase() === state.currentUserEmail.toLowerCase()) {
+                return false;
+            }
+            return true;
+        });
+
+        let followedSet = new Set();
+        if (activeCandidates.length > 1 && state.currentUserEmail) {
+            try {
+                const { data: follows } = await _supabase
+                    .from('user_follows')
+                    .select('following_email')
+                    .eq('follower_email', state.currentUserEmail);
+
+                if (follows) {
+                    follows.forEach((f) => {
+                        if (f.following_email) followedSet.add(f.following_email.toLowerCase());
+                    });
+                }
+            } catch (_followErr) {}
+        }
+
+        activeCandidates.sort((a, b) => {
+            const aFollowed = followedSet.has((a.host_email || '').toLowerCase()) ? 1 : 0;
+            const bFollowed = followedSet.has((b.host_email || '').toLowerCase()) ? 1 : 0;
+            if (bFollowed !== aFollowed) return bFollowed - aFollowed;
+
+            const aViewers = Number(a.viewers_count) || 0;
+            const bViewers = Number(b.viewers_count) || 0;
+            if (bViewers !== aViewers) return bViewers - aViewers;
+
+            return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+        });
+
+        if (activeCandidates.length > 0) {
+            const next = activeCandidates[0];
             await openLiveFullscreen(
                 String(next.id),
                 next.category || 'Live Stream',
@@ -2588,12 +2815,21 @@ async function redirectViewerToNextLiveStream(endedStreamId) {
                 false,
                 next.host_email || ''
             );
+            showStreamRedirectOverlay(next, reason);
+            return next;
         } else {
-            alert('Dieser Live-Stream wurde vom Host beendet.');
+            const endMessage = reason === 'already-ended'
+                ? 'Dieser Live-Stream ist bereits beendet. Aktuell ist kein weiterer Stream live.'
+                : 'Dieser Live-Stream wurde vom Host beendet. Aktuell ist kein weiterer Stream live.';
+            activeStreamId = null;
             await closeLiveFullscreen();
+            alert(endMessage);
+            return null;
         }
     } catch (e) {
+        activeStreamId = null;
         await closeLiveFullscreen();
+        return null;
     }
 }
 
@@ -3002,6 +3238,12 @@ export async function terminateActiveStream() {
     const streamIdToEnd = activeStreamId ? String(activeStreamId) : null;
     if (streamIdToEnd) {
         endedStreamIds.add(streamIdToEnd);
+        sendWebRtcSignal({
+            type: 'stream-ended',
+            streamId: streamIdToEnd,
+            reason: 'host'
+        });
+
         const liveList = document.getElementById('live-streams-list');
         const cardEl = liveList?.querySelector(`[data-stream-id="${streamIdToEnd}"]`);
         if (cardEl) {
@@ -3050,17 +3292,31 @@ export async function closeLiveFullscreen() {
         clearInterval(streamLimitCheckInterval);
         streamLimitCheckInterval = null;
     }
+    if (redirectToastTimer) {
+        clearTimeout(redirectToastTimer);
+        redirectToastTimer = null;
+    }
     stopLiveInactivityWatch();
 
     if (chatChannel) {
-        _supabase.removeChannel(chatChannel);
+        try {
+            _supabase.removeChannel(chatChannel);
+        } catch (_e) {}
         chatChannel = null;
+    }
+    if (streamStatusChannel) {
+        try {
+            _supabase.removeChannel(streamStatusChannel);
+        } catch (_e) {}
+        streamStatusChannel = null;
     }
 
     cleanupAllWebRtcConnections(true);
 
-    const warnBanner = document.getElementById('stream-15min-warning-banner');
-    if (warnBanner) warnBanner.remove();
+    document.getElementById('stream-15min-warning-banner')?.remove();
+    document.getElementById('stream-redirect-overlay')?.remove();
+    document.getElementById('webrtc-unmute-prompt-btn')?.remove();
+    document.getElementById('viewer-mute-toggle-btn')?.remove();
     
     const trackedId = activeViewerTrackedStreamId;
     activeViewerTrackedStreamId = null;
@@ -3096,6 +3352,7 @@ export async function closeLiveFullscreen() {
     activeStreamId = null;
     activeStreamExpiresAtMs = null;
     warningShownForStreamId = null;
+    isRedirectingAfterEnd = false;
     isHostMicMuted = false;
     isHostCamHidden = false;
     loadLiveStreams();
@@ -3110,6 +3367,7 @@ window.setLiveFilter = setLiveFilter;
 window.openLiveFullscreen = openLiveFullscreen;
 window.closeLiveFullscreen = closeLiveFullscreen;
 window.terminateActiveStream = terminateActiveStream;
+window.redirectViewerToNextLiveStream = redirectViewerToNextLiveStream;
 window.sendLiveChatMessage = sendLiveChatMessage;
 window.sendLiveGift = sendLiveGift;
 window.subscribeToCreator = subscribeToCreator;
