@@ -1,4 +1,4 @@
-// js/features/live.js • PURE LOGIC Live-Stream (Echtes WebRTC + Canvas-Fallback, Entzerrtes Mobile-Overlay & Web-Vorschau, Inaktivitäts-Timeout, Punkte-Regeln & Monatsranking, Host-Controls, Auto-Weiterleitung bei Stream-Ende, Geschenk-Animation & Sounds, Rubber-Stamp "Beendet", Vertikaler PC-Chat & Offline-Schutz)
+// js/features/live.js • PURE LOGIC Live-Stream (Echtes WebRTC + Canvas-Fallback, Entzerrtes Mobile-Overlay & Web-Vorschau, Inaktivitäts-Timeout, Punkte-Regeln & Monatsranking, Host-Controls, Auto-Weiterleitung bei Stream-Ende, Streamer-Timeout 10/30/60 Min., Streamer-Bann 1/3/6 Monate/Permanent mit Fallnummer, Großes OK-Bestätigungs-Popup bei Timeout/Ban, Geschenk-Animation & Sounds, Rubber-Stamp "Beendet", Vertikaler PC-Chat & Offline-Schutz)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
@@ -15,6 +15,9 @@ const HOST_FRAME_BROADCAST_MS = 500;
 const CHAT_POLL_MS = 2500;
 const SUBSCRIPTION_COST_POINTS = 150;
 const SUBSCRIPTION_RANKING_POINTS = 5000;
+const LOCAL_TIMEOUTS_KEY = 'pure_logic_stream_timeouts_v1';
+const ALLOWED_TIMEOUT_DURATIONS = [10, 30, 60];
+const ALLOWED_BAN_OPTIONS = ['1', '3', '6', 'permanent'];
 
 const WEBRTC_ICE_SERVERS = [
     { urls: 'stun:stun.l.google.com:19302' },
@@ -24,6 +27,7 @@ const WEBRTC_ICE_SERVERS = [
 
 let localStream = null;
 let activeStreamId = null;
+let activeStreamHostEmail = '';
 let activeViewerTrackedStreamId = null;
 let activeStreamExpiresAtMs = null;
 let warningShownForStreamId = null;
@@ -35,6 +39,7 @@ let chatPollInterval = null;
 let chatChannel = null;
 let streamGridChannel = null;
 let streamStatusChannel = null;
+let streamModerationChannel = null;
 let broadcastInterval = null;
 let framePollInterval = null;
 let gridPollInterval = null;
@@ -47,10 +52,14 @@ let inactivityBoundModal = null;
 let inactivityEventListener = null;
 let isFetchingFrame = false;
 let isRedirectingAfterEnd = false;
+let isHandlingTimeoutRemoval = false;
 let redirectToastTimer = null;
+let sanctionCountdownInterval = null;
 let audioCtx = null;
 let desktopChatOpacity = 0.6;
 let desktopChatCollapsed = false;
+let selectedTimeoutDurationMinutes = 10;
+let selectedBanOption = '1';
 
 // WebRTC Signaling & Peer State
 let webrtcSignalChannel = null;
@@ -68,6 +77,7 @@ const hostPendingCandidates = new Map();
 
 const animatedGiftMsgIds = new Set();
 const endedStreamIds = new Set();
+const activeStreamChatParticipants = new Set();
 
 const campusGifts = [
     { id: 1, name: 'Kaffee ☕', cost: 10 },
@@ -154,6 +164,905 @@ function canPollNetwork() {
 function isLiveTabVisible() {
     const liveTab = document.getElementById('tab-live');
     return Boolean(liveTab && !liveTab.classList.contains('hidden'));
+}
+
+function isCurrentUserStreamHost() {
+    return Boolean(
+        state.currentUserEmail &&
+        activeStreamHostEmail &&
+        state.currentUserEmail.toLowerCase() === activeStreamHostEmail.toLowerCase()
+    );
+}
+
+function generateModerationCaseNumber(prefix = 'CASE') {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    const rand = Math.random().toString(36).slice(2, 8).toUpperCase();
+    return `${prefix}-${y}${m}${d}-${rand}`;
+}
+
+function addMonthsToDate(startDate, monthsCount) {
+    const date = new Date(startDate.getTime());
+    const targetMonth = date.getMonth() + Number(monthsCount || 1);
+    date.setMonth(targetMonth);
+    return date;
+}
+
+function isSanctionCurrentlyActive(entry, nowMs = Date.now()) {
+    if (!entry) return false;
+    if (entry.status === 'revoked' || entry.status === 'expired') return false;
+    if (entry.action_type === 'ban' && entry.is_permanent) return true;
+    if (!entry.expires_at) return false;
+    const expMs = new Date(entry.expires_at).getTime();
+    return Number.isFinite(expMs) && expMs > nowMs;
+}
+
+function readLocalStreamTimeouts() {
+    try {
+        const raw = localStorage.getItem(LOCAL_TIMEOUTS_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        const nowMs = Date.now();
+        const active = Array.isArray(parsed)
+            ? parsed.filter((entry) => isSanctionCurrentlyActive(entry, nowMs))
+            : [];
+        if (Array.isArray(parsed) && active.length !== parsed.length) {
+            localStorage.setItem(LOCAL_TIMEOUTS_KEY, JSON.stringify(active));
+        }
+        return active;
+    } catch (_e) {
+        return [];
+    }
+}
+
+function writeLocalStreamTimeout(record) {
+    if (!record) return;
+    try {
+        const current = readLocalStreamTimeouts();
+        const filtered = current.filter(
+            (item) =>
+                !(
+                    String(item.target_email || '').toLowerCase() === String(record.target_email || '').toLowerCase() &&
+                    String(item.action_type || 'timeout') === String(record.action_type || 'timeout') &&
+                    (String(item.stream_id || '') === String(record.stream_id || '') ||
+                        String(item.host_email || '').toLowerCase() === String(record.host_email || '').toLowerCase())
+                )
+        );
+        filtered.push(record);
+        localStorage.setItem(LOCAL_TIMEOUTS_KEY, JSON.stringify(filtered.slice(-100)));
+    } catch (_e) {}
+}
+
+function formatRemainingTimeoutLabel(expiresAtIso) {
+    const diffMs = Math.max(0, new Date(expiresAtIso).getTime() - Date.now());
+    if (diffMs <= 0) return 'Abgelaufen';
+    const totalSeconds = Math.ceil(diffMs / 1000);
+    if (totalSeconds < 60) {
+        return `${totalSeconds} Sek.`;
+    }
+    const totalMinutes = Math.floor(totalSeconds / 60);
+    const remSeconds = totalSeconds % 60;
+    if (totalMinutes < 60) {
+        return `${totalMinutes} Min. ${String(remSeconds).padStart(2, '0')} Sek.`;
+    }
+    const days = Math.floor(totalMinutes / (60 * 24));
+    if (days >= 1) {
+        return `${days} ${days === 1 ? 'Tag' : 'Tage'}`;
+    }
+    const hours = Math.floor(totalMinutes / 60);
+    const remMins = totalMinutes % 60;
+    return `${hours} Std. ${remMins} Min.`;
+}
+
+function formatSanctionDurationText(record) {
+    if (!record) return 'Unbekannt';
+    if (record.action_type === 'ban') {
+        if (record.is_permanent) return 'Permanent (dauerhaft)';
+        if (record.duration_months) {
+            const m = Number(record.duration_months);
+            return `${m} ${m === 1 ? 'Monat' : 'Monate'}`;
+        }
+        return 'Stream-Bann';
+    }
+    const mins = Number(record.duration_minutes) || 10;
+    return `${mins} Minuten`;
+}
+
+function formatSanctionExpiryDate(record) {
+    if (!record || record.is_permanent) return 'Unbefristet (Permanent)';
+    if (!record.expires_at) return 'Unbekannt';
+    const d = new Date(record.expires_at);
+    if (Number.isNaN(d.getTime())) return 'Unbekannt';
+    return d.toLocaleString('de-AT', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+    });
+}
+
+export function closeStreamSanctionConfirmModal() {
+    if (sanctionCountdownInterval) {
+        clearInterval(sanctionCountdownInterval);
+        sanctionCountdownInterval = null;
+    }
+    const modal = document.getElementById('stream-sanction-confirm-modal');
+    if (modal) {
+        modal.classList.add('hidden');
+        modal.remove();
+    }
+}
+
+export function showStreamSanctionConfirmModal(record) {
+    if (!record) return;
+    closeStreamSanctionConfirmModal();
+
+    const isBan = record.action_type === 'ban';
+    const isPermanent = Boolean(isBan && record.is_permanent);
+    const hostName = record.host_email ? `@${String(record.host_email).split('@')[0]}` : 'Streamer';
+    const durationText = formatSanctionDurationText(record);
+    const expiryDateText = formatSanctionExpiryDate(record);
+    const reasonText = String(record.reason || 'Verstoß gegen die Stream-Richtlinien').trim();
+    const caseNumber = String(record.case_number || 'FALL-UNBEKANNT').trim();
+
+    const accentColor = isBan ? '#ef4444' : '#f59e0b';
+    const borderColor = isBan ? 'rgba(239, 68, 68, 0.7)' : 'rgba(245, 158, 11, 0.7)';
+    const headerGradient = isBan
+        ? 'linear-gradient(135deg, rgba(220, 38, 38, 0.28), rgba(127, 29, 29, 0.35))'
+        : 'linear-gradient(135deg, rgba(245, 158, 11, 0.26), rgba(239, 68, 68, 0.22))';
+    const buttonGradient = isBan
+        ? 'linear-gradient(135deg, #ef4444, #b91c1c)'
+        : 'linear-gradient(135deg, #f59e0b, #ea580c)';
+
+    const modal = document.createElement('div');
+    modal.id = 'stream-sanction-confirm-modal';
+    modal.setAttribute('role', 'alertdialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'sanction-modal-title');
+    modal.setAttribute('aria-describedby', 'sanction-modal-desc');
+    modal.style.cssText = [
+        'position: fixed',
+        'inset: 0',
+        'z-index: 999999',
+        'background: rgba(5, 8, 16, 0.94)',
+        'backdrop-filter: blur(10px)',
+        'display: flex',
+        'align-items: center',
+        'justify-content: center',
+        'padding: 16px',
+        'box-sizing: border-box',
+        'overflow-y: auto'
+    ].join(';');
+
+    modal.innerHTML = `
+        <div style="width: 100%; max-width: 480px; background: #0f172a; border: 2px solid ${borderColor}; border-radius: 22px; overflow: hidden; box-shadow: 0 28px 70px rgba(0, 0, 0, 0.9); color: #f8fafc; box-sizing: border-box;">
+            <div style="padding: 22px 22px 18px 22px; background: ${headerGradient}; border-bottom: 1px solid ${borderColor}; text-align: center;">
+                <div style="font-size: 46px; line-height: 1; margin-bottom: 10px;">${isBan ? '🚫' : '⏳'}</div>
+                <h2 id="sanction-modal-title" style="margin: 0 0 6px 0; font-size: 20px; font-weight: 900; color: #ffffff; letter-spacing: -0.3px;">
+                    ${isBan ? 'Aus diesem Stream gebannt' : 'Stream-Timeout erhalten'}
+                </h2>
+                <p id="sanction-modal-desc" style="margin: 0; font-size: 13px; color: #e2e8f0; line-height: 1.45;">
+                    Du wurdest von <strong>${escapeHtml(hostName)}</strong> ${isBan ? 'aus diesem Live-Stream gebannt' : 'vorübergehend aus diesem Live-Stream ausgeschlossen'}.
+                </p>
+            </div>
+
+            <div style="padding: 18px 20px; display: flex; flex-direction: column; gap: 12px;">
+                <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+                    <div style="background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 12px; padding: 10px 12px;">
+                        <div style="font-size: 10px; font-weight: 800; color: #94a3b8; text-transform: uppercase;">Dauer</div>
+                        <div style="font-size: 13px; font-weight: 900; color: ${accentColor}; margin-top: 3px;">${escapeHtml(durationText)}</div>
+                    </div>
+                    <div style="background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 12px; padding: 10px 12px;">
+                        <div style="font-size: 10px; font-weight: 800; color: #94a3b8; text-transform: uppercase;">${isPermanent ? 'Status' : 'Verbleibende Zeit'}</div>
+                        <div id="sanction-remaining-countdown" style="font-size: 13px; font-weight: 900; color: #ffffff; margin-top: 3px;">
+                            ${isPermanent ? 'Dauerhaft gesperrt' : escapeHtml(formatRemainingTimeoutLabel(record.expires_at))}
+                        </div>
+                    </div>
+                </div>
+
+                ${!isPermanent ? `
+                    <div style="font-size: 11px; color: #cbd5e1; text-align: center;">
+                        Ablaufzeitpunkt: <strong>${escapeHtml(expiryDateText)}</strong>
+                    </div>
+                ` : ''}
+
+                <div style="background: rgba(239, 68, 68, 0.08); border: 1px solid ${borderColor}; border-radius: 14px; padding: 12px 14px;">
+                    <div style="font-size: 10px; font-weight: 900; color: ${accentColor}; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px;">Begründung</div>
+                    <div style="font-size: 13px; color: #f8fafc; line-height: 1.5; word-break: break-word;">${escapeHtml(reasonText)}</div>
+                </div>
+
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 12px; padding: 9px 12px;">
+                    <div style="min-width: 0;">
+                        <div style="font-size: 10px; font-weight: 700; color: #94a3b8;">Fallnummer</div>
+                        <div style="font-size: 13px; font-weight: 900; color: #a5b4fc; font-family: monospace;">${escapeHtml(caseNumber)}</div>
+                    </div>
+                    <button type="button" id="sanction-copy-case-btn" style="background: rgba(99, 102, 241, 0.2); border: 1px solid rgba(129, 140, 248, 0.45); color: #e0e7ff; border-radius: 8px; padding: 6px 10px; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap;">
+                        📋 Kopieren
+                    </button>
+                </div>
+
+                ${isBan ? `
+                    <div style="font-size: 11px; color: #94a3b8; line-height: 1.4; text-align: center;">
+                        Du kannst mithilfe deiner Fallnummer <strong>${escapeHtml(caseNumber)}</strong> später einen Entbannungsantrag an den Streamer stellen.
+                    </div>
+                ` : ''}
+
+                <button type="button" id="sanction-confirm-ok-btn" style="width: 100%; margin-top: 4px; padding: 15px 18px; border-radius: 14px; border: none; background: ${buttonGradient}; color: #ffffff; font-size: 15px; font-weight: 900; letter-spacing: 0.3px; cursor: pointer; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);">
+                    OK, verstanden ✓
+                </button>
+            </div>
+        </div>
+    `;
+
+    // Kein Schließen bei Klick außerhalb – explizite OK-Bestätigung erforderlich
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+            e.stopPropagation();
+            const okBtn = document.getElementById('sanction-confirm-ok-btn');
+            if (okBtn) okBtn.focus();
+        }
+    });
+
+    document.body.appendChild(modal);
+
+    const copyBtn = document.getElementById('sanction-copy-case-btn');
+    if (copyBtn) {
+        copyBtn.onclick = async () => {
+            try {
+                if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                    await navigator.clipboard.writeText(caseNumber);
+                    copyBtn.textContent = '✓ Kopiert';
+                    setTimeout(() => {
+                        copyBtn.textContent = '📋 Kopieren';
+                    }, 1800);
+                }
+            } catch (_e) {}
+        };
+    }
+
+    const okBtn = document.getElementById('sanction-confirm-ok-btn');
+    if (okBtn) {
+        okBtn.onclick = () => {
+            closeStreamSanctionConfirmModal();
+        };
+        requestAnimationFrame(() => okBtn.focus());
+    }
+
+    if (!isPermanent && record.expires_at) {
+        sanctionCountdownInterval = setInterval(() => {
+            const cdEl = document.getElementById('sanction-remaining-countdown');
+            if (!cdEl) {
+                clearInterval(sanctionCountdownInterval);
+                sanctionCountdownInterval = null;
+                return;
+            }
+            const label = formatRemainingTimeoutLabel(record.expires_at);
+            cdEl.textContent = label;
+            if (label === 'Abgelaufen') {
+                clearInterval(sanctionCountdownInterval);
+                sanctionCountdownInterval = null;
+            }
+        }, 1000);
+    }
+}
+
+async function resolveTargetUserEmail(rawIdentifier) {
+    const cleaned = String(rawIdentifier || '').trim().toLowerCase();
+    if (!cleaned) return '';
+
+    if (cleaned.includes('@')) {
+        return cleaned;
+    }
+
+    const handle = cleaned.replace(/^@+/, '');
+    if (!handle) return '';
+
+    if (canPollNetwork()) {
+        try {
+            const { data } = await _supabase
+                .from('users')
+                .select('email')
+                .ilike('username', handle)
+                .limit(1)
+                .maybeSingle();
+
+            if (data?.email) {
+                return String(data.email).trim().toLowerCase();
+            }
+        } catch (_e) {}
+    }
+
+    for (const participantEmail of activeStreamChatParticipants) {
+        if (participantEmail.toLowerCase().split('@')[0] === handle) {
+            return participantEmail.toLowerCase();
+        }
+    }
+
+    return handle;
+}
+
+async function checkActiveStreamSanction(streamId, hostEmail, userEmail) {
+    const normalizedUser = String(userEmail || '').trim().toLowerCase();
+    const normalizedHost = String(hostEmail || '').trim().toLowerCase();
+    const normalizedStreamId = String(streamId || '').trim();
+    if (!normalizedUser) return null;
+
+    const nowMs = Date.now();
+    const localMatches = readLocalStreamTimeouts().filter((entry) => {
+        if (entry.action_type !== 'timeout' && entry.action_type !== 'ban') return false;
+        if (String(entry.target_email || '').toLowerCase() !== normalizedUser) return false;
+        if (!isSanctionCurrentlyActive(entry, nowMs)) return false;
+        const sameStream = normalizedStreamId && String(entry.stream_id || '') === normalizedStreamId;
+        const sameHost = normalizedHost && String(entry.host_email || '').toLowerCase() === normalizedHost;
+        return sameStream || sameHost;
+    });
+
+    if (localMatches.length > 0) {
+        localMatches.sort((a, b) => {
+            if (a.action_type === 'ban' && b.action_type !== 'ban') return -1;
+            if (b.action_type === 'ban' && a.action_type !== 'ban') return 1;
+            return new Date(b.expires_at || 0).getTime() - new Date(a.expires_at || 0).getTime();
+        });
+        return localMatches[0];
+    }
+
+    if (!canPollNetwork()) return null;
+
+    try {
+        const { data, error } = await _supabase
+            .from('live_stream_moderations')
+            .select('*')
+            .eq('target_email', normalizedUser)
+            .in('action_type', ['timeout', 'ban'])
+            .order('created_at', { ascending: false })
+            .limit(20);
+
+        if (error || !Array.isArray(data)) return null;
+
+        const activeMatches = data.filter((row) => {
+            if (!isSanctionCurrentlyActive(row, nowMs)) return false;
+            const sameStream = normalizedStreamId && String(row.stream_id || '') === normalizedStreamId;
+            const sameHost = normalizedHost && String(row.host_email || '').toLowerCase() === normalizedHost;
+            return sameStream || sameHost;
+        });
+
+        if (activeMatches.length > 0) {
+            activeMatches.sort((a, b) => {
+                if (a.action_type === 'ban' && b.action_type !== 'ban') return -1;
+                if (b.action_type === 'ban' && a.action_type !== 'ban') return 1;
+                return new Date(b.expires_at || 0).getTime() - new Date(a.expires_at || 0).getTime();
+            });
+            writeLocalStreamTimeout(activeMatches[0]);
+            return activeMatches[0];
+        }
+    } catch (_e) {}
+
+    return null;
+}
+
+async function checkActiveStreamTimeout(streamId, hostEmail, userEmail) {
+    return checkActiveStreamSanction(streamId, hostEmail, userEmail);
+}
+
+async function handleViewerSanctioned(sanctionRecord) {
+    if (isHandlingTimeoutRemoval) return;
+    isHandlingTimeoutRemoval = true;
+
+    try {
+        if (sanctionRecord) {
+            writeLocalStreamTimeout(sanctionRecord);
+        }
+        await closeLiveFullscreen();
+        showStreamSanctionConfirmModal(sanctionRecord);
+    } finally {
+        isHandlingTimeoutRemoval = false;
+    }
+}
+
+async function handleViewerTimedOut(timeoutRecord) {
+    return handleViewerSanctioned(timeoutRecord);
+}
+
+function subscribeToStreamModerations(streamId, hostEmail) {
+    if (streamModerationChannel) {
+        try {
+            _supabase.removeChannel(streamModerationChannel);
+        } catch (_e) {}
+        streamModerationChannel = null;
+    }
+
+    const myEmail = String(state.currentUserEmail || '').trim().toLowerCase();
+    if (!streamId || !myEmail || !canPollNetwork()) return;
+
+    try {
+        streamModerationChannel = _supabase
+            .channel(`live-stream-mod-${streamId}-${myEmail}`)
+            .on(
+                'postgres_changes',
+                {
+                    event: 'INSERT',
+                    schema: 'public',
+                    table: 'live_stream_moderations'
+                },
+                async (payload) => {
+                    const row = payload?.new;
+                    if (!row || (row.action_type !== 'timeout' && row.action_type !== 'ban')) return;
+                    if (String(row.target_email || '').toLowerCase() !== myEmail) return;
+
+                    const sameStream = String(row.stream_id || '') === String(streamId);
+                    const sameHost = hostEmail && String(row.host_email || '').toLowerCase() === String(hostEmail).toLowerCase();
+                    if (!sameStream && !sameHost) return;
+
+                    if (isSanctionCurrentlyActive(row, Date.now())) {
+                        await handleViewerSanctioned(row);
+                    }
+                }
+            )
+            .subscribe();
+    } catch (_e) {}
+}
+
+function ensureTimeoutModalInDom() {
+    let modal = document.getElementById('stream-timeout-modal');
+    if (modal) return modal;
+
+    modal = document.createElement('div');
+    modal.id = 'stream-timeout-modal';
+    modal.className = 'hidden';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'stream-timeout-modal-title');
+    modal.style.cssText = 'position: fixed; inset: 0; background: rgba(9, 13, 22, 0.92); z-index: 30000; display: flex; align-items: center; justify-content: center; padding: 16px; backdrop-filter: blur(6px);';
+
+    modal.innerHTML = `
+        <div class="container-box" style="width: 100%; max-width: 440px; border: 1px solid rgba(245, 158, 11, 0.45); box-shadow: 0 20px 50px rgba(0,0,0,0.85);">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px;">
+                <h3 id="stream-timeout-modal-title" style="font-size: 16px; font-weight: 900; color: #f59e0b; margin: 0;">⏳ Zuschauer-Timeout vergeben</h3>
+                <button type="button" onclick="closeTimeoutModal()" aria-label="Timeout-Fenster schließen" style="background: rgba(255,255,255,0.08); border: 1px solid var(--border); color: var(--text); width: 30px; height: 30px; border-radius: 50%; cursor: pointer; font-weight: 900;">✕</button>
+            </div>
+            <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 12px; line-height: 1.4;">
+                Schließt den Zuschauer vorübergehend aus deinem Live-Stream aus. Dauer und Begründung sind Pflichtangaben.
+            </p>
+
+            <label for="timeout-target-input" style="font-size: 11px; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: 4px;">Betroffener Zuschauer (E-Mail oder @Benutzername):</label>
+            <input type="text" id="timeout-target-input" list="timeout-participants-datalist" placeholder="z. B. user@uni.ac.at oder @username" style="margin-bottom: 10px;">
+            <datalist id="timeout-participants-datalist"></datalist>
+
+            <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px;">Timeout-Dauer wählen:</div>
+            <div id="timeout-duration-group" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px;">
+                <button type="button" data-timeout-mins="10" onclick="selectTimeoutDuration(10)" style="padding: 9px 6px; border-radius: 10px; font-size: 12px; font-weight: 900; cursor: pointer; background: rgba(245,158,11,0.24); border: 2px solid #f59e0b; color: #fff;">10 Min.</button>
+                <button type="button" data-timeout-mins="30" onclick="selectTimeoutDuration(30)" style="padding: 9px 6px; border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer; background: var(--surface-subtle); border: 1px solid var(--border); color: var(--text);">30 Min.</button>
+                <button type="button" data-timeout-mins="60" onclick="selectTimeoutDuration(60)" style="padding: 9px 6px; border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer; background: var(--surface-subtle); border: 1px solid var(--border); color: var(--text);">60 Min.</button>
+            </div>
+
+            <label for="timeout-reason-input" style="font-size: 11px; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: 4px;">Pflichtbegründung:</label>
+            <textarea id="timeout-reason-input" rows="3" placeholder="Warum wird dieser Zuschauer ausgeschlossen? (Pflichtfeld)" style="resize: none; margin-bottom: 6px;"></textarea>
+            <div id="timeout-form-error" class="hidden" role="alert" style="font-size: 11px; color: #ef4444; font-weight: 700; margin-bottom: 10px;"></div>
+
+            <div style="display: flex; gap: 8px; margin-top: 6px;">
+                <button type="button" onclick="submitStreamTimeout()" class="btn" style="margin-top: 0; background: linear-gradient(135deg, #f59e0b, #ef4444); color: #fff; font-weight: 900;">⏳ Timeout aussprechen</button>
+                <button type="button" onclick="closeTimeoutModal()" class="btn btn-secondary" style="margin-top: 0; width: auto;">Abbrechen</button>
+            </div>
+        </div>
+    `;
+
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeTimeoutModal();
+    });
+
+    document.body.appendChild(modal);
+    return modal;
+}
+
+export function selectTimeoutDuration(minutes) {
+    const mins = ALLOWED_TIMEOUT_DURATIONS.includes(Number(minutes)) ? Number(minutes) : 10;
+    selectedTimeoutDurationMinutes = mins;
+
+    document.querySelectorAll('#timeout-duration-group button[data-timeout-mins]').forEach((btn) => {
+        const val = Number(btn.getAttribute('data-timeout-mins'));
+        const isSelected = val === mins;
+        btn.style.background = isSelected ? 'rgba(245,158,11,0.24)' : 'var(--surface-subtle)';
+        btn.style.border = isSelected ? '2px solid #f59e0b' : '1px solid var(--border)';
+        btn.style.color = isSelected ? '#fff' : 'var(--text)';
+        btn.style.fontWeight = isSelected ? '900' : '800';
+    });
+}
+
+export function openTimeoutModal(prefillTargetEmail = '') {
+    resetLiveInactivityTimer();
+    if (!isCurrentUserStreamHost()) {
+        alert('Nur der Streamer kann einen Timeout vergeben.');
+        return;
+    }
+
+    const modal = ensureTimeoutModalInDom();
+    const targetInput = document.getElementById('timeout-target-input');
+    const reasonInput = document.getElementById('timeout-reason-input');
+    const errorBox = document.getElementById('timeout-form-error');
+    const datalist = document.getElementById('timeout-participants-datalist');
+
+    if (datalist) {
+        datalist.innerHTML = '';
+        Array.from(activeStreamChatParticipants).forEach((email) => {
+            if (!state.currentUserEmail || email.toLowerCase() !== state.currentUserEmail.toLowerCase()) {
+                const opt = document.createElement('option');
+                opt.value = email;
+                datalist.appendChild(opt);
+            }
+        });
+    }
+
+    if (targetInput) targetInput.value = prefillTargetEmail || '';
+    if (reasonInput) reasonInput.value = '';
+    if (errorBox) {
+        errorBox.textContent = '';
+        errorBox.classList.add('hidden');
+    }
+
+    selectTimeoutDuration(10);
+    modal.classList.remove('hidden');
+
+    requestAnimationFrame(() => {
+        if (prefillTargetEmail && reasonInput) {
+            reasonInput.focus();
+        } else if (targetInput) {
+            targetInput.focus();
+        }
+    });
+}
+
+export function closeTimeoutModal() {
+    const modal = document.getElementById('stream-timeout-modal');
+    if (modal) modal.classList.add('hidden');
+}
+
+export async function submitStreamTimeout() {
+    resetLiveInactivityTimer();
+    const targetRaw = document.getElementById('timeout-target-input')?.value.trim() || '';
+    const reason = document.getElementById('timeout-reason-input')?.value.trim() || '';
+    const errorBox = document.getElementById('timeout-form-error');
+
+    const showErr = (msg) => {
+        if (errorBox) {
+            errorBox.textContent = msg;
+            errorBox.classList.remove('hidden');
+        } else {
+            alert(msg);
+        }
+    };
+
+    if (!isCurrentUserStreamHost() || !activeStreamId) {
+        showErr('Es liegt kein aktiver eigener Stream vor.');
+        return;
+    }
+
+    if (!targetRaw) {
+        showErr('Bitte gib die E-Mail-Adresse oder den @Benutzernamen des Zuschauers ein.');
+        return;
+    }
+
+    if (!reason || reason.length < 3) {
+        showErr('Bitte gib eine gültige Pflichtbegründung (mind. 3 Zeichen) ein.');
+        return;
+    }
+
+    if (!validateInputOrAlert(reason)) {
+        return;
+    }
+
+    const resolvedTarget = await resolveTargetUserEmail(targetRaw);
+    if (!resolvedTarget) {
+        showErr('Zuschauer konnte nicht eindeutig erkannt werden.');
+        return;
+    }
+
+    if (state.currentUserEmail && resolvedTarget.toLowerCase() === state.currentUserEmail.toLowerCase()) {
+        showErr('Du kannst dir als Streamer keinen eigenen Timeout geben.');
+        return;
+    }
+
+    const durationMins = ALLOWED_TIMEOUT_DURATIONS.includes(selectedTimeoutDurationMinutes)
+        ? selectedTimeoutDurationMinutes
+        : 10;
+
+    const nowIso = new Date().toISOString();
+    const expiresAtIso = new Date(Date.now() + durationMins * 60 * 1000).toISOString();
+    const caseNumber = generateModerationCaseNumber('TO');
+
+    const moderationRecord = {
+        id: (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+            ? crypto.randomUUID()
+            : `to_${Date.now()}`,
+        case_number: caseNumber,
+        stream_id: String(activeStreamId),
+        host_email: String(activeStreamHostEmail || state.currentUserEmail || '').toLowerCase(),
+        moderator_email: String(state.currentUserEmail || '').toLowerCase(),
+        target_email: resolvedTarget,
+        action_type: 'timeout',
+        duration_minutes: durationMins,
+        reason,
+        created_at: nowIso,
+        expires_at: expiresAtIso
+    };
+
+    writeLocalStreamTimeout(moderationRecord);
+
+    if (canPollNetwork()) {
+        try {
+            const { error } = await _supabase
+                .from('live_stream_moderations')
+                .insert([moderationRecord]);
+            if (error && isNetworkError(error)) {
+                renderOfflineBanner(true);
+            }
+        } catch (_dbErr) {}
+
+        try {
+            await _supabase.from('live_chat_messages').insert([
+                {
+                    id: crypto.randomUUID(),
+                    stream_id: activeStreamId,
+                    sender_email: state.currentUserEmail,
+                    message_text: `⏳ ${resolvedTarget.split('@')[0]} wurde für ${durationMins} Min. aus dem Stream ausgeschlossen. (Grund: ${escapeHtml(reason)})`,
+                    created_at: nowIso
+                }
+            ]);
+        } catch (_chatErr) {}
+    }
+
+    sendWebRtcSignal({
+        type: 'user-timeout',
+        action_type: 'timeout',
+        streamId: String(activeStreamId),
+        stream_id: String(activeStreamId),
+        targetEmail: resolvedTarget,
+        target_email: resolvedTarget,
+        hostEmail: moderationRecord.host_email,
+        host_email: moderationRecord.host_email,
+        duration_minutes: durationMins,
+        reason,
+        expires_at: expiresAtIso,
+        case_number: caseNumber
+    });
+
+    closeTimeoutModal();
+    alert(`⏳ Timeout über ${durationMins} Minuten gegen ${resolvedTarget} ausgesprochen (Fall-Nr.: ${caseNumber}).`);
+}
+
+function ensureBanModalInDom() {
+    let modal = document.getElementById('stream-ban-modal');
+    if (modal) return modal;
+
+    modal = document.createElement('div');
+    modal.id = 'stream-ban-modal';
+    modal.className = 'hidden';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'stream-ban-modal-title');
+    modal.style.cssText = 'position: fixed; inset: 0; background: rgba(9, 13, 22, 0.92); z-index: 30000; display: flex; align-items: center; justify-content: center; padding: 16px; backdrop-filter: blur(6px);';
+
+    modal.innerHTML = `
+        <div class="container-box" style="width: 100%; max-width: 450px; border: 1px solid rgba(239, 68, 68, 0.55); box-shadow: 0 20px 50px rgba(0,0,0,0.85);">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px;">
+                <h3 id="stream-ban-modal-title" style="font-size: 16px; font-weight: 900; color: #ef4444; margin: 0;">🚫 Zuschauer bannen</h3>
+                <button type="button" onclick="closeBanModal()" aria-label="Bann-Fenster schließen" style="background: rgba(255,255,255,0.08); border: 1px solid var(--border); color: var(--text); width: 30px; height: 30px; border-radius: 50%; cursor: pointer; font-weight: 900;">✕</button>
+            </div>
+            <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 12px; line-height: 1.4;">
+                Sperrt den Zuschauer dauerhaft oder für mehrere Monate aus deinen Live-Streams und vergibt eine eindeutige Fallnummer.
+            </p>
+
+            <label for="ban-target-input" style="font-size: 11px; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: 4px;">Betroffener Zuschauer (E-Mail oder @Benutzername):</label>
+            <input type="text" id="ban-target-input" list="ban-participants-datalist" placeholder="z. B. user@uni.ac.at oder @username" style="margin-bottom: 10px;">
+            <datalist id="ban-participants-datalist"></datalist>
+
+            <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px;">Bann-Dauer wählen:</div>
+            <div id="ban-duration-group" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px;">
+                <button type="button" data-ban-option="1" onclick="selectBanOption('1')" style="padding: 9px 6px; border-radius: 10px; font-size: 12px; font-weight: 900; cursor: pointer; background: rgba(239,68,68,0.24); border: 2px solid #ef4444; color: #fff;">1 Monat</button>
+                <button type="button" data-ban-option="3" onclick="selectBanOption('3')" style="padding: 9px 6px; border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer; background: var(--surface-subtle); border: 1px solid var(--border); color: var(--text);">3 Monate</button>
+                <button type="button" data-ban-option="6" onclick="selectBanOption('6')" style="padding: 9px 6px; border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer; background: var(--surface-subtle); border: 1px solid var(--border); color: var(--text);">6 Monate</button>
+                <button type="button" data-ban-option="permanent" onclick="selectBanOption('permanent')" style="padding: 9px 6px; border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer; background: var(--surface-subtle); border: 1px solid var(--border); color: var(--text);">Permanent</button>
+            </div>
+
+            <label for="ban-reason-input" style="font-size: 11px; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: 4px;">Pflichtbegründung:</label>
+            <textarea id="ban-reason-input" rows="3" placeholder="Warum wird dieser Zuschauer gebannt? (Pflichtfeld)" style="resize: none; margin-bottom: 6px;"></textarea>
+            <div id="ban-form-error" class="hidden" role="alert" style="font-size: 11px; color: #ef4444; font-weight: 700; margin-bottom: 10px;"></div>
+
+            <div style="display: flex; gap: 8px; margin-top: 6px;">
+                <button type="button" onclick="submitStreamBan()" class="btn" style="margin-top: 0; background: linear-gradient(135deg, #ef4444, #991b1b); color: #fff; font-weight: 900;">🚫 Bann aussprechen</button>
+                <button type="button" onclick="closeBanModal()" class="btn btn-secondary" style="margin-top: 0; width: auto;">Abbrechen</button>
+            </div>
+        </div>
+    `;
+
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeBanModal();
+    });
+
+    document.body.appendChild(modal);
+    return modal;
+}
+
+export function selectBanOption(optionValue) {
+    const normalized = ALLOWED_BAN_OPTIONS.includes(String(optionValue)) ? String(optionValue) : '1';
+    selectedBanOption = normalized;
+
+    document.querySelectorAll('#ban-duration-group button[data-ban-option]').forEach((btn) => {
+        const val = String(btn.getAttribute('data-ban-option'));
+        const isSelected = val === normalized;
+        btn.style.background = isSelected ? 'rgba(239,68,68,0.24)' : 'var(--surface-subtle)';
+        btn.style.border = isSelected ? '2px solid #ef4444' : '1px solid var(--border)';
+        btn.style.color = isSelected ? '#fff' : 'var(--text)';
+        btn.style.fontWeight = isSelected ? '900' : '800';
+    });
+}
+
+export function openBanModal(prefillTargetEmail = '') {
+    resetLiveInactivityTimer();
+    if (!isCurrentUserStreamHost()) {
+        alert('Nur der Streamer kann einen Bann verhängen.');
+        return;
+    }
+
+    const modal = ensureBanModalInDom();
+    const targetInput = document.getElementById('ban-target-input');
+    const reasonInput = document.getElementById('ban-reason-input');
+    const errorBox = document.getElementById('ban-form-error');
+    const datalist = document.getElementById('ban-participants-datalist');
+
+    if (datalist) {
+        datalist.innerHTML = '';
+        Array.from(activeStreamChatParticipants).forEach((email) => {
+            if (!state.currentUserEmail || email.toLowerCase() !== state.currentUserEmail.toLowerCase()) {
+                const opt = document.createElement('option');
+                opt.value = email;
+                datalist.appendChild(opt);
+            }
+        });
+    }
+
+    if (targetInput) targetInput.value = prefillTargetEmail || '';
+    if (reasonInput) reasonInput.value = '';
+    if (errorBox) {
+        errorBox.textContent = '';
+        errorBox.classList.add('hidden');
+    }
+
+    selectBanOption('1');
+    modal.classList.remove('hidden');
+
+    requestAnimationFrame(() => {
+        if (prefillTargetEmail && reasonInput) {
+            reasonInput.focus();
+        } else if (targetInput) {
+            targetInput.focus();
+        }
+    });
+}
+
+export function closeBanModal() {
+    const modal = document.getElementById('stream-ban-modal');
+    if (modal) modal.classList.add('hidden');
+}
+
+export async function submitStreamBan() {
+    resetLiveInactivityTimer();
+    const targetRaw = document.getElementById('ban-target-input')?.value.trim() || '';
+    const reason = document.getElementById('ban-reason-input')?.value.trim() || '';
+    const errorBox = document.getElementById('ban-form-error');
+
+    const showErr = (msg) => {
+        if (errorBox) {
+            errorBox.textContent = msg;
+            errorBox.classList.remove('hidden');
+        } else {
+            alert(msg);
+        }
+    };
+
+    if (!isCurrentUserStreamHost() || !activeStreamId) {
+        showErr('Es liegt kein aktiver eigener Stream vor.');
+        return;
+    }
+
+    if (!targetRaw) {
+        showErr('Bitte gib die E-Mail-Adresse oder den @Benutzernamen des Zuschauers ein.');
+        return;
+    }
+
+    if (!reason || reason.length < 3) {
+        showErr('Bitte gib eine gültige Pflichtbegründung (mind. 3 Zeichen) ein.');
+        return;
+    }
+
+    if (!validateInputOrAlert(reason)) {
+        return;
+    }
+
+    const resolvedTarget = await resolveTargetUserEmail(targetRaw);
+    if (!resolvedTarget) {
+        showErr('Zuschauer konnte nicht eindeutig erkannt werden.');
+        return;
+    }
+
+    if (state.currentUserEmail && resolvedTarget.toLowerCase() === state.currentUserEmail.toLowerCase()) {
+        showErr('Du kannst dich als Streamer nicht selbst bannen.');
+        return;
+    }
+
+    const isPermanent = selectedBanOption === 'permanent';
+    const durationMonths = isPermanent ? null : Number(selectedBanOption) || 1;
+    const nowDate = new Date();
+    const nowIso = nowDate.toISOString();
+    const expiresAtIso = isPermanent ? null : addMonthsToDate(nowDate, durationMonths).toISOString();
+    const caseNumber = generateModerationCaseNumber('BAN');
+    const durationLabel = isPermanent
+        ? 'permanent'
+        : `für ${durationMonths} ${durationMonths === 1 ? 'Monat' : 'Monate'}`;
+
+    const moderationRecord = {
+        id: (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+            ? crypto.randomUUID()
+            : `ban_${Date.now()}`,
+        case_number: caseNumber,
+        stream_id: String(activeStreamId),
+        host_email: String(activeStreamHostEmail || state.currentUserEmail || '').toLowerCase(),
+        moderator_email: String(state.currentUserEmail || '').toLowerCase(),
+        target_email: resolvedTarget,
+        action_type: 'ban',
+        duration_minutes: null,
+        duration_months: durationMonths,
+        is_permanent: isPermanent,
+        reason,
+        status: 'active',
+        created_at: nowIso,
+        expires_at: expiresAtIso
+    };
+
+    writeLocalStreamTimeout(moderationRecord);
+
+    if (canPollNetwork()) {
+        try {
+            const { error } = await _supabase
+                .from('live_stream_moderations')
+                .insert([moderationRecord]);
+            if (error && isNetworkError(error)) {
+                renderOfflineBanner(true);
+            }
+        } catch (_dbErr) {}
+
+        try {
+            await _supabase.from('live_chat_messages').insert([
+                {
+                    id: crypto.randomUUID(),
+                    stream_id: activeStreamId,
+                    sender_email: state.currentUserEmail,
+                    message_text: `🚫 ${resolvedTarget.split('@')[0]} wurde ${durationLabel} aus dem Stream gebannt. (Fall-Nr.: ${escapeHtml(caseNumber)} • Grund: ${escapeHtml(reason)})`,
+                    created_at: nowIso
+                }
+            ]);
+        } catch (_chatErr) {}
+    }
+
+    sendWebRtcSignal({
+        type: 'user-ban',
+        action_type: 'ban',
+        streamId: String(activeStreamId),
+        stream_id: String(activeStreamId),
+        targetEmail: resolvedTarget,
+        target_email: resolvedTarget,
+        hostEmail: moderationRecord.host_email,
+        host_email: moderationRecord.host_email,
+        duration_months: durationMonths,
+        is_permanent: isPermanent,
+        reason,
+        expires_at: expiresAtIso,
+        case_number: caseNumber
+    });
+
+    closeBanModal();
+    alert(`🚫 Bann (${durationLabel}) gegen ${resolvedTarget} verhängt!\nEindeutige Fallnummer: ${caseNumber}`);
 }
 
 function removeInactivityWarningBanner() {
@@ -904,6 +1813,22 @@ function initWebRtcSignaling(streamId, isHost) {
                 return;
             }
         } else {
+            if (payload.type === 'user-timeout' || payload.type === 'user-ban') {
+                const myEmail = String(state.currentUserEmail || '').trim().toLowerCase();
+                const target = String(payload.targetEmail || payload.target_email || '').toLowerCase();
+                if (myEmail && target === myEmail) {
+                    const normalizedRecord = {
+                        ...payload,
+                        action_type: payload.action_type || (payload.type === 'user-ban' ? 'ban' : 'timeout'),
+                        target_email: target,
+                        host_email: payload.host_email || payload.hostEmail || activeStreamHostEmail,
+                        stream_id: payload.stream_id || payload.streamId || String(streamId)
+                    };
+                    await handleViewerSanctioned(normalizedRecord);
+                }
+                return;
+            }
+
             if (payload.type === 'stream-ended') {
                 await handleActiveStreamEnded(streamId, payload.reason || 'host');
                 return;
@@ -1115,6 +2040,12 @@ function cleanupResourcesBeforeStreamSwitch() {
             _supabase.removeChannel(streamStatusChannel);
         } catch (_e) {}
         streamStatusChannel = null;
+    }
+    if (streamModerationChannel) {
+        try {
+            _supabase.removeChannel(streamModerationChannel);
+        } catch (_e) {}
+        streamModerationChannel = null;
     }
 
     stopLiveInactivityWatch();
@@ -2120,6 +3051,7 @@ async function startLiveStreamBroadcast(category, location, title, streamUrl = '
         }
 
         activeStreamId = data.id;
+        activeStreamHostEmail = data.host_email || state.currentUserEmail || '';
         warningShownForStreamId = null;
         endedStreamIds.delete(String(data.id));
         loadLiveStreams();
@@ -2485,7 +3417,18 @@ export async function openLiveFullscreen(streamId, category, location, streamTit
 
     cleanupResourcesBeforeStreamSwitch();
 
+    const preCheckIsHost = isHost || (Boolean(state.currentUserEmail) && Boolean(hostEmail) && state.currentUserEmail.toLowerCase() === hostEmail.toLowerCase());
+    if (!preCheckIsHost && state.currentUserEmail) {
+        const preSanction = await checkActiveStreamSanction(streamId, hostEmail, state.currentUserEmail);
+        if (preSanction) {
+            showStreamSanctionConfirmModal(preSanction);
+            return;
+        }
+    }
+
     activeStreamId = streamId;
+    activeStreamHostEmail = hostEmail || '';
+    activeStreamChatParticipants.clear();
     isFetchingFrame = false;
     desktopChatCollapsed = false;
     ensureGiftAndDesktopStyles();
@@ -2519,7 +3462,19 @@ export async function openLiveFullscreen(streamId, category, location, streamTit
                 .single();
 
             const fetchedHostEmail = streamData?.host_email || hostEmail;
+            if (fetchedHostEmail) {
+                activeStreamHostEmail = fetchedHostEmail;
+            }
             const realIsHost = Boolean(state.currentUserEmail) && Boolean(fetchedHostEmail) && state.currentUserEmail.toLowerCase() === fetchedHostEmail.toLowerCase();
+
+            if (!realIsHost && state.currentUserEmail) {
+                const activeSanction = await checkActiveStreamSanction(streamId, fetchedHostEmail, state.currentUserEmail);
+                if (activeSanction) {
+                    await closeLiveFullscreen();
+                    showStreamSanctionConfirmModal(activeSanction);
+                    return;
+                }
+            }
 
             if (!realIsHost && (streamErr || !streamData || isStreamEnded(streamData, Date.now()))) {
                 endedStreamIds.add(String(streamId));
@@ -2552,6 +3507,7 @@ export async function openLiveFullscreen(streamId, category, location, streamTit
     }
 
     const finalIsHost = Boolean(state.currentUserEmail) && Boolean(hostEmail) && state.currentUserEmail.toLowerCase() === hostEmail.toLowerCase();
+    activeStreamHostEmail = hostEmail || activeStreamHostEmail;
 
     if (finalIsHost && !localStream && navigator.mediaDevices?.getUserMedia) {
         try {
@@ -2628,6 +3584,7 @@ export async function openLiveFullscreen(streamId, category, location, streamTit
     startLiveInactivityWatch(streamId, finalIsHost);
     if (!finalIsHost) {
         subscribeToActiveStreamStatus(streamId);
+        subscribeToStreamModerations(streamId, hostEmail);
     }
 
     if (viewerInterval) clearInterval(viewerInterval);
@@ -2646,6 +3603,14 @@ export async function openLiveFullscreen(streamId, category, location, streamTit
             if (!checkIsHost && streamEndedOrMissing) {
                 await handleActiveStreamEnded(activeStreamId, 'host');
                 return;
+            }
+
+            if (!checkIsHost && state.currentUserEmail) {
+                const activeSanction = await checkActiveStreamSanction(activeStreamId, sData?.host_email || hostEmail, state.currentUserEmail);
+                if (activeSanction) {
+                    await handleViewerSanctioned(activeSanction);
+                    return;
+                }
             }
 
             if (sData) {
@@ -2693,7 +3658,11 @@ export async function openLiveFullscreen(streamId, category, location, streamTit
     if (chatInputContainer) {
         if (finalIsHost) {
             chatInputContainer.innerHTML = `
-                <button type="button" class="btn" style="background: #ef4444; color: #fff; font-weight: 900; font-size: 11px; padding: 8px; border-radius: 8px; width: 100%; border: none; cursor: pointer; box-shadow: 0 4px 12px rgba(239,68,68,0.4); margin-bottom: 4px;" onclick="terminateActiveStream()">🛑 Stream beenden</button>
+                <div style="display: flex; gap: 6px; width: 100%; margin-bottom: 4px; flex-wrap: wrap;">
+                    <button type="button" class="btn" style="background: #ef4444; color: #fff; font-weight: 900; font-size: 11px; padding: 8px; border-radius: 8px; flex: 1; min-width: 115px; margin: 0; border: none; cursor: pointer; box-shadow: 0 4px 12px rgba(239,68,68,0.4);" onclick="terminateActiveStream()">🛑 Stream beenden</button>
+                    <button type="button" class="btn" style="background: linear-gradient(135deg, #f59e0b, #d97706); color: #0f172a; font-weight: 900; font-size: 11px; padding: 8px 10px; border-radius: 8px; width: auto; margin: 0; border: none; cursor: pointer; box-shadow: 0 4px 12px rgba(245,158,11,0.35);" onclick="openTimeoutModal()">⏳ Timeout</button>
+                    <button type="button" class="btn" style="background: linear-gradient(135deg, #dc2626, #991b1b); color: #fff; font-weight: 900; font-size: 11px; padding: 8px 10px; border-radius: 8px; width: auto; margin: 0; border: none; cursor: pointer; box-shadow: 0 4px 12px rgba(220,38,38,0.35);" onclick="openBanModal()">🚫 Bannen</button>
+                </div>
                 <div style="display: flex; gap: 4px; width: 100%;">
                     <input type="text" id="live-chat-input" placeholder="Als Host schreiben..." style="margin: 0; font-size: 11px; padding: 8px 10px; flex: 1;" onkeydown="if(event.key==='Enter') sendLiveChatMessage()">
                     <button type="button" class="btn" style="width: auto; margin: 0; padding: 0 12px; font-size: 11px; font-weight: 800;" onclick="sendLiveChatMessage()">Senden</button>
@@ -2941,14 +3910,28 @@ function appendMessageToChatUI(msg, skipGiftAnimation = false) {
     const statusMsg = document.getElementById('chat-status-msg');
     if (statusMsg) statusMsg.remove();
 
+    const rawSenderEmail = String(msg.sender_email || '').trim().toLowerCase();
+    if (rawSenderEmail) {
+        activeStreamChatParticipants.add(rawSenderEmail);
+    }
+
     const sender = msg.sender_email ? msg.sender_email.split('@')[0] : 'User';
     const isMe = state.currentUserEmail && msg.sender_email && msg.sender_email.toLowerCase() === state.currentUserEmail.toLowerCase();
     const color = isMe ? '#10b981' : '#818cf8';
+    const canHostModerate = isCurrentUserStreamHost() && rawSenderEmail && (!state.currentUserEmail || rawSenderEmail !== state.currentUserEmail.toLowerCase());
 
     const msgDiv = document.createElement('div');
     msgDiv.setAttribute('data-msg-id', msg.id);
-    msgDiv.style.cssText = 'background: rgba(255,255,255,0.06); padding: 4px 8px; border-radius: 6px; font-size: 11px; line-height: 1.35; word-break: break-word; flex-shrink: 0;';
-    msgDiv.innerHTML = `<strong style="color: ${color};">${escapeHtml(sender)}:</strong> ${msg.message_text}`;
+    msgDiv.style.cssText = 'background: rgba(255,255,255,0.06); padding: 4px 8px; border-radius: 6px; font-size: 11px; line-height: 1.35; word-break: break-word; flex-shrink: 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 6px;';
+    msgDiv.innerHTML = `
+        <span style="flex: 1; min-width: 0;"><strong style="color: ${color};">${escapeHtml(sender)}:</strong> ${msg.message_text}</span>
+        ${canHostModerate ? `
+            <span style="display: inline-flex; gap: 4px; flex-shrink: 0;">
+                <button type="button" onclick="event.stopPropagation(); openTimeoutModal('${escapeAttr(rawSenderEmail)}')" title="Zuschauer-Timeout vergeben" aria-label="Timeout für ${escapeAttr(sender)} vergeben" style="background: rgba(245, 158, 11, 0.22); border: 1px solid rgba(245, 158, 11, 0.55); color: #fbbf24; border-radius: 6px; padding: 1px 6px; font-size: 10px; font-weight: 800; cursor: pointer;">⏳</button>
+                <button type="button" onclick="event.stopPropagation(); openBanModal('${escapeAttr(rawSenderEmail)}')" title="Zuschauer bannen" aria-label="${escapeAttr(sender)} bannen" style="background: rgba(239, 68, 68, 0.22); border: 1px solid rgba(239, 68, 68, 0.55); color: #fca5a5; border-radius: 6px; padding: 1px 6px; font-size: 10px; font-weight: 800; cursor: pointer;">🚫</button>
+            </span>
+        ` : ''}
+    `;
     
     chatList.appendChild(msgDiv);
     chatList.scrollTop = chatList.scrollHeight;
@@ -3297,6 +4280,8 @@ export async function closeLiveFullscreen() {
         redirectToastTimer = null;
     }
     stopLiveInactivityWatch();
+    closeTimeoutModal();
+    closeBanModal();
 
     if (chatChannel) {
         try {
@@ -3309,6 +4294,12 @@ export async function closeLiveFullscreen() {
             _supabase.removeChannel(streamStatusChannel);
         } catch (_e) {}
         streamStatusChannel = null;
+    }
+    if (streamModerationChannel) {
+        try {
+            _supabase.removeChannel(streamModerationChannel);
+        } catch (_e) {}
+        streamModerationChannel = null;
     }
 
     cleanupAllWebRtcConnections(true);
@@ -3350,6 +4341,8 @@ export async function closeLiveFullscreen() {
         localStream = null;
     }
     activeStreamId = null;
+    activeStreamHostEmail = '';
+    activeStreamChatParticipants.clear();
     activeStreamExpiresAtMs = null;
     warningShownForStreamId = null;
     isRedirectingAfterEnd = false;
@@ -3368,6 +4361,16 @@ window.openLiveFullscreen = openLiveFullscreen;
 window.closeLiveFullscreen = closeLiveFullscreen;
 window.terminateActiveStream = terminateActiveStream;
 window.redirectViewerToNextLiveStream = redirectViewerToNextLiveStream;
+window.openTimeoutModal = openTimeoutModal;
+window.closeTimeoutModal = closeTimeoutModal;
+window.selectTimeoutDuration = selectTimeoutDuration;
+window.submitStreamTimeout = submitStreamTimeout;
+window.openBanModal = openBanModal;
+window.closeBanModal = closeBanModal;
+window.selectBanOption = selectBanOption;
+window.submitStreamBan = submitStreamBan;
+window.showStreamSanctionConfirmModal = showStreamSanctionConfirmModal;
+window.closeStreamSanctionConfirmModal = closeStreamSanctionConfirmModal;
 window.sendLiveChatMessage = sendLiveChatMessage;
 window.sendLiveGift = sendLiveGift;
 window.subscribeToCreator = subscribeToCreator;
