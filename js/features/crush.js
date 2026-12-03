@@ -1,9 +1,14 @@
-// js/features/crush.js - Anonymes Crush Radar für PURE LOGIC (100% responsiv, Match- & Blind-Date-Logik, Escape & Fokus)
+// js/features/crush.js - Anonymes Crush Radar für PURE LOGIC (100% responsiv, Offline-Fallback, Match- & Blind-Date-Logik, Escape & Fokus)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
+import { renderOfflineBanner, isNetworkError } from '../network.js';
 
 let previousFocusCrush = null;
+
+function isDeviceOnline() {
+    return typeof navigator === 'undefined' || navigator.onLine !== false;
+}
 
 function escapeHtml(str) {
     return String(str || '')
@@ -78,6 +83,12 @@ export async function submitCrush() {
         return;
     }
 
+    if (!isDeviceOnline()) {
+        renderOfflineBanner(true);
+        alert('Keine Internetverbindung. Dein Crush konnte im Offline-Modus nicht gespeichert werden.');
+        return;
+    }
+
     const targetInput = document.getElementById('crush-target-input');
     const hintInput = document.getElementById('crush-hint-input');
 
@@ -145,7 +156,12 @@ export async function submitCrush() {
 
     } catch (err) {
         console.error('Fehler beim Speichern des Crushes:', err);
-        alert('Fehler beim Abschicken: ' + err.message);
+        if (isNetworkError(err)) {
+            renderOfflineBanner(true);
+            alert('Netzwerkverlust beim Abschicken. Bitte prüfe deine Verbindung und versuche es erneut.');
+        } else {
+            alert('Fehler beim Abschicken: ' + err.message);
+        }
     }
 }
 
@@ -154,6 +170,18 @@ export async function checkCrushMatches() {
     if (!matchesBox || !state.currentUserEmail) return;
 
     syncCrushResponsiveLayout();
+
+    if (!isDeviceOnline()) {
+        renderOfflineBanner(true);
+        matchesBox.innerHTML = `
+            <div class="offline-fallback-box" style="margin: 0;">
+                <div class="offline-fallback-title">📡 Du bist aktuell offline</div>
+                <div class="offline-fallback-desc">Das Crush-Radar benötigt eine Internetverbindung, um Matches zu prüfen.</div>
+                <button type="button" onclick="window.checkCrushMatches()" class="btn btn-secondary btn-sm">Erneut versuchen 🔄</button>
+            </div>
+        `;
+        return;
+    }
 
     const myEmail = state.currentUserEmail.toLowerCase();
     const myHandle = state.currentUserUsername ? `@${state.currentUserUsername.toLowerCase()}` : '';
@@ -166,6 +194,8 @@ export async function checkCrushMatches() {
             .select('*');
 
         if (error) throw error;
+
+        renderOfflineBanner(false);
 
         if (!allCrushes) {
             matchesBox.innerHTML = '<p style="color: var(--text-muted); text-align: center;">Noch keine Matches gefunden. Bleib dran! ✨</p>';
@@ -232,7 +262,14 @@ export async function checkCrushMatches() {
 
     } catch (err) {
         console.error('Fehler beim Prüfen der Matches:', err);
-        matchesBox.innerHTML = '<p style="color: #ef4444; text-align: center;">Fehler beim Laden der Matches.</p>';
+        const offline = isNetworkError(err);
+        if (offline) renderOfflineBanner(true);
+        matchesBox.innerHTML = `
+            <div style="color: #ef4444; text-align: center;">
+                <div>${offline ? '📡 Offline – Matches konnten nicht geladen werden.' : 'Fehler beim Laden der Matches.'}</div>
+                <button type="button" onclick="window.checkCrushMatches()" class="btn btn-secondary btn-sm" style="margin-top: 8px;">Erneut versuchen 🔄</button>
+            </div>
+        `;
     }
 }
 

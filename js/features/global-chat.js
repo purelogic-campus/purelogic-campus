@@ -1,13 +1,15 @@
-// js/features/global-chat.js - Campus-Chat mit Mobile-Uni-Dropdown unter Allgemein, Smiley-Picker, bis zu 5 Bildern & Bottom-Bar nur auf Smartphone ausgeblendet (Top-Header/Pure-Logic-Schriftzug bleibt unberührt)
+// js/features/global-chat.js - Campus-Chat mit Mobile-Uni-Dropdown unter Allgemein, Smiley-Picker, bis zu 5 Bildern, Offline-Fallback & Bottom-Bar nur auf Smartphone ausgeblendet (Top-Header/Pure-Logic-Schriftzug bleibt unberührt)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
+import { renderOfflineBanner, isNetworkError } from '../network.js';
 
 const CHANNEL_PREFIX_REGEX = /^\[channel:([^\]]+)\]\s*/i;
 const ATTACHMENTS_MARKER_REGEX = /\n?\[attachments:(\[[\s\S]*?\])\]\s*$/i;
 const DEFAULT_CHANNEL_KEY = 'general:all';
 const DEFAULT_CATEGORY_ID = 'plaudern';
 const CHAT_TABLE = 'global_messages';
+const GLOBAL_CHAT_CACHE_KEY = 'pure_logic_global_chat_cache_v1';
 const STORAGE_BUCKET = 'media';
 const MAX_IMAGES_PER_MESSAGE = 5;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -50,6 +52,27 @@ let pendingImageDrafts = [];
 const expandedUniversities = new Set();
 let mobileUnisDropdownOpen = false;
 let mobileSelectedUniId = '';
+
+function isDeviceOnline() {
+    return typeof navigator === 'undefined' || navigator.onLine !== false;
+}
+
+function readCachedGlobalMessages() {
+    try {
+        const raw = localStorage.getItem(GLOBAL_CHAT_CACHE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (_e) {
+        return [];
+    }
+}
+
+function writeCachedGlobalMessages(decodedMessages) {
+    try {
+        if (!Array.isArray(decodedMessages)) return;
+        localStorage.setItem(GLOBAL_CHAT_CACHE_KEY, JSON.stringify(decodedMessages.slice(-200)));
+    } catch (_e) {}
+}
 
 function isMobileViewport() {
     return typeof window !== 'undefined' && window.innerWidth <= MOBILE_BREAKPOINT_PX;
@@ -1296,7 +1319,7 @@ export async function selectGlobalChannel(channelKey) {
 }
 
 function ensureGlobalChatRealtime() {
-    if (globalChatChannel) return;
+    if (globalChatChannel || !isDeviceOnline()) return;
 
     try {
         globalChatChannel = _supabase
@@ -1308,6 +1331,7 @@ function ensureGlobalChatRealtime() {
                     const decoded = decodeMessageRow(payload?.new);
                     if (!decoded) return;
                     cachedAllMessages = [...cachedAllMessages, decoded];
+                    writeCachedGlobalMessages(cachedAllMessages);
                     const sidebarList = document.getElementById('global-channels-list');
                     if (sidebarList) buildChannelsSidebar(sidebarList);
                     if (decoded.channelKey === activeChannelKey) {
@@ -1357,15 +1381,37 @@ function renderMessageAttachments(item, attachments) {
     }
 }
 
-function renderFilteredMessages(listEl, currentEmail, meta) {
+function renderFilteredMessages(listEl, currentEmail, meta, isOfflineFallback = false) {
     const filtered = (cachedAllMessages || []).filter(item => item && item.channelKey === activeChannelKey);
 
     if (filtered.length === 0) {
-        listEl.innerHTML = `<p style="color: var(--text-muted); font-size: 12px; text-align: center; padding: 20px;">Noch keine Nachrichten in <strong>${escapeHtml(meta.title)}</strong>. Schreib als Erste/r! 💬</p>`;
+        if (isOfflineFallback) {
+            listEl.innerHTML = `
+                <div class="offline-fallback-box">
+                    <div class="offline-fallback-title">📡 Du bist aktuell offline</div>
+                    <div class="offline-fallback-desc">Für <strong>${escapeHtml(meta.title)}</strong> sind noch keine zwischengespeicherten Nachrichten vorhanden.</div>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="window.loadGlobalMessages(false)">Erneut versuchen 🔄</button>
+                </div>
+            `;
+        } else {
+            listEl.innerHTML = `<p style="color: var(--text-muted); font-size: 12px; text-align: center; padding: 20px;">Noch keine Nachrichten in <strong>${escapeHtml(meta.title)}</strong>. Schreib als Erste/r! 💬</p>`;
+        }
         return;
     }
 
     listEl.innerHTML = '';
+
+    if (isOfflineFallback) {
+        const offlineNotice = document.createElement('div');
+        offlineNotice.className = 'offline-fallback-box';
+        offlineNotice.style.margin = '0 0 10px 0';
+        offlineNotice.innerHTML = `
+            <div class="offline-fallback-title">📡 Offline-Chat (zwischengespeichert)</div>
+            <div class="offline-fallback-desc">Du bist aktuell offline. Sobald du wieder verbunden bist, werden neue Nachrichten geladen.</div>
+        `;
+        listEl.appendChild(offlineNotice);
+    }
+
     filtered.forEach(msg => {
         const isMe = currentEmail && msg.senderEmail === currentEmail;
         const senderLabel = msg.senderName || (msg.senderEmail ? msg.senderEmail.split('@')[0] : 'Student');
@@ -1413,6 +1459,17 @@ export async function loadGlobalMessages(silent = false) {
     const currentEmail = String(state.currentUserEmail || '').trim().toLowerCase();
     const meta = getChannelMeta(activeChannelKey);
 
+    if (!isDeviceOnline()) {
+        renderOfflineBanner(true);
+        if (cachedAllMessages.length === 0) {
+            cachedAllMessages = readCachedGlobalMessages();
+        }
+        const sidebarList = document.getElementById('global-channels-list');
+        if (sidebarList) buildChannelsSidebar(sidebarList);
+        renderFilteredMessages(listEl, currentEmail, meta, true);
+        return;
+    }
+
     const hasExisting = listEl.querySelectorAll('.campus-chat-msg').length > 0;
     if (!silent && !hasExisting) {
         listEl.innerHTML = `<p style="color: var(--text-muted); font-size: 12px; text-align: center; padding: 20px;">Lade ${escapeHtml(meta.title)}...</p>`;
@@ -1421,23 +1478,39 @@ export async function loadGlobalMessages(silent = false) {
     isLoadingGlobalMsgs = true;
     try {
         const rows = await fetchGlobalRowsWithRetry();
+        renderOfflineBanner(false);
+
         cachedAllMessages = rows.map(decodeMessageRow).filter(Boolean);
+        writeCachedGlobalMessages(cachedAllMessages);
 
         const sidebarList = document.getElementById('global-channels-list');
         if (sidebarList) {
             buildChannelsSidebar(sidebarList);
         }
 
-        renderFilteredMessages(listEl, currentEmail, meta);
+        renderFilteredMessages(listEl, currentEmail, meta, false);
     } catch (err) {
         console.error('Fehler beim Laden des Campus-Chats:', err);
+        const offline = isNetworkError(err);
+        if (offline) {
+            renderOfflineBanner(true);
+            if (cachedAllMessages.length === 0) {
+                cachedAllMessages = readCachedGlobalMessages();
+            }
+            if (cachedAllMessages.length > 0) {
+                const sidebarList = document.getElementById('global-channels-list');
+                if (sidebarList) buildChannelsSidebar(sidebarList);
+                renderFilteredMessages(listEl, currentEmail, meta, true);
+                return;
+            }
+        }
         if (!hasExisting) {
             const reason = escapeHtml(err?.message || 'Netzwerk- oder Tabellenfehler');
             listEl.innerHTML = `
                 <div style="color: #ef4444; font-size: 12px; text-align:center; padding: 20px;">
-                    <div>Nachrichten konnten nicht geladen werden.</div>
+                    <div>${offline ? '📡 Offline – Nachrichten konnten nicht geladen werden.' : 'Nachrichten konnten nicht geladen werden.'}</div>
                     <div style="font-size: 10px; color: var(--text-muted); margin-top: 4px;">${reason}</div>
-                    <button type="button" onclick="window.loadGlobalMessages(false)" style="margin-top: 10px; background: rgba(255,255,255,0.08); border: 1px solid var(--border); color: #fff; border-radius: 8px; padding: 5px 12px; font-size: 11px; cursor: pointer;">Erneut versuchen</button>
+                    <button type="button" onclick="window.loadGlobalMessages(false)" style="margin-top: 10px; background: rgba(255,255,255,0.08); border: 1px solid var(--border); color: #fff; border-radius: 8px; padding: 5px 12px; font-size: 11px; cursor: pointer;">Erneut versuchen 🔄</button>
                 </div>
             `;
         }
@@ -1455,6 +1528,12 @@ export async function sendGlobalMessage() {
     const text = input.value.trim();
     const hasImages = pendingImageDrafts.length > 0;
     if (!text && !hasImages) return;
+
+    if (!isDeviceOnline()) {
+        renderOfflineBanner(true);
+        alert('Keine Internetverbindung. Deine Nachricht konnte im Offline-Modus nicht gesendet werden.');
+        return;
+    }
 
     if (text && !validateInputOrAlert(text)) {
         return;
@@ -1528,7 +1607,12 @@ export async function sendGlobalMessage() {
         await loadGlobalMessages(true);
     } catch (err) {
         console.error('Fehler beim Senden der Chat-Nachricht:', err);
-        alert('Fehler beim Senden: ' + (err?.message || String(err)));
+        if (isNetworkError(err)) {
+            renderOfflineBanner(true);
+            alert('Netzwerkverlust beim Senden. Bitte prüfe deine Internetverbindung und versuche es erneut.');
+        } else {
+            alert('Fehler beim Senden: ' + (err?.message || String(err)));
+        }
     } finally {
         isSendingGlobalMsg = false;
     }

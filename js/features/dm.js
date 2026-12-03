@@ -1,11 +1,13 @@
-// js/features/dm.js - Direct Messaging (DM) Modul mit Konversationsliste, Ungelesen-Zähler, Lesebestätigung, Smiley-Picker, bis zu 5 Bildern & Bottom-Bar nur auf Smartphone ausgeblendet (Top-Header/Pure-Logic-Schriftzug bleibt unberührt)
+// js/features/dm.js - Direct Messaging (DM) Modul mit Konversationsliste, Ungelesen-Zähler, Lesebestätigung, Smiley-Picker, bis zu 5 Bildern, Offline-Fallback & Bottom-Bar nur auf Smartphone ausgeblendet (Top-Header/Pure-Logic-Schriftzug bleibt unberührt)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
 import { notifyDirectMessage } from './notifications.js';
+import { renderOfflineBanner, isNetworkError } from '../network.js';
 
 const DM_READ_STORAGE_PREFIX = 'pure_logic_dm_last_read_v1:';
 const DM_PARTNER_READ_STORAGE_PREFIX = 'pure_logic_dm_partner_read_v1:';
+const DM_CACHE_STORAGE_PREFIX = 'pure_logic_dm_cache_v1:';
 const DM_ATTACHMENTS_MARKER_REGEX = /\n?\[attachments:(\[[\s\S]*?\])\]\s*$/i;
 
 const STORAGE_BUCKET = 'media';
@@ -33,6 +35,34 @@ let pendingDmImageDrafts = [];
 
 // Cache für bereits aufgelöste Anzeigenamen, damit kein Flackern zwischen Prefix und Profilname entsteht
 const resolvedProfileNames = new Map();
+
+function isDeviceOnline() {
+    return typeof navigator === 'undefined' || navigator.onLine !== false;
+}
+
+function getDmCacheStorageKey(currentEmail) {
+    return `${DM_CACHE_STORAGE_PREFIX}${String(currentEmail || '').trim().toLowerCase()}`;
+}
+
+function readCachedDmMessages(currentEmail) {
+    const normalized = String(currentEmail || '').trim().toLowerCase();
+    if (!normalized) return [];
+    try {
+        const raw = localStorage.getItem(getDmCacheStorageKey(normalized));
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (_e) {
+        return [];
+    }
+}
+
+function writeCachedDmMessages(currentEmail, rows) {
+    const normalized = String(currentEmail || '').trim().toLowerCase();
+    if (!normalized || !Array.isArray(rows)) return;
+    try {
+        localStorage.setItem(getDmCacheStorageKey(normalized), JSON.stringify(rows.slice(0, 200)));
+    } catch (_e) {}
+}
 
 function isMobileViewport() {
     return typeof window !== 'undefined' && window.innerWidth <= MOBILE_BREAKPOINT_PX;
@@ -743,7 +773,7 @@ export async function markConversationAsRead(partnerEmail, referenceIsoDate = nu
 
     const nextIso = setLocalReadTimestamp(currentEmail, partner, referenceIsoDate);
 
-    if (!supportsDbReadColumn) return;
+    if (!supportsDbReadColumn || !isDeviceOnline()) return;
 
     try {
         const { error } = await _supabase
@@ -941,6 +971,7 @@ function getStableHeaderLabel(email, profile = null) {
 
 async function fetchProfilesMap(emails) {
     const map = new Map();
+    if (!isDeviceOnline()) return map;
     const uniqueEmails = [...new Set((emails || []).map(e => String(e || '').trim().toLowerCase()).filter(Boolean))];
     if (uniqueEmails.length === 0) return map;
 
@@ -1164,7 +1195,7 @@ function renderConversationsView(convList, currentEmail, messages, selectedPartn
 }
 
 /**
- * Lädt alle Konversationen des aktuellen Nutzers inklusive Ungelesen-Zähler
+ * Lädt alle Konversationen des aktuellen Nutzers inklusive Ungelesen-Zähler & Offline-Fallback
  */
 export async function loadConversationsList(silent = false) {
     if (isLoadingConversations) return;
@@ -1176,6 +1207,21 @@ export async function loadConversationsList(silent = false) {
     if (!currentEmail) {
         updateInboxTabBadge(0);
         convList.innerHTML = '<p style="color: var(--text-muted); font-size: 11px; text-align: center; padding: 14px;">Bitte logge dich ein, um Chats zu sehen.</p>';
+        return;
+    }
+
+    const activeFromInput = String(document.getElementById('dm-recipient')?.value || '').trim().toLowerCase();
+    const selectedPartner = activeFromInput || activeRecipientEmail || '';
+    const isInboxVisible = isTabCurrentlyOpen('tab-inbox');
+
+    if (!isDeviceOnline()) {
+        renderOfflineBanner(true);
+        const cached = readCachedDmMessages(currentEmail);
+        if (cached.length > 0) {
+            renderConversationsView(convList, currentEmail, cached, selectedPartner, isInboxVisible);
+        } else {
+            convList.innerHTML = '<p style="color: var(--text-muted); font-size: 11px; text-align: center; padding: 14px;">Offline – Konversationen aktuell nicht verfügbar.</p>';
+        }
         return;
     }
 
@@ -1195,9 +1241,8 @@ export async function loadConversationsList(silent = false) {
 
         if (error) throw error;
 
-        const activeFromInput = String(document.getElementById('dm-recipient')?.value || '').trim().toLowerCase();
-        const selectedPartner = activeFromInput || activeRecipientEmail || '';
-        const isInboxVisible = isTabCurrentlyOpen('tab-inbox');
+        renderOfflineBanner(false);
+        writeCachedDmMessages(currentEmail, messages || []);
 
         if (isInboxVisible && selectedPartner) {
             setLocalReadTimestamp(currentEmail, selectedPartner);
@@ -1218,8 +1263,22 @@ export async function loadConversationsList(silent = false) {
         }
     } catch (err) {
         console.error('Fehler beim Laden der Konversationen:', err);
+        const offline = isNetworkError(err);
+        if (offline) {
+            renderOfflineBanner(true);
+            const cached = readCachedDmMessages(currentEmail);
+            if (cached.length > 0) {
+                renderConversationsView(convList, currentEmail, cached, selectedPartner, isInboxVisible);
+                return;
+            }
+        }
         if (!hasExistingItems) {
-            convList.innerHTML = '<p style="color: #ef4444; font-size: 11px; text-align: center; padding: 14px;">Konversationen konnten nicht geladen werden.</p>';
+            convList.innerHTML = `
+                <div style="color: #ef4444; font-size: 11px; text-align: center; padding: 14px;">
+                    <div>${offline ? '📡 Offline – Konversationen konnten nicht geladen werden.' : 'Konversationen konnten nicht geladen werden.'}</div>
+                    <button type="button" onclick="window.loadConversationsList(false)" class="btn btn-secondary btn-sm" style="margin-top: 8px;">Erneut versuchen 🔄</button>
+                </div>
+            `;
         }
     } finally {
         isLoadingConversations = false;
@@ -1228,7 +1287,7 @@ export async function loadConversationsList(silent = false) {
 
 function ensureDmRealtimeSubscription() {
     const currentEmail = String(state.currentUserEmail || '').trim().toLowerCase();
-    if (!currentEmail) return;
+    if (!currentEmail || !isDeviceOnline()) return;
     if (dmRealtimeChannel && dmRealtimeEmail === currentEmail) return;
 
     if (dmRealtimeChannel && typeof _supabase.removeChannel === 'function') {
@@ -1355,6 +1414,102 @@ function renderDmMessageAttachments(bubble, attachments) {
     }
 }
 
+function renderMessagesThread(chatList, messages, currentEmail, recipientEmail, isOfflineFallback = false) {
+    if (!messages || messages.length === 0) {
+        if (isOfflineFallback) {
+            chatList.innerHTML = `
+                <div class="offline-fallback-box">
+                    <div class="offline-fallback-title">📡 Du bist aktuell offline</div>
+                    <div class="offline-fallback-desc">Für ${escapeHtml(recipientEmail)} sind noch keine zwischengespeicherten Nachrichten vorhanden.</div>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="window.retryNetworkSync && window.retryNetworkSync()">Erneut versuchen 🔄</button>
+                </div>
+            `;
+        } else {
+            chatList.innerHTML = `<p style="color: var(--text-muted); font-size: 12px; text-align:center; padding: 20px;">Noch keine Nachrichten mit ${escapeHtml(recipientEmail)}. Starte die Konversation! 💬</p>`;
+        }
+        return;
+    }
+
+    const latestMsgTime = messages[messages.length - 1]?.created_at || null;
+    setLocalReadTimestamp(currentEmail, recipientEmail, latestMsgTime);
+
+    chatList.innerHTML = '';
+
+    if (isOfflineFallback) {
+        const offlineNotice = document.createElement('div');
+        offlineNotice.className = 'offline-fallback-box';
+        offlineNotice.style.margin = '0 0 10px 0';
+        offlineNotice.innerHTML = `
+            <div class="offline-fallback-title">📡 Offline-Verlauf (zwischengespeichert)</div>
+            <div class="offline-fallback-desc">Neue Nachrichten können gesendet werden, sobald du wieder online bist.</div>
+        `;
+        chatList.appendChild(offlineNotice);
+    }
+
+    messages.forEach(rawMsg => {
+        const msg = decodeDmRow(rawMsg);
+        if (!msg) return;
+
+        const isMe = String(msg.sender_email || '').toLowerCase() === currentEmail;
+        const wrapper = document.createElement('div');
+        wrapper.style.cssText = `
+            display: flex;
+            flex-direction: column;
+            align-items: ${isMe ? 'flex-end' : 'flex-start'};
+            margin-bottom: 10px;
+            max-width: 82%;
+            align-self: ${isMe ? 'flex-end' : 'flex-start'};
+        `;
+
+        const bubble = document.createElement('div');
+        bubble.style.cssText = `
+            width: 100%;
+            padding: 16px 20px;
+            border-radius: 20px;
+            font-size: 14px;
+            line-height: 1.55;
+            word-break: break-word;
+            background: ${isMe ? 'var(--primary)' : 'var(--card)'};
+            color: #fff;
+            border: 1px solid ${isMe ? 'transparent' : 'var(--border)'};
+            box-shadow: 0 4px 14px rgba(0,0,0,0.28);
+        `;
+
+        const timeStr = formatMessageTime(msg.created_at);
+        const textBlock = msg.cleanText ? `<div>${escapeHtml(msg.cleanText)}</div>` : '';
+        bubble.innerHTML = `
+            ${textBlock}
+            <div style="font-size: 10px; opacity: 0.75; text-align: right; margin-top: 8px;">${escapeHtml(timeStr)}</div>
+        `;
+        renderDmMessageAttachments(bubble, msg.attachments);
+        wrapper.appendChild(bubble);
+
+        if (isMe) {
+            const readIso = resolveMessageReadAt(msg, currentEmail);
+            const statusRow = document.createElement('div');
+            statusRow.style.cssText = `
+                font-size: 10px;
+                margin-top: 4px;
+                padding-right: 4px;
+                font-weight: 700;
+                color: ${readIso ? '#34d399' : 'var(--text-muted)'};
+            `;
+
+            if (readIso) {
+                statusRow.textContent = `✓✓ Gelesen · ${formatReadDateTime(readIso)}`;
+            } else {
+                statusRow.textContent = '✓ Ungelesen';
+            }
+
+            wrapper.appendChild(statusRow);
+        }
+
+        chatList.appendChild(wrapper);
+    });
+
+    chatList.scrollTop = chatList.scrollHeight;
+}
+
 /**
  * Lädt die Direktnachrichten zwischen dem aktuellen Nutzer und dem Empfänger
  */
@@ -1384,6 +1539,19 @@ export async function loadDirectMessages(silent = false) {
         return;
     }
 
+    if (!isDeviceOnline()) {
+        renderOfflineBanner(true);
+        const cachedThread = readCachedDmMessages(currentEmail)
+            .filter(m => {
+                const s = String(m.sender_email || '').trim().toLowerCase();
+                const r = String(m.recipient_email || '').trim().toLowerCase();
+                return (s === currentEmail && r === recipientEmail) || (s === recipientEmail && r === currentEmail);
+            })
+            .sort((a, b) => parseTimestamp(a.created_at) - parseTimestamp(b.created_at));
+        renderMessagesThread(chatList, cachedThread, currentEmail, recipientEmail, true);
+        return;
+    }
+
     setLocalReadTimestamp(currentEmail, recipientEmail);
 
     const hasExistingMessages = chatList.querySelectorAll('div').length > 0 && !chatList.textContent.includes('Lade Nachrichten...');
@@ -1401,84 +1569,37 @@ export async function loadDirectMessages(silent = false) {
 
         if (error) throw error;
 
-        if (!messages || messages.length === 0) {
-            chatList.innerHTML = `<p style="color: var(--text-muted); font-size: 12px; text-align:center; padding: 20px;">Noch keine Nachrichten mit ${escapeHtml(recipientEmail)}. Starte die Konversation! 💬</p>`;
-            return;
-        }
+        renderOfflineBanner(false);
+        renderMessagesThread(chatList, messages || [], currentEmail, recipientEmail, false);
 
-        const latestMsgTime = messages[messages.length - 1]?.created_at || null;
-        setLocalReadTimestamp(currentEmail, recipientEmail, latestMsgTime);
-
-        chatList.innerHTML = '';
-        messages.forEach(rawMsg => {
-            const msg = decodeDmRow(rawMsg);
-            if (!msg) return;
-
-            const isMe = String(msg.sender_email || '').toLowerCase() === currentEmail;
-            const wrapper = document.createElement('div');
-            wrapper.style.cssText = `
-                display: flex;
-                flex-direction: column;
-                align-items: ${isMe ? 'flex-end' : 'flex-start'};
-                margin-bottom: 10px;
-                max-width: 82%;
-                align-self: ${isMe ? 'flex-end' : 'flex-start'};
-            `;
-
-            const bubble = document.createElement('div');
-            bubble.style.cssText = `
-                width: 100%;
-                padding: 16px 20px;
-                border-radius: 20px;
-                font-size: 14px;
-                line-height: 1.55;
-                word-break: break-word;
-                background: ${isMe ? 'var(--primary)' : 'var(--card)'};
-                color: #fff;
-                border: 1px solid ${isMe ? 'transparent' : 'var(--border)'};
-                box-shadow: 0 4px 14px rgba(0,0,0,0.28);
-            `;
-
-            const timeStr = formatMessageTime(msg.created_at);
-            const textBlock = msg.cleanText ? `<div>${escapeHtml(msg.cleanText)}</div>` : '';
-            bubble.innerHTML = `
-                ${textBlock}
-                <div style="font-size: 10px; opacity: 0.75; text-align: right; margin-top: 8px;">${escapeHtml(timeStr)}</div>
-            `;
-            renderDmMessageAttachments(bubble, msg.attachments);
-            wrapper.appendChild(bubble);
-
-            if (isMe) {
-                const readIso = resolveMessageReadAt(msg, currentEmail);
-                const statusRow = document.createElement('div');
-                statusRow.style.cssText = `
-                    font-size: 10px;
-                    margin-top: 4px;
-                    padding-right: 4px;
-                    font-weight: 700;
-                    color: ${readIso ? '#34d399' : 'var(--text-muted)'};
-                `;
-
-                if (readIso) {
-                    statusRow.textContent = `✓✓ Gelesen · ${formatReadDateTime(readIso)}`;
-                } else {
-                    statusRow.textContent = '✓ Ungelesen';
-                }
-
-                wrapper.appendChild(statusRow);
-            }
-
-            chatList.appendChild(wrapper);
-        });
-
-        chatList.scrollTop = chatList.scrollHeight;
+        const latestMsgTime = (messages && messages.length > 0) ? messages[messages.length - 1]?.created_at : null;
         markConversationAsRead(recipientEmail, latestMsgTime);
         loadConversationsList(true);
 
     } catch (err) {
         console.error('Fehler beim Laden der DMs:', err);
+        const offline = isNetworkError(err);
+        if (offline) {
+            renderOfflineBanner(true);
+            const cachedThread = readCachedDmMessages(currentEmail)
+                .filter(m => {
+                    const s = String(m.sender_email || '').trim().toLowerCase();
+                    const r = String(m.recipient_email || '').trim().toLowerCase();
+                    return (s === currentEmail && r === recipientEmail) || (s === recipientEmail && r === currentEmail);
+                })
+                .sort((a, b) => parseTimestamp(a.created_at) - parseTimestamp(b.created_at));
+            if (cachedThread.length > 0) {
+                renderMessagesThread(chatList, cachedThread, currentEmail, recipientEmail, true);
+                return;
+            }
+        }
         if (!hasExistingMessages) {
-            chatList.innerHTML = '<p style="color: #ef4444; font-size: 12px; text-align:center; padding: 20px;">Fehler beim Laden der Nachrichten.</p>';
+            chatList.innerHTML = `
+                <div style="color: #ef4444; font-size: 12px; text-align:center; padding: 20px;">
+                    <div>${offline ? '📡 Offline – Nachrichten konnten nicht geladen werden.' : 'Fehler beim Laden der Nachrichten.'}</div>
+                    <button type="button" onclick="window.loadDirectMessages(false)" class="btn btn-secondary btn-sm" style="margin-top: 8px;">Erneut versuchen 🔄</button>
+                </div>
+            `;
         }
     } finally {
         isLoadingMessages = false;
@@ -1504,7 +1625,7 @@ async function insertDirectMessageWithRetry(payloadRow) {
 }
 
 /**
- * Sendet eine Direktnachricht an den Empfänger (inkl. Moderations-Check, bis zu 5 Bildern & Retry)
+ * Sendet eine Direktnachricht an den Empfänger (inkl. Moderations-Check, bis zu 5 Bildern, Offline-Schutz & Retry)
  */
 export async function sendDirectMessage() {
     if (isSendingDm) return;
@@ -1525,6 +1646,12 @@ export async function sendDirectMessage() {
     }
 
     if (!text && !hasImages) return;
+
+    if (!isDeviceOnline()) {
+        renderOfflineBanner(true);
+        alert('Keine Internetverbindung. Deine Direktnachricht konnte im Offline-Modus nicht gesendet werden.');
+        return;
+    }
 
     if (text && !validateInputOrAlert(text)) {
         return;
@@ -1612,8 +1739,13 @@ export async function sendDirectMessage() {
 
     } catch (err) {
         console.error('Fehler beim Senden der DM:', err);
-        const detail = err?.message || String(err);
-        alert(`Fehler beim Senden: ${detail}\nBitte prüfe deine Internetverbindung oder ob ein Werbeblocker/Firewall Supabase blockiert.`);
+        if (isNetworkError(err)) {
+            renderOfflineBanner(true);
+            alert('Netzwerkverlust beim Senden. Bitte prüfe deine Internetverbindung und versuche es erneut.');
+        } else {
+            const detail = err?.message || String(err);
+            alert(`Fehler beim Senden: ${detail}\nBitte prüfe deine Internetverbindung oder ob ein Werbeblocker/Firewall Supabase blockiert.`);
+        }
     } finally {
         isSendingDm = false;
     }
@@ -1645,7 +1777,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     setInterval(() => {
-        if (!state.currentUserEmail) return;
+        if (!state.currentUserEmail || !isDeviceOnline()) return;
         ensureDmRealtimeSubscription();
         if (isTabCurrentlyOpen('tab-inbox')) {
             loadConversationsList(true);

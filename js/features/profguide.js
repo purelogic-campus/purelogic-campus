@@ -1,10 +1,34 @@
-// js/features/profguide.js - Vollständiges Prof-Rating & Survival Guide Modul (100% responsiv, Summary-Stats, gezielter Filter, Escape & Fokus)
+// js/features/profguide.js - Vollständiges Prof-Rating & Survival Guide Modul (100% responsiv, Offline-Fallback, Summary-Stats, gezielter Filter, Escape & Fokus)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
+import { renderOfflineBanner, isNetworkError } from '../network.js';
+
+const PROF_REVIEWS_CACHE_KEY = 'pure_logic_prof_reviews_cache_v1';
 
 let previousFocusProf = null;
 let cachedReviews = [];
+
+function isDeviceOnline() {
+    return typeof navigator === 'undefined' || navigator.onLine !== false;
+}
+
+function readCachedProfReviews() {
+    try {
+        const raw = localStorage.getItem(PROF_REVIEWS_CACHE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (_e) {
+        return [];
+    }
+}
+
+function writeCachedProfReviews(reviews) {
+    try {
+        if (!Array.isArray(reviews)) return;
+        localStorage.setItem(PROF_REVIEWS_CACHE_KEY, JSON.stringify(reviews.slice(0, 100)));
+    } catch (_e) {}
+}
 
 function escapeHtml(str) {
     return String(str || '')
@@ -140,25 +164,21 @@ export function toggleProfForm() {
     }
 }
 
-/**
- * Lädt alle Prof-Bewertungen aus der Supabase-Datenbank
- */
-export async function loadProfReviews() {
-    const listContainer = document.getElementById('prof-reviews-list');
-    if (!listContainer) return;
-
-    syncProfGuideResponsiveLayout();
-    listContainer.innerHTML = '<p style="font-size: 12px; color: var(--text-muted); text-align: center; padding: 20px;">Lade Bewertungen...</p>';
-
-    const { data: reviews, error } = await _supabase
-        .from('prof_reviews')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-    if (error || !reviews || reviews.length === 0) {
+function renderProfReviewsList(listContainer, reviews, isOfflineFallback = false) {
+    if (!reviews || reviews.length === 0) {
         cachedReviews = [];
         renderProfSummary([]);
-        listContainer.innerHTML = '<p style="font-size: 12px; color: var(--text-muted); text-align: center; padding: 20px;">Noch keine Bewertungen vorhanden. Sei der Erste! 🚀</p>';
+        if (isOfflineFallback) {
+            listContainer.innerHTML = `
+                <div class="offline-fallback-box" style="margin: 0;">
+                    <div class="offline-fallback-title">📡 Du bist aktuell offline</div>
+                    <div class="offline-fallback-desc">Es sind noch keine zwischengespeicherten Prof-Bewertungen vorhanden.</div>
+                    <button type="button" onclick="window.loadProfReviews()" class="btn btn-secondary btn-sm">Erneut versuchen 🔄</button>
+                </div>
+            `;
+        } else {
+            listContainer.innerHTML = '<p style="font-size: 12px; color: var(--text-muted); text-align: center; padding: 20px;">Noch keine Bewertungen vorhanden. Sei der Erste! 🚀</p>';
+        }
         return;
     }
 
@@ -166,6 +186,19 @@ export async function loadProfReviews() {
     renderProfSummary(reviews);
 
     listContainer.innerHTML = '';
+
+    if (isOfflineFallback) {
+        const offlineNotice = document.createElement('div');
+        offlineNotice.className = 'offline-fallback-box';
+        offlineNotice.style.margin = '0 0 6px 0';
+        offlineNotice.innerHTML = `
+            <div class="offline-fallback-title">📡 Offline-Modus (zwischengespeicherte Reviews)</div>
+            <div class="offline-fallback-desc">Du kannst vorhandene Reviews weiterhin durchsuchen. Neue Bewertungen benötigen Internetverbindung.</div>
+            <button type="button" onclick="window.loadProfReviews()" class="btn btn-secondary btn-sm">Neu verbinden 🔄</button>
+        `;
+        listContainer.appendChild(offlineNotice);
+    }
+
     reviews.forEach(review => {
         const item = document.createElement('div');
         item.className = 'prof-review-item';
@@ -197,9 +230,64 @@ export async function loadProfReviews() {
 }
 
 /**
- * Sendet eine neue Prof-Bewertung an Supabase (mit Moderations-Check)
+ * Lädt alle Prof-Bewertungen aus der Supabase-Datenbank (mit Offline-Fallback)
+ */
+export async function loadProfReviews() {
+    const listContainer = document.getElementById('prof-reviews-list');
+    if (!listContainer) return;
+
+    syncProfGuideResponsiveLayout();
+
+    if (!isDeviceOnline()) {
+        renderOfflineBanner(true);
+        renderProfReviewsList(listContainer, readCachedProfReviews(), true);
+        return;
+    }
+
+    listContainer.innerHTML = '<p style="font-size: 12px; color: var(--text-muted); text-align: center; padding: 20px;">Lade Bewertungen...</p>';
+
+    try {
+        const { data: reviews, error } = await _supabase
+            .from('prof_reviews')
+            .select('*')
+            .order('created_at', { ascending: false });
+
+        if (error) throw error;
+
+        renderOfflineBanner(false);
+        writeCachedProfReviews(reviews || []);
+        renderProfReviewsList(listContainer, reviews || [], false);
+    } catch (err) {
+        console.error('Fehler beim Laden der Prof-Bewertungen:', err);
+        const offline = isNetworkError(err);
+        if (offline) {
+            renderOfflineBanner(true);
+            const cached = readCachedProfReviews();
+            if (cached.length > 0) {
+                renderProfReviewsList(listContainer, cached, true);
+                return;
+            }
+        }
+        renderProfSummary([]);
+        listContainer.innerHTML = `
+            <div style="font-size: 12px; color: #ef4444; text-align: center; padding: 20px;">
+                <div>${offline ? '📡 Offline – Bewertungen konnten nicht geladen werden.' : 'Fehler beim Laden der Bewertungen.'}</div>
+                <button type="button" onclick="window.loadProfReviews()" class="btn btn-secondary btn-sm" style="margin-top: 8px;">Erneut versuchen 🔄</button>
+            </div>
+        `;
+    }
+}
+
+/**
+ * Sendet eine neue Prof-Bewertung an Supabase (mit Moderations-Check & Offline-Schutz)
  */
 export async function submitProfReview() {
+    if (!isDeviceOnline()) {
+        renderOfflineBanner(true);
+        alert('Keine Internetverbindung. Deine Bewertung konnte im Offline-Modus nicht gespeichert werden.');
+        return;
+    }
+
     const profName = document.getElementById('prof-name-input')?.value.trim();
     const subject = document.getElementById('prof-subject-input')?.value.trim();
     const rating = parseInt(document.getElementById('prof-rating-select')?.value || '5', 10);
@@ -265,7 +353,12 @@ export async function submitProfReview() {
 
     } catch (err) {
         console.error('Fehler beim Speichern der Bewertung:', err);
-        alert('Fehler beim Speichern in der Datenbank: ' + err.message);
+        if (isNetworkError(err)) {
+            renderOfflineBanner(true);
+            alert('Netzwerkverlust beim Speichern. Bitte prüfe deine Verbindung und versuche es erneut.');
+        } else {
+            alert('Fehler beim Speichern in der Datenbank: ' + err.message);
+        }
     }
 }
 
@@ -328,6 +421,7 @@ window.addEventListener('resize', () => {
 window.openProfGuideModal = openProfGuideModal;
 window.closeProfGuideModal = closeProfGuideModal;
 window.toggleProfForm = toggleProfForm;
+window.loadProfReviews = loadProfReviews;
 window.submitProfReview = submitProfReview;
 window.filterProfReviews = filterProfReviews;
 window.syncProfGuideResponsiveLayout = syncProfGuideResponsiveLayout;

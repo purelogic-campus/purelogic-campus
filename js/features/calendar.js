@@ -1,7 +1,8 @@
-// js/features/calendar.js - Integrierter Event-Kalender für Campus-Partys & Vorlesungen
+// js/features/calendar.js - Integrierter Event-Kalender für Campus-Partys & Vorlesungen (inkl. Offline-Fallback & Fehlerhandling)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
+import { renderOfflineBanner, isNetworkError } from '../network.js';
 
 const LOCAL_STORAGE_EVENTS_KEY = 'pure_logic_campus_events_v1';
 const LOCAL_STORAGE_RSVP_KEY = 'pure_logic_campus_event_rsvps_v1';
@@ -18,9 +19,14 @@ let cachedEvents = [];
 let activeCategoryFilter = 'Alle';
 let activeUniFilter = 'Alle';
 let selectedDateKey = '';
+let isCalendarOfflineFallback = false;
 let calendarMonthCursor = new Date();
 calendarMonthCursor.setDate(1);
 calendarMonthCursor.setHours(0, 0, 0, 0);
+
+function isDeviceOnline() {
+    return typeof navigator === 'undefined' || navigator.onLine !== false;
+}
 
 function escapeHtml(str) {
     return String(str || '')
@@ -383,21 +389,36 @@ function renderEventsList() {
     const userKey = (state.currentUserEmail || 'guest').toLowerCase();
     const events = getFilteredEvents();
 
-    if (events.length === 0) {
-        listEl.innerHTML = `
-            <div class="container-box" style="text-align: center; padding: 18px;">
-                <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">
-                    ${selectedDateKey
-                        ? `Keine Events am ${escapeHtml(selectedDateKey)} für diesen Filter gefunden.`
-                        : 'Keine passenden Campus-Events in dieser Auswahl.'}
-                </p>
-                <button type="button" class="btn btn-sm" onclick="window.toggleEventCreateForm(true)">+ Erstes Event anlegen</button>
-            </div>
+    listEl.innerHTML = '';
+
+    if (isCalendarOfflineFallback) {
+        const offlineNotice = document.createElement('div');
+        offlineNotice.className = 'offline-fallback-box';
+        offlineNotice.style.margin = '0 0 8px 0';
+        offlineNotice.innerHTML = `
+            <div class="offline-fallback-title">📡 Offline-Kalender (zwischengespeicherte Events)</div>
+            <div class="offline-fallback-desc">Du bist aktuell offline. Lokale Events und .ics-Exporte bleiben verfügbar.</div>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="window.loadCampusEvents(true)">Neu verbinden 🔄</button>
         `;
+        listEl.appendChild(offlineNotice);
+    }
+
+    if (events.length === 0) {
+        const emptyBox = document.createElement('div');
+        emptyBox.className = 'container-box';
+        emptyBox.style.cssText = 'text-align: center; padding: 18px;';
+        emptyBox.innerHTML = `
+            <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">
+                ${selectedDateKey
+                    ? `Keine Events am ${escapeHtml(selectedDateKey)} für diesen Filter gefunden.`
+                    : 'Keine passenden Campus-Events in dieser Auswahl.'}
+            </p>
+            <button type="button" class="btn btn-sm" onclick="window.toggleEventCreateForm(true)">+ Erstes Event anlegen</button>
+        `;
+        listEl.appendChild(emptyBox);
         return;
     }
 
-    listEl.innerHTML = '';
     events.forEach(ev => {
         const eventId = String(ev.id);
         const myRsvps = Array.isArray(rsvps[userKey]) ? rsvps[userKey] : [];
@@ -442,17 +463,35 @@ export async function loadCampusEvents(forceRefresh = false) {
     ensureCalendarViewInDom();
 
     let remoteEvents = [];
-    try {
-        const { data, error } = await _supabase
-            .from('campus_events')
-            .select('*')
-            .order('start_time', { ascending: true })
-            .limit(100);
+    isCalendarOfflineFallback = false;
 
-        if (!error && Array.isArray(data)) {
-            remoteEvents = data;
+    if (!isDeviceOnline()) {
+        renderOfflineBanner(true);
+        isCalendarOfflineFallback = true;
+    } else {
+        try {
+            const { data, error } = await _supabase
+                .from('campus_events')
+                .select('*')
+                .order('start_time', { ascending: true })
+                .limit(100);
+
+            if (error) {
+                if (isNetworkError(error)) {
+                    renderOfflineBanner(true);
+                    isCalendarOfflineFallback = true;
+                }
+            } else if (Array.isArray(data)) {
+                renderOfflineBanner(false);
+                remoteEvents = data;
+            }
+        } catch (err) {
+            if (isNetworkError(err)) {
+                renderOfflineBanner(true);
+                isCalendarOfflineFallback = true;
+            }
         }
-    } catch (e) {}
+    }
 
     const localEvents = readLocalEvents();
     const mergedMap = new Map();
@@ -470,6 +509,9 @@ export async function loadCampusEvents(forceRefresh = false) {
     });
 
     cachedEvents = Array.from(mergedMap.values());
+    if (remoteEvents.length > 0) {
+        writeLocalEvents(cachedEvents);
+    }
     renderCalendarAndEvents();
 }
 
@@ -548,9 +590,28 @@ export async function submitCampusEvent() {
         created_at: new Date().toISOString()
     };
 
-    try {
-        await _supabase.from('campus_events').insert([newEvent]);
-    } catch (e) {}
+    let savedRemotely = false;
+    if (!isDeviceOnline()) {
+        renderOfflineBanner(true);
+        isCalendarOfflineFallback = true;
+    } else {
+        try {
+            const { error } = await _supabase.from('campus_events').insert([newEvent]);
+            if (error) {
+                if (isNetworkError(error)) {
+                    renderOfflineBanner(true);
+                    isCalendarOfflineFallback = true;
+                }
+            } else {
+                savedRemotely = true;
+            }
+        } catch (err) {
+            if (isNetworkError(err)) {
+                renderOfflineBanner(true);
+                isCalendarOfflineFallback = true;
+            }
+        }
+    }
 
     const localEvents = readLocalEvents();
     localEvents.unshift(newEvent);
@@ -567,7 +628,11 @@ export async function submitCampusEvent() {
 
     toggleEventCreateForm(false);
     renderCalendarAndEvents();
-    alert('Campus-Event wurde im Kalender eingetragen! 📅');
+    if (savedRemotely) {
+        alert('Campus-Event wurde im Kalender eingetragen! 📅');
+    } else {
+        alert('Campus-Event wurde lokal auf diesem Gerät gespeichert (Offline-Fallback). 📅');
+    }
 }
 
 export function toggleEventRsvp(eventId) {

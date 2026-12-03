@@ -1,14 +1,38 @@
-// js/features/feed.js - Vollständiges Campus-Feed & Medien Modul mit Engagement-Scoring, Hashtag-Suche & Tastatur-A11y
+// js/features/feed.js - Vollständiges Campus-Feed & Medien Modul mit Engagement-Scoring, Hashtag-Suche, Offline-Fallback & Tastatur-A11y
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
 import { sendInteractionPush } from './notifications.js';
+import { renderOfflineBanner, isNetworkError } from '../network.js';
+
+const FEED_CACHE_KEY = 'pure_logic_cached_feed_posts_v1';
 
 let selectedMediaFile = null;
 let observer = null;
 let activeCommentPostId = null;
 let activeSearchQuery = '';
 let searchListenersInitialized = false;
+
+function isDeviceOnline() {
+    return typeof navigator === 'undefined' || navigator.onLine !== false;
+}
+
+function readCachedFeedPosts() {
+    try {
+        const raw = localStorage.getItem(FEED_CACHE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (_e) {
+        return [];
+    }
+}
+
+function writeCachedFeedPosts(posts) {
+    try {
+        if (!Array.isArray(posts)) return;
+        localStorage.setItem(FEED_CACHE_KEY, JSON.stringify(posts.slice(0, 30)));
+    } catch (_e) {}
+}
 
 function escapeHtmlAttr(str) {
     return String(str || '')
@@ -91,14 +115,15 @@ export function initFeedSearchControls() {
         const nextQuery = normalizeSearchQuery(event.target.value);
         if (nextQuery === activeSearchQuery) return;
         activeSearchQuery = nextQuery;
-        loadCampusFeed(state.currentReelFilter || 'foryou');
+        if (!nextQuery) {
+            loadCampusFeed(state.currentReelFilter || 'foryou');
+        }
     });
 
     searchInput.addEventListener('keydown', (event) => {
         if (event.key === 'Enter') {
             event.preventDefault();
-            activeSearchQuery = normalizeSearchQuery(searchInput.value);
-            loadCampusFeed(state.currentReelFilter || 'foryou');
+            window.runFeedSearch(searchInput.value);
         } else if (event.key === 'Escape') {
             event.preventDefault();
             window.clearFeedSearch();
@@ -117,6 +142,9 @@ window.runFeedSearch = function(queryOverride) {
     }
 
     activeSearchQuery = normalizeSearchQuery(sourceVal);
+    if (typeof window.switchTab === 'function') {
+        window.switchTab('reels');
+    }
     loadCampusFeed(state.currentReelFilter || 'foryou');
 };
 
@@ -154,6 +182,9 @@ window.searchByHashtag = function(tag) {
         searchInput.value = formattedTag;
     }
     activeSearchQuery = formattedTag;
+    if (typeof window.switchTab === 'function') {
+        window.switchTab('reels');
+    }
     loadCampusFeed(state.currentReelFilter || 'foryou');
 };
 
@@ -213,19 +244,28 @@ export async function claimActiveDrop() {
         alert('Bitte logge dich zuerst ein, um den Drop einzusammeln!');
         return;
     }
+    if (!isDeviceOnline()) {
+        renderOfflineBanner(true);
+        alert('Keine Internetverbindung. Flash Drop kann im Offline-Modus nicht eingesammelt werden.');
+        return;
+    }
     try {
-        const { data: userData } = await _supabase
+        const { data: userData, error } = await _supabase
             .from('users')
             .select('logic_score')
             .eq('email', state.currentUserEmail)
             .single();
 
+        if (error) throw error;
+
         if (userData) {
             const newScore = (userData.logic_score || 0) + 50;
-            await _supabase
+            const { error: updErr } = await _supabase
                 .from('users')
                 .update({ logic_score: newScore })
                 .eq('email', state.currentUserEmail);
+
+            if (updErr) throw updErr;
 
             const scoreBadge = document.getElementById('score');
             if (scoreBadge) scoreBadge.textContent = `${newScore} P`;
@@ -236,7 +276,12 @@ export async function claimActiveDrop() {
         }
     } catch (err) {
         console.error('Fehler beim Einlösen des Drops:', err);
-        alert('Fehler beim Einsammeln des Drops.');
+        if (isNetworkError(err)) {
+            renderOfflineBanner(true);
+            alert('Netzwerkverlust beim Einsammeln des Drops. Bitte versuche es gleich erneut.');
+        } else {
+            alert('Fehler beim Einsammeln des Drops.');
+        }
     }
 }
 
@@ -304,11 +349,17 @@ export function handleMediaSelection(event) {
 }
 
 /**
- * Lädt die gewählte Datei hoch und speichert den Beitrag in Supabase (mit Moderations-Check)
+ * Lädt die gewählte Datei hoch und speichert den Beitrag in Supabase (mit Moderations-Check & Offline-Schutz)
  */
 export async function uploadTrimmedMedia() {
     if (!selectedMediaFile) {
         alert('Bitte wähle zuerst eine Mediendatei aus.');
+        return;
+    }
+
+    if (!isDeviceOnline()) {
+        renderOfflineBanner(true);
+        alert('Du bist aktuell offline. Medien-Uploads sind erst wieder mit Internetverbindung möglich.');
         return;
     }
     
@@ -334,11 +385,16 @@ export async function uploadTrimmedMedia() {
         const fileName = `${Date.now()}_${Math.random().toString(36).substring(2, 9)}.${fileExt}`;
         const filePath = `uploads/${fileName}`;
 
-        const { data: uploadData, error: uploadError } = await _supabase.storage
+        const { error: uploadError } = await _supabase.storage
             .from('campus_media')
             .upload(filePath, fileToUpload);
 
         if (uploadError) {
+            if (isNetworkError(uploadError)) {
+                renderOfflineBanner(true);
+                alert('Netzwerkverbindung während des Uploads verloren. Bitte versuche es erneut.');
+                return;
+            }
             console.error('Upload-Fehler:', uploadError.message);
             alert('Fehler beim Hochladen der Datei in den Speicher.');
             return;
@@ -366,6 +422,7 @@ export async function uploadTrimmedMedia() {
             ]);
 
         if (dbError) {
+            if (isNetworkError(dbError)) renderOfflineBanner(true);
             console.error('Datenbank-Fehler:', dbError.message);
             alert('Fehler beim Speichern in der Datenbank: ' + dbError.message);
             return;
@@ -379,7 +436,12 @@ export async function uploadTrimmedMedia() {
 
     } catch (err) {
         console.error('Unerwarteter Fehler:', err);
-        alert('Ein unerwarteter Fehler ist aufgetreten.');
+        if (isNetworkError(err)) {
+            renderOfflineBanner(true);
+            alert('Keine Internetverbindung. Der Upload wurde abgebrochen.');
+        } else {
+            alert('Ein unerwarteter Fehler ist aufgetreten.');
+        }
     }
 }
 
@@ -387,6 +449,7 @@ export async function uploadTrimmedMedia() {
  * Erhöht den View-Counter eines Beitrags in der Datenbank
  */
 async function incrementPostView(postId) {
+    if (!isDeviceOnline()) return;
     try {
         const { data: post } = await _supabase
             .from('media_posts')
@@ -418,12 +481,20 @@ window.likePost = async function(postId) {
         return;
     }
 
+    if (!isDeviceOnline()) {
+        renderOfflineBanner(true);
+        alert('Keine Internetverbindung. Likes sind im Offline-Modus pausiert.');
+        return;
+    }
+
     try {
-        const { data: postData } = await _supabase
+        const { data: postData, error: fetchErr } = await _supabase
             .from('media_posts')
             .select('liked_by, author_email')
             .eq('id', postId)
             .single();
+
+        if (fetchErr) throw fetchErr;
 
         let likedByList = postData?.liked_by || [];
         if (!Array.isArray(likedByList)) likedByList = [];
@@ -435,10 +506,12 @@ window.likePost = async function(postId) {
             likedByList.push(state.currentUserEmail);
         }
 
-        await _supabase
+        const { error: updErr } = await _supabase
             .from('media_posts')
             .update({ liked_by: likedByList })
             .eq('id', postId);
+
+        if (updErr) throw updErr;
 
         if (index === -1 && postData?.author_email) {
             await sendInteractionPush({
@@ -457,6 +530,10 @@ window.likePost = async function(postId) {
 
     } catch (err) {
         console.warn('Like-Fehler:', err);
+        if (isNetworkError(err)) {
+            renderOfflineBanner(true);
+            alert('Netzwerkverlust: Like konnte nicht gespeichert werden.');
+        }
     }
 };
 
@@ -472,12 +549,22 @@ window.openLikesModal = async function(postId) {
     if (content) content.innerHTML = '<p style="color: var(--text-muted); font-size: 12px;">Lade Personen...</p>';
     modal.classList.remove('hidden');
 
+    if (!isDeviceOnline()) {
+        renderOfflineBanner(true);
+        if (content) {
+            content.innerHTML = '<p style="color: var(--text-muted); font-size: 12px; text-align: center;">Offline – Liker-Liste kann ohne Internetverbindung nicht geladen werden.</p>';
+        }
+        return;
+    }
+
     try {
-        const { data: postData } = await _supabase
+        const { data: postData, error } = await _supabase
             .from('media_posts')
             .select('liked_by')
             .eq('id', postId)
             .single();
+
+        if (error) throw error;
 
         const likedByList = postData?.liked_by || [];
         if (likedByList.length === 0) {
@@ -503,7 +590,6 @@ window.openLikesModal = async function(postId) {
                 if (userData.avatar_url) avatar = userData.avatar_url;
             }
 
-            const safeEmail = escapeHtmlAttr(email);
             const safeName = escapeHtmlText(name);
             const item = document.createElement('button');
             item.type = 'button';
@@ -521,6 +607,10 @@ window.openLikesModal = async function(postId) {
         }
     } catch (err) {
         console.error('Fehler beim Laden der Likes:', err);
+        if (isNetworkError(err)) renderOfflineBanner(true);
+        if (content) {
+            content.innerHTML = '<p style="color: #ef4444; font-size: 12px; text-align: center;">Liker-Liste konnte wegen eines Verbindungsfehlers nicht geladen werden.</p>';
+        }
     }
 };
 
@@ -541,6 +631,12 @@ async function loadCommentsForPost(postId) {
     const listContainer = document.getElementById('comments-list-container');
     if (!listContainer) return;
 
+    if (!isDeviceOnline()) {
+        renderOfflineBanner(true);
+        listContainer.innerHTML = '<p style="color: var(--text-muted); font-size: 12px; text-align: center; padding: 20px;">Offline – Kommentare können aktuell nicht geladen werden.</p>';
+        return;
+    }
+
     listContainer.innerHTML = '<p style="color: var(--text-muted); font-size: 12px; text-align: center;">Lade Kommentare...</p>';
 
     try {
@@ -550,7 +646,9 @@ async function loadCommentsForPost(postId) {
             .eq('post_id', postId)
             .order('created_at', { ascending: true });
 
-        if (error || !comments || comments.length === 0) {
+        if (error) throw error;
+
+        if (!comments || comments.length === 0) {
             listContainer.innerHTML = '<p style="color: var(--text-muted); font-size: 12px; text-align: center; padding: 20px;">Noch keine Kommentare. Schreib den ersten! 💬</p>';
             return;
         }
@@ -590,11 +688,18 @@ async function loadCommentsForPost(postId) {
         }
     } catch (err) {
         console.error('Fehler beim Laden der Kommentare:', err);
+        if (isNetworkError(err)) renderOfflineBanner(true);
+        listContainer.innerHTML = `
+            <div style="text-align: center; padding: 20px; color: #ef4444; font-size: 12px;">
+                Kommentare konnten nicht geladen werden.
+                <br><button type="button" onclick="window.openCommentsModal('${escapeHtmlAttr(postId)}')" class="btn btn-secondary btn-sm" style="margin-top: 8px;">Erneut versuchen 🔄</button>
+            </div>
+        `;
     }
 }
 
 /**
- * Sendet einen neuen Kommentar ab (inkl. Moderations-Check)
+ * Sendet einen neuen Kommentar ab (inkl. Moderations-Check & Offline-Schutz)
  */
 window.submitNewComment = async function() {
     if (!state.currentUserEmail) {
@@ -602,6 +707,12 @@ window.submitNewComment = async function() {
         return;
     }
     if (!activeCommentPostId) return;
+
+    if (!isDeviceOnline()) {
+        renderOfflineBanner(true);
+        alert('Du bist aktuell offline. Dein Kommentar konnte nicht gesendet werden.');
+        return;
+    }
 
     const input = document.getElementById('new-comment-input');
     if (!input || !input.value.trim()) return;
@@ -660,7 +771,12 @@ window.submitNewComment = async function() {
         }
 
     } catch (err) {
-        alert('Fehler beim Senden des Kommentars: ' + err.message);
+        if (isNetworkError(err)) {
+            renderOfflineBanner(true);
+            alert('Netzwerkverbindung verloren. Bitte versuche es gleich erneut.');
+        } else {
+            alert('Fehler beim Senden des Kommentars: ' + err.message);
+        }
     }
 };
 
@@ -719,13 +835,15 @@ async function calculateEngagementScore(post) {
     const likes = Array.isArray(post.liked_by) ? post.liked_by.length : 0;
     
     let commentsCount = 0;
-    try {
-        const { count } = await _supabase
-            .from('comments')
-            .select('*', { count: 'exact', head: true })
-            .eq('post_id', post.id);
-        commentsCount = count || 0;
-    } catch (e) {}
+    if (isDeviceOnline()) {
+        try {
+            const { count } = await _supabase
+                .from('comments')
+                .select('*', { count: 'exact', head: true })
+                .eq('post_id', post.id);
+            commentsCount = count || 0;
+        } catch (e) {}
+    }
 
     const createdAt = new Date(post.created_at).getTime();
     const now = new Date().getTime();
@@ -765,48 +883,10 @@ function setupFeedObserver() {
     }, { threshold: 0.65 });
 }
 
-/**
- * Lädt den Campus-Feed (For You mit Algorithmus, Discover, Following, sowie Hashtag-Filter)
- */
-export async function loadCampusFeed(filter = 'foryou') {
-    initFeedSearchControls();
-    const searchInput = document.getElementById('feed-search-input');
-    if (searchInput && normalizeSearchQuery(searchInput.value) !== activeSearchQuery) {
-        activeSearchQuery = normalizeSearchQuery(searchInput.value);
-    }
+async function renderFeedPostsList(feedContainer, postsList, options = {}) {
+    const { isOfflineFallback = false } = options;
 
-    const feedContainer = document.getElementById('reels-list');
-    if (!feedContainer) return;
-
-    feedContainer.innerHTML = '<p style="text-align: center; color: var(--text-muted); font-size: 13px; padding: 30px;">Lade Campus-Feed...</p>';
-    ensureActiveSearchBanner();
-
-    let query = _supabase.from('media_posts').select('*');
-
-    if (filter === 'following' && state.currentUserEmail) {
-        const { data: follows } = await _supabase
-            .from('follows')
-            .select('following_email')
-            .eq('follower_email', state.currentUserEmail);
-            
-        const followingEmails = follows ? follows.map(f => f.following_email) : [];
-        followingEmails.push(state.currentUserEmail);
-        
-        query = query.in('author_email', followingEmails);
-    } else if (filter === 'discover') {
-        query = query.order('created_at', { ascending: false }).limit(20);
-    } else {
-        query = query.order('created_at', { ascending: false }).limit(50);
-    }
-
-    const { data: posts, error } = await query;
-
-    if (error || !posts) {
-        feedContainer.innerHTML = '<p style="text-align: center; color: #ef4444; font-size: 13px; padding: 30px;">Fehler beim Laden der Beiträge.</p>';
-        return;
-    }
-
-    let processedPosts = [...posts];
+    let processedPosts = [...postsList];
 
     if (activeSearchQuery) {
         processedPosts = processedPosts.filter(p => {
@@ -814,16 +894,6 @@ export async function loadCampusFeed(filter = 'foryou') {
             const authorText = (p.author_email || '').toLowerCase();
             return captionText.includes(activeSearchQuery) || authorText.includes(activeSearchQuery);
         });
-    }
-
-    if (filter === 'foryou') {
-        const scoredPosts = [];
-        for (const post of processedPosts) {
-            const score = await calculateEngagementScore(post);
-            scoredPosts.push({ post, score });
-        }
-        scoredPosts.sort((a, b) => b.score - a.score);
-        processedPosts = scoredPosts.map(item => item.post);
     }
 
     if (processedPosts.length === 0) {
@@ -835,6 +905,18 @@ export async function loadCampusFeed(filter = 'foryou') {
     }
 
     feedContainer.innerHTML = '';
+    if (isOfflineFallback) {
+        const offlineNotice = document.createElement('div');
+        offlineNotice.className = 'offline-fallback-box';
+        offlineNotice.style.margin = '0 0 12px 0';
+        offlineNotice.innerHTML = `
+            <div class="offline-fallback-title">📡 Offline-Feed (zwischengespeicherte Beiträge)</div>
+            <div class="offline-fallback-desc">Du bist aktuell offline. Neue Beiträge und Interaktionen stehen wieder bereit, sobald eine Verbindung besteht.</div>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="window.retryNetworkSync && window.retryNetworkSync()">Neu verbinden 🔄</button>
+        `;
+        feedContainer.appendChild(offlineNotice);
+    }
+
     setupFeedObserver();
 
     for (const post of processedPosts) {
@@ -847,29 +929,33 @@ export async function loadCampusFeed(filter = 'foryou') {
         const likesCount = likedByList.length;
 
         let commentCount = 0;
-        try {
-            const { count } = await _supabase
-                .from('comments')
-                .select('*', { count: 'exact', head: true })
-                .eq('post_id', post.id);
-            commentCount = count || 0;
-        } catch (e) {}
+        if (!isOfflineFallback && isDeviceOnline()) {
+            try {
+                const { count } = await _supabase
+                    .from('comments')
+                    .select('*', { count: 'exact', head: true })
+                    .eq('post_id', post.id);
+                commentCount = count || 0;
+            } catch (e) {}
+        }
 
         let authorName = authorEmail.split('@')[0];
         let authorAvatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
 
-        try {
-            const { data: userData } = await _supabase
-                .from('users')
-                .select('full_name, avatar_url')
-                .eq('email', authorEmail)
-                .single();
+        if (!isOfflineFallback && isDeviceOnline()) {
+            try {
+                const { data: userData } = await _supabase
+                    .from('users')
+                    .select('full_name, avatar_url')
+                    .eq('email', authorEmail)
+                    .single();
 
-            if (userData) {
-                if (userData.full_name) authorName = userData.full_name;
-                if (userData.avatar_url) authorAvatar = userData.avatar_url;
-            }
-        } catch (e) {}
+                if (userData) {
+                    if (userData.full_name) authorName = userData.full_name;
+                    if (userData.avatar_url) authorAvatar = userData.avatar_url;
+                }
+            } catch (e) {}
+        }
 
         const safeAuthorName = escapeHtmlText(authorName);
         const card = document.createElement('div');
@@ -917,59 +1003,188 @@ export async function loadCampusFeed(filter = 'foryou') {
 }
 
 /**
+ * Lädt den Campus-Feed (For You mit Algorithmus, Discover, Following, sowie Hashtag-Filter & Offline-Fallback)
+ */
+export async function loadCampusFeed(filter = 'foryou') {
+    initFeedSearchControls();
+    const searchInput = document.getElementById('feed-search-input');
+    if (searchInput && normalizeSearchQuery(searchInput.value) !== activeSearchQuery) {
+        activeSearchQuery = normalizeSearchQuery(searchInput.value);
+    }
+
+    const feedContainer = document.getElementById('reels-list');
+    if (!feedContainer) return;
+
+    ensureActiveSearchBanner();
+
+    if (!isDeviceOnline()) {
+        renderOfflineBanner(true);
+        const cached = readCachedFeedPosts();
+        if (cached.length > 0) {
+            await renderFeedPostsList(feedContainer, cached, { isOfflineFallback: true });
+        } else {
+            feedContainer.innerHTML = `
+                <div class="offline-fallback-box" style="margin: 16px 0;">
+                    <div class="offline-fallback-title">📡 Du bist aktuell offline</div>
+                    <div class="offline-fallback-desc">Es sind noch keine zwischengespeicherten Beiträge vorhanden. Bitte stelle eine Internetverbindung her.</div>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="window.retryNetworkSync && window.retryNetworkSync()">Erneut versuchen 🔄</button>
+                </div>
+            `;
+        }
+        return;
+    }
+
+    feedContainer.innerHTML = '<p style="text-align: center; color: var(--text-muted); font-size: 13px; padding: 30px;">Lade Campus-Feed...</p>';
+
+    try {
+        let query = _supabase.from('media_posts').select('*');
+
+        if (filter === 'following' && state.currentUserEmail) {
+            const { data: follows, error: followErr } = await _supabase
+                .from('follows')
+                .select('following_email')
+                .eq('follower_email', state.currentUserEmail);
+
+            if (followErr) throw followErr;
+                
+            const followingEmails = follows ? follows.map(f => f.following_email) : [];
+            followingEmails.push(state.currentUserEmail);
+            
+            query = query.in('author_email', followingEmails);
+        } else if (filter === 'discover') {
+            query = query.order('created_at', { ascending: false }).limit(20);
+        } else {
+            query = query.order('created_at', { ascending: false }).limit(50);
+        }
+
+        const { data: posts, error } = await query;
+
+        if (error || !posts) {
+            throw error || new Error('Feed-Abfrage fehlgeschlagen');
+        }
+
+        renderOfflineBanner(false);
+
+        let processedPosts = [...posts];
+        if (filter !== 'following') {
+            writeCachedFeedPosts(processedPosts);
+        }
+
+        if (filter === 'foryou') {
+            const scoredPosts = [];
+            for (const post of processedPosts) {
+                const score = await calculateEngagementScore(post);
+                scoredPosts.push({ post, score });
+            }
+            scoredPosts.sort((a, b) => b.score - a.score);
+            processedPosts = scoredPosts.map(item => item.post);
+        }
+
+        await renderFeedPostsList(feedContainer, processedPosts, { isOfflineFallback: false });
+    } catch (err) {
+        console.error('Fehler beim Laden des Campus-Feeds:', err);
+        const offline = isNetworkError(err);
+        if (offline) {
+            renderOfflineBanner(true);
+            const cached = readCachedFeedPosts();
+            if (cached.length > 0) {
+                await renderFeedPostsList(feedContainer, cached, { isOfflineFallback: true });
+                return;
+            }
+        }
+        feedContainer.innerHTML = `
+            <div style="text-align: center; color: #ef4444; font-size: 13px; padding: 30px;">
+                <div>${offline ? '📡 Netzwerkverlust – Campus-Feed konnte nicht geladen werden.' : 'Fehler beim Laden der Beiträge.'}</div>
+                <button type="button" onclick="window.loadCampusFeed('${escapeHtmlAttr(filter)}')" class="btn btn-secondary btn-sm" style="margin-top: 10px;">Erneut versuchen 🔄</button>
+            </div>
+        `;
+    }
+}
+
+/**
  * Lädt die eigenen Beiträge des angemeldeten Benutzers für das Profil
  */
 export async function loadMyProfilePosts() {
     const grid = document.getElementById('my-profile-posts-grid');
     if (!grid || !state.currentUserEmail) return;
 
-    grid.innerHTML = '<p style="font-size: 11px; color: var(--text-muted);">Lade deine Beiträge...</p>';
-
-    const { data: posts, error } = await _supabase
-        .from('media_posts')
-        .select('*')
-        .eq('author_email', state.currentUserEmail)
-        .order('created_at', { ascending: false });
-
-    if (error || !posts || posts.length === 0) {
-        grid.innerHTML = '<p style="font-size: 11px; color: var(--text-muted);">Noch keine Beiträge hochgeladen.</p>';
+    if (!isDeviceOnline()) {
+        renderOfflineBanner(true);
+        const cachedMine = readCachedFeedPosts().filter(
+            (p) => (p.author_email || '').toLowerCase() === state.currentUserEmail.toLowerCase()
+        );
+        if (cachedMine.length === 0) {
+            grid.innerHTML = '<p style="font-size: 11px; color: var(--text-muted);">Offline – eigene Beiträge können aktuell nicht geladen werden.</p>';
+            return;
+        }
+        grid.innerHTML = '';
+        cachedMine.forEach(post => {
+            const item = document.createElement('div');
+            item.style.cssText = 'position: relative; background: #000; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); display: flex; flex-direction: column;';
+            item.innerHTML = post.media_type === 'video'
+                ? `<video src="${post.media_url}" muted style="width: 100%; height: 110px; object-fit: cover;"></video>`
+                : `<img src="${post.media_url}" style="width: 100%; height: 110px; object-fit: cover;" alt="Eigener Beitrag">`;
+            grid.appendChild(item);
+        });
         return;
     }
 
-    grid.innerHTML = '';
-    posts.forEach(async post => {
-        const item = document.createElement('div');
-        item.style.cssText = 'position: relative; background: #000; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); display: flex; flex-direction: column;';
+    grid.innerHTML = '<p style="font-size: 11px; color: var(--text-muted);">Lade deine Beiträge...</p>';
 
-        if (post.media_type === 'video') {
-            item.innerHTML = `<video src="${post.media_url}" muted style="width: 100%; height: 110px; object-fit: cover;"></video>`;
-        } else {
-            item.innerHTML = `<img src="${post.media_url}" style="width: 100%; height: 110px; object-fit: cover;" alt="Eigener Beitrag">`;
+    try {
+        const { data: posts, error } = await _supabase
+            .from('media_posts')
+            .select('*')
+            .eq('author_email', state.currentUserEmail)
+            .order('created_at', { ascending: false });
+
+        if (error) throw error;
+
+        if (!posts || posts.length === 0) {
+            grid.innerHTML = '<p style="font-size: 11px; color: var(--text-muted);">Noch keine Beiträge hochgeladen.</p>';
+            return;
         }
-        
-        const views = post.views || 0;
-        const likes = Array.isArray(post.liked_by) ? post.liked_by.length : 0;
-        const safePostId = escapeHtmlAttr(post.id);
-        
-        let commentsCount = 0;
-        try {
-            const { count } = await _supabase
-                .from('comments')
-                .select('*', { count: 'exact', head: true })
-                .eq('post_id', post.id);
-            commentsCount = count || 0;
-        } catch (e) {}
 
-        item.innerHTML += `
-            <div style="padding: 6px; font-size: 9px; color: var(--text-muted); display: flex; justify-content: space-between; align-items: center;">
-                <span>👁️ ${views}</span>
-                <button type="button" style="background: transparent; border: none; padding: 0; font-size: 9px; cursor: pointer; color: #818cf8;" onclick="window.openCommentsModal('${safePostId}')">💬 ${commentsCount}</button>
-                <button type="button" style="background: transparent; border: none; padding: 0; font-size: 9px; cursor: pointer; color: #ec4899;" onclick="window.openLikesModal('${safePostId}')">❤️ ${likes}</button>
-            </div>
-        `;
-        
-        grid.appendChild(item);
-    });
+        grid.innerHTML = '';
+        posts.forEach(async post => {
+            const item = document.createElement('div');
+            item.style.cssText = 'position: relative; background: #000; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); display: flex; flex-direction: column;';
+
+            if (post.media_type === 'video') {
+                item.innerHTML = `<video src="${post.media_url}" muted style="width: 100%; height: 110px; object-fit: cover;"></video>`;
+            } else {
+                item.innerHTML = `<img src="${post.media_url}" style="width: 100%; height: 110px; object-fit: cover;" alt="Eigener Beitrag">`;
+            }
+            
+            const views = post.views || 0;
+            const likes = Array.isArray(post.liked_by) ? post.liked_by.length : 0;
+            const safePostId = escapeHtmlAttr(post.id);
+            
+            let commentsCount = 0;
+            if (isDeviceOnline()) {
+                try {
+                    const { count } = await _supabase
+                        .from('comments')
+                        .select('*', { count: 'exact', head: true })
+                        .eq('post_id', post.id);
+                    commentsCount = count || 0;
+                } catch (e) {}
+            }
+
+            item.innerHTML += `
+                <div style="padding: 6px; font-size: 9px; color: var(--text-muted); display: flex; justify-content: space-between; align-items: center;">
+                    <span>👁️ ${views}</span>
+                    <button type="button" style="background: transparent; border: none; padding: 0; font-size: 9px; cursor: pointer; color: #818cf8;" onclick="window.openCommentsModal('${safePostId}')">💬 ${commentsCount}</button>
+                    <button type="button" style="background: transparent; border: none; padding: 0; font-size: 9px; cursor: pointer; color: #ec4899;" onclick="window.openLikesModal('${safePostId}')">❤️ ${likes}</button>
+                </div>
+            `;
+            
+            grid.appendChild(item);
+        });
+    } catch (err) {
+        if (isNetworkError(err)) renderOfflineBanner(true);
+        grid.innerHTML = '<p style="font-size: 11px; color: #ef4444;">Fehler beim Laden deiner Beiträge.</p>';
+    }
 }
 
 /**
@@ -991,6 +1206,15 @@ window.openPublicProfile = async function(email) {
     const badgeContainer = document.getElementById('pub-profile-badge-container');
     const postsGrid = document.getElementById('pub-profile-posts-grid');
 
+    if (!isDeviceOnline()) {
+        renderOfflineBanner(true);
+        if (fullname) fullname.textContent = email.split('@')[0];
+        if (handle) handle.textContent = '@' + email.split('@')[0];
+        if (bio) bio.textContent = 'Offline – Profildetails können ohne Internetverbindung nicht abgerufen werden.';
+        if (postsGrid) postsGrid.innerHTML = '<p style="font-size: 11px; color: var(--text-muted); grid-column: span 3;">Offline – Beiträge nicht verfügbar.</p>';
+        return;
+    }
+
     if (fullname) fullname.textContent = 'Lädt...';
     if (postsGrid) postsGrid.innerHTML = '<p style="font-size: 11px; color: var(--text-muted);">Lade Beiträge...</p>';
 
@@ -1004,25 +1228,25 @@ window.openPublicProfile = async function(email) {
 
     const safeTargetEmail = escapeHtmlAttr(email);
 
-    if (followBtnContainer && state.currentUserEmail && state.currentUserEmail !== email) {
-        const { data: existingFollow } = await _supabase
-            .from('follows')
-            .select('*')
-            .eq('follower_email', state.currentUserEmail)
-            .eq('following_email', email)
-            .maybeSingle();
-
-        const isFollowing = !!existingFollow;
-        followBtnContainer.innerHTML = `
-            <button type="button" onclick="window.toggleFollowUser('${safeTargetEmail}')" class="btn" style="padding: 6px 14px; font-size: 11px; font-weight: 800; background: ${isFollowing ? 'var(--card)' : 'var(--gradient-main)'}; border: ${isFollowing ? '1px solid var(--border)' : 'none'}; color: ${isFollowing ? 'var(--text)' : '#fff'}; width: auto; margin-top: 0;">
-                ${isFollowing ? '✓ Gefolgt' : '+ Folgen'}
-            </button>
-        `;
-    } else if (followBtnContainer) {
-        followBtnContainer.innerHTML = '';
-    }
-
     try {
+        if (followBtnContainer && state.currentUserEmail && state.currentUserEmail !== email) {
+            const { data: existingFollow } = await _supabase
+                .from('follows')
+                .select('*')
+                .eq('follower_email', state.currentUserEmail)
+                .eq('following_email', email)
+                .maybeSingle();
+
+            const isFollowing = !!existingFollow;
+            followBtnContainer.innerHTML = `
+                <button type="button" onclick="window.toggleFollowUser('${safeTargetEmail}')" class="btn" style="padding: 6px 14px; font-size: 11px; font-weight: 800; background: ${isFollowing ? 'var(--card)' : 'var(--gradient-main)'}; border: ${isFollowing ? '1px solid var(--border)' : 'none'}; color: ${isFollowing ? 'var(--text)' : '#fff'}; width: auto; margin-top: 0;">
+                    ${isFollowing ? '✓ Gefolgt' : '+ Folgen'}
+                </button>
+            `;
+        } else if (followBtnContainer) {
+            followBtnContainer.innerHTML = '';
+        }
+
         const { data: userData } = await _supabase
             .from('users')
             .select('*')
@@ -1082,6 +1306,10 @@ window.openPublicProfile = async function(email) {
 
     } catch (err) {
         console.error('Fehler beim Laden des öffentlichen Profils:', err);
+        if (isNetworkError(err)) renderOfflineBanner(true);
+        if (fullname) fullname.textContent = email.split('@')[0];
+        if (bio) bio.textContent = 'Profil konnte aufgrund eines Netzwerkfehlers nicht geladen werden.';
+        if (postsGrid) postsGrid.innerHTML = '<p style="font-size: 11px; color: #ef4444; grid-column: span 3;">Verbindungsfehler beim Laden.</p>';
     }
 };
 
@@ -1094,24 +1322,34 @@ window.toggleFollowUser = async function(targetEmail) {
         return;
     }
 
+    if (!isDeviceOnline()) {
+        renderOfflineBanner(true);
+        alert('Keine Internetverbindung. Folgen/Entfolgen ist im Offline-Modus nicht möglich.');
+        return;
+    }
+
     try {
-        const { data: existing } = await _supabase
+        const { data: existing, error: selErr } = await _supabase
             .from('follows')
             .select('*')
             .eq('follower_email', state.currentUserEmail)
             .eq('following_email', targetEmail)
             .maybeSingle();
 
+        if (selErr) throw selErr;
+
         if (existing) {
-            await _supabase
+            const { error: delErr } = await _supabase
                 .from('follows')
                 .delete()
                 .eq('follower_email', state.currentUserEmail)
                 .eq('following_email', targetEmail);
+
+            if (delErr) throw delErr;
             
             alert(`Du folgst ${targetEmail} nicht mehr.`);
         } else {
-            await _supabase
+            const { error: insErr } = await _supabase
                 .from('follows')
                 .insert([
                     {
@@ -1121,6 +1359,8 @@ window.toggleFollowUser = async function(targetEmail) {
                         created_at: new Date().toISOString()
                     }
                 ]);
+
+            if (insErr) throw insErr;
 
             await sendInteractionPush({
                 type: 'follow',
@@ -1135,7 +1375,12 @@ window.toggleFollowUser = async function(targetEmail) {
 
     } catch (err) {
         console.error('Fehler beim Follow-Wechsel:', err);
-        alert('Fehler: ' + err.message);
+        if (isNetworkError(err)) {
+            renderOfflineBanner(true);
+            alert('Netzwerkverlust beim Aktualisieren der Follow-Anfrage.');
+        } else {
+            alert('Fehler: ' + err.message);
+        }
     }
 };
 

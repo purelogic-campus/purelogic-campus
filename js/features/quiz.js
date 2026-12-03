@@ -1,11 +1,16 @@
-// js/features/quiz.js - Tägliches Campus- & Allgemein-Quiz für PURE LOGIC
+// js/features/quiz.js - Tägliches Campus- & Allgemein-Quiz für PURE LOGIC (inkl. Offline-Fehlerhandling)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
+import { renderOfflineBanner, isNetworkError } from '../network.js';
 
 let currentQuizQuestionIndex = 0;
 let userQuizScore = 0;
 let quizTimerInterval = null;
 let timeLeft = 15;
+
+function isDeviceOnline() {
+    return typeof navigator === 'undefined' || navigator.onLine !== false;
+}
 
 const campusQuizQuestions = [
     {
@@ -40,6 +45,9 @@ export function openCampusQuizModal() {
     if (!modal) return;
     
     modal.classList.remove('hidden');
+    if (!isDeviceOnline()) {
+        renderOfflineBanner(true);
+    }
     currentQuizQuestionIndex = Math.floor(Math.random() * campusQuizQuestions.length);
     userQuizScore = 0;
     loadQuizQuestion();
@@ -62,7 +70,10 @@ function loadQuizQuestion() {
     if (!qContainer || !optionsContainer) return;
 
     const q = campusQuizQuestions[currentQuizQuestionIndex];
-    if (subtitle) subtitle.textContent = `Frage ${currentQuizQuestionIndex + 1} von ${campusQuizQuestions.length}`;
+    if (subtitle) {
+        const offlineNote = !isDeviceOnline() ? ' • ⚠️ Offline (Punkte-Sync pausiert)' : '';
+        subtitle.textContent = `Frage ${currentQuizQuestionIndex + 1} von ${campusQuizQuestions.length}${offlineNote}`;
+    }
     qContainer.textContent = q.question;
     optionsContainer.innerHTML = '';
 
@@ -109,6 +120,8 @@ async function handleQuizAnswer(selectedIndex, correctIndex) {
         buttons[i].disabled = true;
     }
 
+    let pointsSyncState = 'none';
+
     if (selectedIndex === correctIndex) {
         userQuizScore += 25;
         if (qContainer) qContainer.textContent += ' 🎉 Richtig! +25 Punkte!';
@@ -116,33 +129,55 @@ async function handleQuizAnswer(selectedIndex, correctIndex) {
         if (qContainer) qContainer.textContent += ' ❌ Leichte Enttäuschung, das war falsch.';
     }
 
-    // Punkte gutschreiben
+    // Punkte gutschreiben (mit Offline- & Fehlerprüfung)
     if (state.currentUserEmail && selectedIndex === correctIndex) {
-        try {
-            const { data: userData } = await _supabase
-                .from('users')
-                .select('logic_score')
-                .eq('email', state.currentUserEmail)
-                .single();
-
-            if (userData) {
-                const newScore = (userData.logic_score || 0) + 25;
-                await _supabase
+        if (!isDeviceOnline()) {
+            renderOfflineBanner(true);
+            pointsSyncState = 'offline';
+        } else {
+            try {
+                const { data: userData, error: selErr } = await _supabase
                     .from('users')
-                    .update({ logic_score: newScore })
-                    .eq('email', state.currentUserEmail);
+                    .select('logic_score')
+                    .eq('email', state.currentUserEmail)
+                    .single();
 
-                const scoreBadge = document.getElementById('score');
-                if (scoreBadge) scoreBadge.textContent = `${newScore} P`;
+                if (selErr) throw selErr;
+
+                if (userData) {
+                    const newScore = (userData.logic_score || 0) + 25;
+                    const { error: updErr } = await _supabase
+                        .from('users')
+                        .update({ logic_score: newScore })
+                        .eq('email', state.currentUserEmail);
+
+                    if (updErr) throw updErr;
+
+                    const scoreBadge = document.getElementById('score');
+                    if (scoreBadge) scoreBadge.textContent = `${newScore} P`;
+                    pointsSyncState = 'synced';
+                }
+            } catch (err) {
+                console.warn('Quiz Punkte Fehler:', err);
+                if (isNetworkError(err)) {
+                    renderOfflineBanner(true);
+                    pointsSyncState = 'offline';
+                } else {
+                    pointsSyncState = 'error';
+                }
             }
-        } catch (err) {
-            console.warn('Quiz Punkte Fehler:', err);
         }
     }
 
     setTimeout(() => {
         closeCampusQuizModal();
-        alert(`Quiz beendet! Du hast ${userQuizScore} Punkte ergattert 🚀`);
+        if (pointsSyncState === 'offline') {
+            alert(`Quiz beendet! Richtige Antwort (+${userQuizScore} P), aber du bist aktuell offline – die Punkte konnten nicht auf den Server synchronisiert werden.`);
+        } else if (pointsSyncState === 'error') {
+            alert(`Quiz beendet! Richtige Antwort (+${userQuizScore} P), beim Speichern der Punkte ist jedoch ein Fehler aufgetreten.`);
+        } else {
+            alert(`Quiz beendet! Du hast ${userQuizScore} Punkte ergattert 🚀`);
+        }
     }, 1800);
 }
 
