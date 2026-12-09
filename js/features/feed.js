@@ -1,10 +1,15 @@
-// js/features/feed.js - Vollständiges Campus-Feed & Medien Modul mit Engagement-Scoring, Hashtag-Suche, Offline-Fallback & Tastatur-A11y
+// js/features/feed.js - Vollständiges Campus-Feed & Medien Modul mit Engagement-Scoring, Hashtag-Suche, Offline-Fallback, Tastatur-A11y & Staff-Badge (Punkt 35)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
 import { sendInteractionPush } from './notifications.js';
 import { renderOfflineBanner, isNetworkError } from '../network.js';
 import { loadPublicStoryHighlights } from './story-highlights.js';
+import {
+    prefetchStaffBadges,
+    renderStaffBadgeHtml,
+    cacheStaffMeta
+} from './staff-verification.js';
 
 const FEED_CACHE_KEY = 'pure_logic_cached_feed_posts_v1';
 
@@ -573,6 +578,8 @@ window.openLikesModal = async function(postId) {
             return;
         }
 
+        await prefetchStaffBadges(likedByList);
+
         content.innerHTML = '<div style="display: flex; flex-direction: column; gap: 8px;"></div>';
         const listContainer = content.firstElementChild;
 
@@ -592,9 +599,10 @@ window.openLikesModal = async function(postId) {
             }
 
             const safeName = escapeHtmlText(name);
+            const staffBadge = renderStaffBadgeHtml(email, { compact: true, clickable: false });
             const item = document.createElement('button');
             item.type = 'button';
-            item.style.cssText = 'display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.04); padding: 8px; border-radius: 10px; cursor: pointer; border: none; width: 100%; text-align: left;';
+            item.style.cssText = 'display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.04); padding: 8px; border-radius: 10px; cursor: pointer; border: none; width: 100%; text-align: left; flex-wrap: wrap;';
             item.setAttribute('aria-label', `Profil von ${safeName} öffnen`);
             item.onclick = () => {
                 modal.classList.add('hidden');
@@ -603,6 +611,7 @@ window.openLikesModal = async function(postId) {
             item.innerHTML = `
                 <img src="${avatar}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover;" alt="Avatar von ${safeName}">
                 <span style="font-size: 12px; font-weight: 700; color: #fff;">${safeName}</span>
+                ${staffBadge}
             `;
             listContainer.appendChild(item);
         }
@@ -654,6 +663,8 @@ async function loadCommentsForPost(postId) {
             return;
         }
 
+        await prefetchStaffBadges(comments.map(c => c.author_email));
+
         listContainer.innerHTML = '';
 
         for (const c of comments) {
@@ -671,6 +682,7 @@ async function loadCommentsForPost(postId) {
                 if (userData.avatar_url) authorAvatar = userData.avatar_url;
             }
 
+            const staffBadge = renderStaffBadgeHtml(c.author_email, { compact: true, clickable: true });
             const commentItem = document.createElement('div');
             commentItem.style.cssText = 'display: flex; gap: 10px; background: rgba(255,255,255,0.04); padding: 10px; border-radius: 10px; align-items: flex-start;';
             commentItem.innerHTML = `
@@ -678,8 +690,11 @@ async function loadCommentsForPost(postId) {
                     <img src="${authorAvatar}" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 1px solid var(--primary); display: block;" alt="Avatar von ${escapeHtmlAttr(authorName)}">
                 </button>
                 <div style="display: flex; flex-direction: column; gap: 2px; flex: 1;">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <button type="button" onclick="document.getElementById('comments-modal').classList.add('hidden'); window.openPublicProfile('${escapeHtmlAttr(c.author_email)}')" style="background: transparent; border: none; padding: 0; font-size: 12px; font-weight: 800; color: #818cf8; cursor: pointer; text-align: left;">${authorName}</button>
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;">
+                        <div style="display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                            <button type="button" onclick="document.getElementById('comments-modal').classList.add('hidden'); window.openPublicProfile('${escapeHtmlAttr(c.author_email)}')" style="background: transparent; border: none; padding: 0; font-size: 12px; font-weight: 800; color: #818cf8; cursor: pointer; text-align: left;">${escapeHtmlText(authorName)}</button>
+                            ${staffBadge}
+                        </div>
                         <span style="font-size: 10px; color: var(--text-muted);">${new Date(c.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                     </div>
                     <p style="font-size: 12px; color: #fff; margin: 0; word-break: break-word;">${parseHashtagsInText(c.comment_text)}</p>
@@ -905,6 +920,10 @@ async function renderFeedPostsList(feedContainer, postsList, options = {}) {
         return;
     }
 
+    if (!isOfflineFallback) {
+        await prefetchStaffBadges(processedPosts.map(p => p.author_email).filter(Boolean));
+    }
+
     feedContainer.innerHTML = '';
     if (isOfflineFallback) {
         const offlineNotice = document.createElement('div');
@@ -959,6 +978,7 @@ async function renderFeedPostsList(feedContainer, postsList, options = {}) {
         }
 
         const safeAuthorName = escapeHtmlText(authorName);
+        const staffBadgeHtml = renderStaffBadgeHtml(authorEmail, { compact: true, clickable: true });
         const card = document.createElement('div');
         card.className = 'reel-card';
         card.dataset.postId = post.id;
@@ -974,11 +994,12 @@ async function renderFeedPostsList(feedContainer, postsList, options = {}) {
         card.innerHTML = `
             ${mediaHtml}
             <div style="position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(transparent, rgba(0,0,0,0.9)); padding: 30px 16px 14px; display: flex; flex-direction: column; gap: 6px;">
-                <div style="display: flex; align-items: center; gap: 8px;">
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                     <button type="button" onclick="window.openPublicProfile('${safeAuthorEmail}')" aria-label="Profil von ${safeAuthorName} öffnen" style="display: inline-flex; align-items: center; gap: 8px; background: transparent; border: none; padding: 0; cursor: pointer;">
                         <img src="${authorAvatar}" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--primary); display: block;" alt="Avatar von ${safeAuthorName}">
                         <span style="font-size: 13px; font-weight: 800; color: #fff;">@${safeAuthorName}</span>
                     </button>
+                    ${staffBadgeHtml}
                 </div>
                 <p style="font-size: 12px; color: #e2e8f0; margin: 0; line-height: 1.35;">${parseHashtagsInText(post.caption || '')}</p>
                 
@@ -1188,6 +1209,17 @@ export async function loadMyProfilePosts() {
     }
 }
 
+function getOrCreatePublicStaffBadgeContainer(badgeContainer) {
+    let staffContainer = document.getElementById('pub-profile-staff-badge-container');
+    if (!staffContainer && badgeContainer && badgeContainer.parentElement) {
+        staffContainer = document.createElement('div');
+        staffContainer.id = 'pub-profile-staff-badge-container';
+        staffContainer.style.marginTop = '4px';
+        badgeContainer.insertAdjacentElement('afterend', staffContainer);
+    }
+    return staffContainer;
+}
+
 /**
  * Öffnet ein öffentliches Nutzerprofil
  */
@@ -1205,7 +1237,12 @@ window.openPublicProfile = async function(email) {
     const score = document.getElementById('pub-profile-score');
     const bio = document.getElementById('pub-profile-bio');
     const badgeContainer = document.getElementById('pub-profile-badge-container');
+    const pubStaffContainer = getOrCreatePublicStaffBadgeContainer(badgeContainer);
     const postsGrid = document.getElementById('pub-profile-posts-grid');
+
+    if (pubStaffContainer) {
+        pubStaffContainer.innerHTML = renderStaffBadgeHtml(email, { compact: false, showDetails: true, clickable: true });
+    }
 
     if (!isDeviceOnline()) {
         renderOfflineBanner(true);
@@ -1256,6 +1293,7 @@ window.openPublicProfile = async function(email) {
             .single();
 
         if (userData) {
+            cacheStaffMeta(email, userData);
             if (avatar) avatar.src = userData.avatar_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
             if (fullname) fullname.textContent = userData.full_name || email.split('@')[0];
             if (handle) handle.textContent = '@' + (userData.username || email.split('@')[0]);
@@ -1270,10 +1308,17 @@ window.openPublicProfile = async function(email) {
                     badgeContainer.innerHTML = '';
                 }
             }
+
+            if (pubStaffContainer) {
+                pubStaffContainer.innerHTML = userData.is_staff_verified
+                    ? renderStaffBadgeHtml(userData, { compact: false, showDetails: true, clickable: true })
+                    : '';
+            }
         } else {
             if (fullname) fullname.textContent = email.split('@')[0];
             if (handle) handle.textContent = '@' + email.split('@')[0];
             if (bio) bio.textContent = 'Kein Profil in der Datenbank gefunden.';
+            if (pubStaffContainer) pubStaffContainer.innerHTML = '';
         }
 
         await loadPublicStoryHighlights(email);

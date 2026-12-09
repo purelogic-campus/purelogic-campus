@@ -326,10 +326,12 @@
                 <h3 id="my-profile-display-name" style="font-size: 16px; font-weight: 800; margin-bottom: 2px;">Dein Name</h3>
                 <p id="my-profile-handle-preview" style="font-size: 12px; color: var(--primary-text); font-weight: 700;">@benutzername</p>
                 <div id="verified-student-badge-container" style="margin-top: 4px;"></div>
+                <div id="verified-staff-badge-container" style="margin-top: 4px;"></div>
                 <div id="profile-rank-badge" style="display: inline-block; background: rgba(99,102,241,0.2); color: var(--primary-text); border: 1px solid rgba(99,102,241,0.4); padding: 2px 8px; border-radius: 20px; font-size: 10px; font-weight: 800; margin-top: 3px;">☕ Frischer Erstie</div>
                 <div style="font-size: 10px; color: var(--text-muted); margin-top: 3px; font-weight: 600;" id="follower-stats">0 Follower • 0 Gefolgt</div>
               </div>
             </div>
+            <div id="profile-staff-verification-box" style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;"></div>
           </div>
 
           <section id="my-profile-highlights-section" class="story-highlights-section container-box" aria-label="Story-Highlights" style="margin-bottom: 12px; max-width: 600px;"></section>
@@ -408,6 +410,8 @@
             <button type="button" id="admin-integrity-check-btn" class="btn" onclick="runTestProfileIntegrityCheck()" style="margin: 0; background: var(--primary); color: #fff; font-weight: 800; padding: 9px 14px; font-size: 12px;">🔍 Test-Profile &amp; DB-Integrität prüfen</button>
             <div id="admin-integrity-report-box" class="hidden" role="status" aria-live="polite" style="margin-top: 10px; font-size: 11px; line-height: 1.45; padding: 10px; border-radius: 8px; background: var(--surface-subtle); border: 1px solid var(--border);"></div>
           </div>
+
+          <div id="admin-staff-verification-section" class="admin-staff-panel" style="background: rgba(14, 165, 233, 0.08); border: 1px solid rgba(14, 165, 233, 0.35); border-radius: 12px; padding: 12px; margin-bottom: 14px;"></div>
 
           <h4 style="font-size: 14px; font-weight: 800; margin-bottom: 6px; color: var(--admin);">📍 Neuen Campus-Drop erstellen</h4>
           <label for="admin-drop-title" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Drop Titel / Info:</label>
@@ -652,6 +656,7 @@
           <h3 id="pub-profile-fullname" style="font-size: 18px; font-weight: 800; color: var(--text); margin: 0 0 4px 0;">Name</h3>
           <div id="pub-profile-handle" style="font-size: 13px; color: var(--text-muted); margin-bottom: 4px;">@handle</div>
           <div id="pub-profile-badge-container"></div>
+          <div id="pub-profile-staff-badge-container" style="margin-top: 4px;"></div>
         </div>
       </div>
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px;">
@@ -726,6 +731,7 @@
 <script type="module" src="js/i18n.js?v=6"></script>
 <script type="module" src="js/auth.js?v=6"></script>
 <script type="module" src="js/features/notifications.js?v=6"></script>
+<script type="module" src="js/features/staff-verification.js?v=6"></script>
 <script type="module" src="js/features/lecture.js?v=6"></script>
 <script type="module" src="js/features/quiz.js?v=6"></script>
 <script type="module" src="js/features/profguide.js?v=6"></script>

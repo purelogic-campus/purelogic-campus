@@ -1,7 +1,8 @@
-// js/features/ranking.js - Wiener Uni-Duell (Pro-Kopf) & Wall of Fame (Top 100) inkl. Netzwerk-Fehlerhandling & Offline-Fallback
+// js/features/ranking.js - Wiener Uni-Duell (Pro-Kopf) & Wall of Fame (Top 100) inkl. Netzwerk-Fehlerhandling, Offline-Fallback & Staff-Badge (Punkt 35)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { renderOfflineBanner, isNetworkError } from '../network.js';
+import { prefetchStaffBadges, renderStaffBadgeHtml } from './staff-verification.js';
 
 const RANKING_CACHE_KEY = 'pure_logic_ranking_users_cache_v1';
 
@@ -205,6 +206,7 @@ function renderRankingLists(uniListEl, creatorsListEl, users, isOfflineFallback 
         const isMe = state.currentUserEmail && emailText.toLowerCase() === state.currentUserEmail.toLowerCase();
         const avatar = user.avatar_url || `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2'><path d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'></path><circle cx='12' cy='7' r='4'></circle></svg>`;
         const rankColor = rank === 1 ? '#f59e0b' : rank === 2 ? '#cbd5e1' : rank === 3 ? '#d97706' : 'var(--text-muted)';
+        const staffBadge = renderStaffBadgeHtml(emailText, { compact: true, clickable: true });
 
         const item = document.createElement('div');
         item.style.cssText = `
@@ -229,8 +231,10 @@ function renderRankingLists(uniListEl, creatorsListEl, users, isOfflineFallback 
                 <span style="font-size: 12px; font-weight: 900; color: ${rankColor}; min-width: 24px; text-align: center;">#${rank}</span>
                 <img src="${avatar}" alt="${escapeHtml(displayName)}" style="width: 34px; height: 34px; border-radius: 50%; object-fit: cover; border: 1px solid var(--border); flex-shrink: 0;">
                 <div style="min-width: 0;">
-                    <div style="font-size: 12px; font-weight: 800; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                        ${escapeHtml(displayName)} ${isMe ? '<span style="color:#818cf8; font-size:10px;">(Du)</span>' : ''}
+                    <div style="font-size: 12px; font-weight: 800; color: var(--text); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                        <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(displayName)}</span>
+                        ${isMe ? '<span style="color:#818cf8; font-size:10px;">(Du)</span>' : ''}
+                        ${staffBadge}
                     </div>
                     <div style="font-size: 10px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                         ${escapeHtml(handle)} • ${escapeHtml(uniLabel)} • ${getRankBadge(score)}
@@ -270,6 +274,7 @@ export async function loadRankingData() {
 
         renderOfflineBanner(false);
         writeCachedRankingUsers(users || []);
+        await prefetchStaffBadges((users || []).map(u => u.email).filter(Boolean));
         renderRankingLists(uniListEl, creatorsListEl, users || [], false);
     } catch (err) {
         console.error('Fehler beim Laden des Uni-Duells:', err);

@@ -1,4 +1,4 @@
-// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34)
+// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34/35)
 import { _supabase } from './config.js';
 import { state } from './state.js';
 import { checkPasswordRecoveryFlow } from './auth.js';
@@ -15,6 +15,10 @@ import { loadRankingData } from './features/ranking.js';
 import { initMatchMittwochTheme } from './features/match-mittwoch.js';
 import { openCampusCalendar, loadCampusEvents } from './features/calendar.js';
 import { loadMyStoryHighlights } from './features/story-highlights.js';
+import {
+    loadMyStaffBadgeStatus,
+    loadStaffVerificationAdminPanel
+} from './features/staff-verification.js';
 import { changeLanguage } from './i18n.js';
 
 const AVATAR_BUCKET = 'avatars';
@@ -140,7 +144,7 @@ window.retryNetworkSync = async function() {
     removeOfflineFallbackNotice();
 
     if (state.currentUserEmail) {
-        await safeAsyncAction(
+        const { data: refreshedUser } = await safeAsyncAction(
             () => _supabase.from('users').select('*').eq('email', state.currentUserEmail).maybeSingle(),
             {
                 silent: true,
@@ -152,11 +156,17 @@ window.retryNetworkSync = async function() {
         loadLiveStreams();
         loadMyProfilePosts();
         loadMyStoryHighlights();
+        loadMyStaffBadgeStatus(refreshedUser || null);
         loadCampusEvents(true);
 
         const rankingTab = document.getElementById('tab-ranking');
         if (rankingTab && !rankingTab.classList.contains('hidden') && typeof window.loadRankingData === 'function') {
             window.loadRankingData();
+        }
+
+        const adminTab = document.getElementById('tab-admin');
+        if (adminTab && !adminTab.classList.contains('hidden')) {
+            loadStaffVerificationAdminPanel();
         }
     }
 };
@@ -758,12 +768,15 @@ async function initMainAppSession() {
         }
     }
 
+    await loadMyStaffBadgeStatus(userData || null);
+
     bindProfileAvatarClick();
 
     if (isMasterAdmin) {
         const scoreBadge = document.getElementById('score');
         if (scoreBadge) scoreBadge.classList.add('admin-badge');
         if (adminTabBtn) adminTabBtn.classList.remove('hidden');
+        loadStaffVerificationAdminPanel();
     }
 
     loadCampusFeed('foryou');
@@ -832,8 +845,10 @@ function setupGlobalWindowHandlers() {
         if (tabName === 'profile') {
             bindProfileAvatarClick();
             loadMyStoryHighlights();
+            loadMyStaffBadgeStatus();
         } else if (tabName === 'admin') {
             initAdminMap();
+            loadStaffVerificationAdminPanel();
         } else if (tabName === 'ranking') {
             if (typeof window.loadRankingData === 'function') {
                 window.loadRankingData();

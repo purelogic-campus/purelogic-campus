@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pure-logic-v1.5.0';
+const CACHE_NAME = 'pure-logic-v1.6.0';
 
 // Definition aller statischen Assets inkl. aller 10 Länderflaggen mit relativen Pfaden
 const STATIC_ASSETS = [
@@ -23,6 +23,7 @@ const STATIC_ASSETS = [
   './js/network.js?v=6',
   './js/main.js?v=6',
   './js/features/notifications.js?v=6',
+  './js/features/staff-verification.js?v=6',
   './js/features/lecture.js?v=6',
   './js/features/quiz.js?v=6',
   './js/features/profguide.js?v=6',
