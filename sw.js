@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pure-logic-v1.4.9';
+const CACHE_NAME = 'pure-logic-v1.5.0';
 
 // Definition aller statischen Assets inkl. aller 10 Länderflaggen mit relativen Pfaden
 const STATIC_ASSETS = [
@@ -39,7 +39,8 @@ const STATIC_ASSETS = [
   './js/features/global-chat.js?v=6',
   './js/features/calendar.js?v=6',
   './js/features/group-chats.js?v=6',
-  './js/features/polls.js?v=6'
+  './js/features/polls.js?v=6',
+  './js/features/story-highlights.js?v=6'
 ];
 
 // Installation: Grundgerüst, Assets und Länderflaggen cachen

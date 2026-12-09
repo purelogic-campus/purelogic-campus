@@ -1,4 +1,4 @@
-// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23)
+// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34)
 import { _supabase } from './config.js';
 import { state } from './state.js';
 import { checkPasswordRecoveryFlow } from './auth.js';
@@ -14,6 +14,7 @@ import { openBlackboardModal, closeBlackboardModal } from './features/board.js';
 import { loadRankingData } from './features/ranking.js';
 import { initMatchMittwochTheme } from './features/match-mittwoch.js';
 import { openCampusCalendar, loadCampusEvents } from './features/calendar.js';
+import { loadMyStoryHighlights } from './features/story-highlights.js';
 import { changeLanguage } from './i18n.js';
 
 const AVATAR_BUCKET = 'avatars';
@@ -150,6 +151,7 @@ window.retryNetworkSync = async function() {
         loadCampusFeed(state.currentReelFilter || 'foryou');
         loadLiveStreams();
         loadMyProfilePosts();
+        loadMyStoryHighlights();
         loadCampusEvents(true);
 
         const rankingTab = document.getElementById('tab-ranking');
@@ -767,6 +769,7 @@ async function initMainAppSession() {
     loadCampusFeed('foryou');
     loadLiveStreams();
     loadMyProfilePosts();
+    loadMyStoryHighlights();
     loadCampusEvents();
     updatePushStatusUi();
 }
@@ -828,6 +831,7 @@ function setupGlobalWindowHandlers() {
 
         if (tabName === 'profile') {
             bindProfileAvatarClick();
+            loadMyStoryHighlights();
         } else if (tabName === 'admin') {
             initAdminMap();
         } else if (tabName === 'ranking') {

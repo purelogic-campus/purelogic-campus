@@ -1,4 +1,4 @@
-// js/features/profile.js - Eigenes Profil-Modul mit vollständiger Activity-Historie & Push-Anbindung (Punkt 27)
+// js/features/profile.js - Eigenes Profil-Modul mit vollständiger Activity-Historie, Story-Highlights & Push-Anbindung (Punkt 27 & 34)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import {
@@ -9,6 +9,7 @@ import {
     syncActivityHistoryFromBackend,
     updateUnreadActivityBadges
 } from './notifications.js';
+import { loadMyStoryHighlights } from './story-highlights.js';
 
 let profileVisibilityObserver = null;
 
@@ -67,6 +68,7 @@ export async function loadProfileData(targetEmail = '') {
 
     initRealtimePushListeners(email);
     await syncActivityHistoryFromBackend(email);
+    await loadMyStoryHighlights();
 
     try {
         const { data: userRow, error } = await _supabase
@@ -158,6 +160,7 @@ function observeProfileContainerVisibility() {
             mountProfileActivityFeed();
             if (state.currentUserEmail) {
                 syncActivityHistoryFromBackend(state.currentUserEmail);
+                loadMyStoryHighlights();
             }
         }
     });

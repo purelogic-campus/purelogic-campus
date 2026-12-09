@@ -332,6 +332,8 @@
             </div>
           </div>
 
+          <section id="my-profile-highlights-section" class="story-highlights-section container-box" aria-label="Story-Highlights" style="margin-bottom: 12px; max-width: 600px;"></section>
+
           <div class="container-box" id="profile-feed-search-box" style="margin-bottom: 12px; max-width: 600px;">
             <label for="feed-search-input" style="font-size: 11px; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: 6px;">🔍 Feed nach Beiträgen oder #Hashtags durchsuchen:</label>
             <div style="display: flex; align-items: center; gap: 8px;">
@@ -666,6 +668,7 @@
         <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px;">Bio</div>
         <p id="pub-profile-bio" style="font-size: 13px; color: var(--text); background: var(--surface-subtle); padding: 10px; border-radius: 8px; border: 1px solid var(--border); margin: 0; min-height: 40px;">-</p>
       </div>
+      <section id="pub-profile-highlights-section" class="story-highlights-section hidden" aria-label="Story-Highlights" style="margin-bottom: 16px;"></section>
       <div>
         <div style="font-size: 12px; font-weight: 700; color: var(--text); margin-bottom: 10px;">Beiträge von diesem Nutzer</div>
         <div id="pub-profile-posts-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;"></div>
@@ -736,6 +739,7 @@
 <script type="module" src="js/features/calendar.js?v=6"></script>
 <script type="module" src="js/features/group-chats.js?v=6"></script>
 <script type="module" src="js/features/polls.js?v=6"></script>
+<script type="module" src="js/features/story-highlights.js?v=6"></script>
 
 <script type="module">
   import { _supabase } from './js/config.js?v=6';

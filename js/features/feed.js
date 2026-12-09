@@ -4,6 +4,7 @@ import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
 import { sendInteractionPush } from './notifications.js';
 import { renderOfflineBanner, isNetworkError } from '../network.js';
+import { loadPublicStoryHighlights } from './story-highlights.js';
 
 const FEED_CACHE_KEY = 'pure_logic_cached_feed_posts_v1';
 
@@ -1212,6 +1213,7 @@ window.openPublicProfile = async function(email) {
         if (handle) handle.textContent = '@' + email.split('@')[0];
         if (bio) bio.textContent = 'Offline – Profildetails können ohne Internetverbindung nicht abgerufen werden.';
         if (postsGrid) postsGrid.innerHTML = '<p style="font-size: 11px; color: var(--text-muted); grid-column: span 3;">Offline – Beiträge nicht verfügbar.</p>';
+        loadPublicStoryHighlights(email);
         return;
     }
 
@@ -1273,6 +1275,8 @@ window.openPublicProfile = async function(email) {
             if (handle) handle.textContent = '@' + email.split('@')[0];
             if (bio) bio.textContent = 'Kein Profil in der Datenbank gefunden.';
         }
+
+        await loadPublicStoryHighlights(email);
 
         const { data: userPosts } = await _supabase
             .from('media_posts')
