@@ -1,4 +1,4 @@
-// js/features/live.js • PURE LOGIC Live-Stream (WebRTC + Canvas-Fallback, Mobile-Overlay, Inaktivitäts-Timeout, Monatsranking, Host/Mod-Controls, Auto-Weiterleitung, Timeout/Ban/Mute, Moderatoren-Rolle, OK-Popup, Geschenke & Sounds, Rubber-Stamp, PC-Chat & Offline-Schutz)
+// js/features/live.js • PURE LOGIC Live-Stream (WebRTC + Canvas-Fallback, Mobile-Overlay, Inaktivitäts-Timeout, Creator-Studio & Cheers, Monatsranking, Host/Mod-Controls, Auto-Weiterleitung, Timeout/Ban/Mute, Moderatoren-Rolle, OK-Popup, Geschenke & Sounds, Rubber-Stamp, PC-Chat & Offline-Schutz)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
@@ -15,6 +15,12 @@ import {
     openModeratorManagerModal,
     closeModeratorManagerModal
 } from './live-moderation.js';
+import {
+    openCreatorStudioModal,
+    closeCreatorStudioModal,
+    openCheerTipModal,
+    closeCheerTipModal
+} from './creator-rewards.js';
 
 const MAX_STREAM_DURATION_MS = 12 * 60 * 60 * 1000;
 const WARNING_BEFORE_END_MS = 15 * 60 * 1000;
@@ -216,6 +222,11 @@ window.openLiveModeratorManager = function(prefillEmail = '') {
     });
 };
 
+window.openLiveCheerModal = function() {
+    resetLiveInactivityTimer();
+    openCheerTipModal(activeStreamId, activeStreamHostEmail, resetLiveInactivityTimer);
+};
+
 function renderViewerChatInputBar(hostEmail) {
     const chatInputContainer = document.getElementById('live-chat-input-container');
     if (!chatInputContainer || isCurrentUserStreamHost()) return;
@@ -225,7 +236,8 @@ function renderViewerChatInputBar(hostEmail) {
 
     chatInputContainer.innerHTML = `
         <div style="display: flex; gap: 6px; margin-bottom: 6px; align-items: center; overflow-x: auto; padding-bottom: 2px; justify-content: center; flex-wrap: wrap;">
-            <button type="button" onclick="openGiftsGalleryModal('${escapeAttr(hostEmail)}')" class="btn" style="background: linear-gradient(135deg, #f59e0b, #ec4899); color: #fff; font-size: 10px; font-weight: 900; padding: 6px 14px; border-radius: 16px; border: none; cursor: pointer; box-shadow: 0 4px 12px rgba(245,158,11,0.3);">🎁 Geschenke senden (2× P für Host)</button>
+            <button type="button" onclick="openGiftsGalleryModal('${escapeAttr(hostEmail)}')" class="btn" style="background: linear-gradient(135deg, #f59e0b, #ec4899); color: #fff; font-size: 10px; font-weight: 900; padding: 6px 12px; border-radius: 16px; border: none; width: auto; margin: 0; cursor: pointer; box-shadow: 0 4px 12px rgba(245,158,11,0.3);">🎁 Geschenke (2× P)</button>
+            <button type="button" onclick="openLiveCheerModal()" class="btn" style="background: linear-gradient(135deg, #ec4899, #8b5cf6); color: #fff; font-size: 10px; font-weight: 900; padding: 6px 12px; border-radius: 16px; border: none; width: auto; margin: 0; cursor: pointer; box-shadow: 0 4px 12px rgba(236,72,153,0.3);">💸 Cheer</button>
             ${finalCanModerate ? `
                 <span style="background: rgba(16, 185, 129, 0.2); border: 1px solid rgba(16, 185, 129, 0.5); color: #6ee7b7; font-size: 10px; font-weight: 900; padding: 4px 9px; border-radius: 14px;">🛡️ Mod</span>
                 <button type="button" onclick="openMuteModal()" class="btn" style="background: rgba(99,102,241,0.28); border: 1px solid #818cf8; color: #fff; font-size: 10px; font-weight: 900; padding: 5px 10px; border-radius: 14px; width: auto; margin: 0; cursor: pointer;">🔇 Mod-Mute</button>
@@ -1524,17 +1536,31 @@ async function awardHostLogicPoints(hostEmail, pointsToAdd) {
 
 function ensureLiveRankingButtonInLiveTab() {
     const startBtn = document.getElementById('start-stream-btn');
-    if (!startBtn || !startBtn.parentElement || document.getElementById('open-streamer-ranking-btn')) return;
+    if (!startBtn || !startBtn.parentElement) return;
 
-    const btn = document.createElement('button');
-    btn.id = 'open-streamer-ranking-btn';
-    btn.type = 'button';
-    btn.className = 'btn btn-secondary';
-    btn.textContent = '🏆 Ranking';
-    btn.title = 'Monatliches Streamer-Ranking öffnen';
-    btn.style.cssText = 'width: auto; margin: 0 6px 0 0; padding: 6px 10px; font-size: 11px; flex-shrink: 0;';
-    btn.onclick = () => openStreamerRankingModal();
-    startBtn.parentElement.insertBefore(btn, startBtn);
+    if (!document.getElementById('open-creator-studio-btn')) {
+        const studioBtn = document.createElement('button');
+        studioBtn.id = 'open-creator-studio-btn';
+        studioBtn.type = 'button';
+        studioBtn.className = 'btn btn-secondary';
+        studioBtn.textContent = '💎 Studio';
+        studioBtn.title = 'Creator-Studio, Partner-Level & Prämien öffnen';
+        studioBtn.style.cssText = 'width: auto; margin: 0 6px 0 0; padding: 6px 10px; font-size: 11px; flex-shrink: 0;';
+        studioBtn.onclick = () => openCreatorStudioModal();
+        startBtn.parentElement.insertBefore(studioBtn, startBtn);
+    }
+
+    if (!document.getElementById('open-streamer-ranking-btn')) {
+        const btn = document.createElement('button');
+        btn.id = 'open-streamer-ranking-btn';
+        btn.type = 'button';
+        btn.className = 'btn btn-secondary';
+        btn.textContent = '🏆 Ranking';
+        btn.title = 'Monatliches Streamer-Ranking öffnen';
+        btn.style.cssText = 'width: auto; margin: 0 6px 0 0; padding: 6px 10px; font-size: 11px; flex-shrink: 0;';
+        btn.onclick = () => openStreamerRankingModal();
+        startBtn.parentElement.insertBefore(btn, startBtn);
+    }
 }
 
 export function openStreamerRankingModal() {
@@ -1550,7 +1576,7 @@ export function openStreamerRankingModal() {
                     <h3 style="font-size: 16px; font-weight: 900; color: #f59e0b; margin: 0;">🎥 Monatliches Streamer-Ranking</h3>
                     <button type="button" onclick="closeStreamerRankingModal()" aria-label="Streamer-Ranking schließen" style="background: rgba(255,255,255,0.08); border: 1px solid var(--border); color: var(--text); width: 30px; height: 30px; border-radius: 50%; cursor: pointer; font-weight: 900;">✕</button>
                 </div>
-                <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px; line-height: 1.4;">Punkte-Regeln: <strong>❤️ Like = 1 P</strong> • <strong>🎁 Geschenk = 2× Punkte</strong> • <strong>⭐ Abo = 5.000 P</strong></p>
+                <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px; line-height: 1.4;">Punkte-Regeln: <strong>❤️ Like = 1 P</strong> • <strong>🎁 Geschenk/Cheer = 2× Punkte</strong> • <strong>⭐ Abo = 5.000 P</strong></p>
                 <div id="live-modal-streamer-ranking-list" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px;">
                     <p style="font-size: 12px; color: var(--text-muted); text-align: center; padding: 16px;">Lade Monatsranking...</p>
                 </div>
@@ -1586,7 +1612,7 @@ export async function loadMonthlyStreamerRanking(targetContainer = null) {
     try {
         const [{ data: streams }, { data: giftMessages }, { data: subs }, { data: users }] = await Promise.all([
             _supabase.from('live_streams').select('id, host_email, likes_count, viewers_count, created_at').gte('created_at', monthStartIso),
-            _supabase.from('live_chat_messages').select('stream_id, message_text, created_at').gte('created_at', monthStartIso).ilike('message_text', '%🎁%GESENDET%'),
+            _supabase.from('live_chat_messages').select('stream_id, message_text, created_at').gte('created_at', monthStartIso).or('message_text.ilike.%🎁%GESENDET%,message_text.ilike.%💸%CHEER%'),
             _supabase.from('channel_subscriptions').select('creator_email, subscriber_email, monthly_points, expires_at'),
             _supabase.from('users').select('email, full_name, username, avatar_url')
         ]);
@@ -1652,7 +1678,7 @@ export async function loadMonthlyStreamerRanking(targetContainer = null) {
             return;
         }
 
-        container.innerHTML = `<div style="font-size: 10px; font-weight: 800; color: var(--text-muted); margin-bottom: 4px;">Zeitraum: ${escapeHtml(monthLabel)} • ❤️ 1 P | 🎁 2× Punkte | ⭐ 5.000 P/Abo</div>`;
+        container.innerHTML = `<div style="font-size: 10px; font-weight: 800; color: var(--text-muted); margin-bottom: 4px;">Zeitraum: ${escapeHtml(monthLabel)} • ❤️ 1 P | 🎁/💸 2× Punkte | ⭐ 5.000 P/Abo</div>`;
 
         ranked.forEach((item, index) => {
             const rank = index + 1;
@@ -1679,7 +1705,7 @@ export async function loadMonthlyStreamerRanking(targetContainer = null) {
                 </div>
                 <div style="display: flex; flex-wrap: wrap; gap: 6px; font-size: 10px; color: var(--text-muted);">
                     <span class="campus-badge">❤️ ${item.likesCount} Likes (${item.likesCount} P)</span>
-                    <span class="campus-badge accent">🎁 ${item.giftsCount} Geschenke (2× = ${item.giftDoublePoints.toLocaleString('de-AT')} P)</span>
+                    <span class="campus-badge accent">🎁 ${item.giftsCount} Geschenke/Cheers (2× = ${item.giftDoublePoints.toLocaleString('de-AT')} P)</span>
                     <span class="campus-badge warning">⭐ ${item.subsCount} Abos (${item.subsPoints.toLocaleString('de-AT')} P)</span>
                 </div>
             `;
@@ -2603,7 +2629,9 @@ export function playLiveGiftAnimation(giftText, senderLabel = 'Jemand', giftObj 
 
 function triggerGiftAnimationIfNeeded(msg) {
     if (!msg || !msg.message_text) return;
-    if (!(msg.message_text.includes('🎁') && msg.message_text.includes('GESENDET'))) return;
+    const isGift = msg.message_text.includes('🎁') && msg.message_text.includes('GESENDET');
+    const isCheer = msg.message_text.includes('💸') && msg.message_text.includes('CHEER');
+    if (!isGift && !isCheer) return;
     const msgKey = String(msg.id || `${msg.sender_email}_${msg.message_text}_${msg.created_at}`);
     if (animatedGiftMsgIds.has(msgKey)) return;
     animatedGiftMsgIds.add(msgKey);
@@ -3224,7 +3252,8 @@ export async function openLiveFullscreen(streamId, category, location, streamTit
         if (finalIsHost) {
             chatInputContainer.innerHTML = `
                 <div style="display: flex; gap: 6px; width: 100%; margin-bottom: 4px; flex-wrap: wrap;">
-                    <button type="button" class="btn" style="background: #ef4444; color: #fff; font-weight: 900; font-size: 11px; padding: 8px; border-radius: 8px; flex: 1; min-width: 105px; margin: 0; border: none; cursor: pointer; box-shadow: 0 4px 12px rgba(239,68,68,0.4);" onclick="terminateActiveStream()">🛑 Beenden</button>
+                    <button type="button" class="btn" style="background: #ef4444; color: #fff; font-weight: 900; font-size: 11px; padding: 8px; border-radius: 8px; flex: 1; min-width: 95px; margin: 0; border: none; cursor: pointer; box-shadow: 0 4px 12px rgba(239,68,68,0.4);" onclick="terminateActiveStream()">🛑 Beenden</button>
+                    <button type="button" class="btn" style="background: linear-gradient(135deg, #f59e0b, #ec4899); color: #fff; font-weight: 900; font-size: 11px; padding: 8px 9px; border-radius: 8px; width: auto; margin: 0; border: none; cursor: pointer;" onclick="openCreatorStudioModal()">💎 Studio</button>
                     <button type="button" class="btn" style="background: linear-gradient(135deg, #10b981, #059669); color: #fff; font-weight: 900; font-size: 11px; padding: 8px 9px; border-radius: 8px; width: auto; margin: 0; border: none; cursor: pointer; box-shadow: 0 4px 12px rgba(16,185,129,0.35);" onclick="openLiveModeratorManager()">🛡️ Mods</button>
                     <button type="button" class="btn" style="background: linear-gradient(135deg, #6366f1, #4f46e5); color: #fff; font-weight: 900; font-size: 11px; padding: 8px 9px; border-radius: 8px; width: auto; margin: 0; border: none; cursor: pointer; box-shadow: 0 4px 12px rgba(99,102,241,0.35);" onclick="openMuteModal()">🔇 Mute</button>
                     <button type="button" class="btn" style="background: linear-gradient(135deg, #f59e0b, #d97706); color: #0f172a; font-weight: 900; font-size: 11px; padding: 8px 9px; border-radius: 8px; width: auto; margin: 0; border: none; cursor: pointer; box-shadow: 0 4px 12px rgba(245,158,11,0.35);" onclick="openTimeoutModal()">⏳ Timeout</button>
@@ -3384,7 +3413,7 @@ async function loadExistingChatMessages(streamId, isInitialLoad = false) {
             if (!chatList) return;
             const existingIds = new Set(Array.from(chatList.querySelectorAll('[data-msg-id]')).map(el => el.getAttribute('data-msg-id')));
             messages.forEach(msg => {
-                if (isInitialLoad && msg.message_text?.includes('🎁') && msg.message_text?.includes('GESENDET')) {
+                if (isInitialLoad && ((msg.message_text?.includes('🎁') && msg.message_text?.includes('GESENDET')) || (msg.message_text?.includes('💸') && msg.message_text?.includes('CHEER')))) {
                     animatedGiftMsgIds.add(String(msg.id || `${msg.sender_email}_${msg.message_text}_${msg.created_at}`));
                 }
                 if (!existingIds.has(String(msg.id))) appendMessageToChatUI(msg, isInitialLoad);
@@ -3630,6 +3659,8 @@ export async function closeLiveFullscreen() {
     closeMuteModal();
     closeBanModal();
     closeModeratorManagerModal();
+    closeCheerTipModal();
+    closeCreatorStudioModal();
 
     if (chatChannel) { try { _supabase.removeChannel(chatChannel); } catch (_e) {} chatChannel = null; }
     if (streamStatusChannel) { try { _supabase.removeChannel(streamStatusChannel); } catch (_e) {} streamStatusChannel = null; }
