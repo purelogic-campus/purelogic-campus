@@ -1,4 +1,4 @@
-// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34/35)
+// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34/35/38)
 import { _supabase } from './config.js';
 import { state } from './state.js';
 import { checkPasswordRecoveryFlow } from './auth.js';
@@ -19,6 +19,7 @@ import {
     loadMyStaffBadgeStatus,
     loadStaffVerificationAdminPanel
 } from './features/staff-verification.js';
+import { handleQrProfileDeepLink } from './features/qr-card.js';
 import { changeLanguage } from './i18n.js';
 
 const AVATAR_BUCKET = 'avatars';
@@ -785,6 +786,7 @@ async function initMainAppSession() {
     loadMyStoryHighlights();
     loadCampusEvents();
     updatePushStatusUi();
+    await handleQrProfileDeepLink();
 }
 
 // Leaflet Admin Karte initialisieren

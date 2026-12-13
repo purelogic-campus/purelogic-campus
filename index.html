@@ -320,16 +320,19 @@
       <div id="tab-profile" class="tab-content hidden">
         <div style="overflow-y: auto; flex: 1; padding: 4px; min-height: 0; height: 100%;">
           <div class="profile-header-card container-box" style="margin-bottom: 12px;">
-            <div style="display:flex; align-items:center; gap:12px;">
-              <img id="my-profile-avatar-preview" class="profile-avatar-lg" src="" onclick="changeAvatarDirectly()" title="Klicken, um das Profilbild zu ändern" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'64\' height=\'64\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%2394a3b8\' stroke-width=\'2\'><path d=\'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2\'></path><circle cx=\'12\' cy=\'7\' r=\'4\'></circle></svg>'" alt="Eigenes Profilbild">
-              <div>
-                <h3 id="my-profile-display-name" style="font-size: 16px; font-weight: 800; margin-bottom: 2px;">Dein Name</h3>
-                <p id="my-profile-handle-preview" style="font-size: 12px; color: var(--primary-text); font-weight: 700;">@benutzername</p>
-                <div id="verified-student-badge-container" style="margin-top: 4px;"></div>
-                <div id="verified-staff-badge-container" style="margin-top: 4px;"></div>
-                <div id="profile-rank-badge" style="display: inline-block; background: rgba(99,102,241,0.2); color: var(--primary-text); border: 1px solid rgba(99,102,241,0.4); padding: 2px 8px; border-radius: 20px; font-size: 10px; font-weight: 800; margin-top: 3px;">☕ Frischer Erstie</div>
-                <div style="font-size: 10px; color: var(--text-muted); margin-top: 3px; font-weight: 600;" id="follower-stats">0 Follower • 0 Gefolgt</div>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+              <div style="display:flex; align-items:center; gap:12px; min-width:0;">
+                <img id="my-profile-avatar-preview" class="profile-avatar-lg" src="" onclick="changeAvatarDirectly()" title="Klicken, um das Profilbild zu ändern" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'64\' height=\'64\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%2394a3b8\' stroke-width=\'2\'><path d=\'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2\'></path><circle cx=\'12\' cy=\'7\' r=\'4\'></circle></svg>'" alt="Eigenes Profilbild">
+                <div>
+                  <h3 id="my-profile-display-name" style="font-size: 16px; font-weight: 800; margin-bottom: 2px;">Dein Name</h3>
+                  <p id="my-profile-handle-preview" style="font-size: 12px; color: var(--primary-text); font-weight: 700;">@benutzername</p>
+                  <div id="verified-student-badge-container" style="margin-top: 4px;"></div>
+                  <div id="verified-staff-badge-container" style="margin-top: 4px;"></div>
+                  <div id="profile-rank-badge" style="display: inline-block; background: rgba(99,102,241,0.2); color: var(--primary-text); border: 1px solid rgba(99,102,241,0.4); padding: 2px 8px; border-radius: 20px; font-size: 10px; font-weight: 800; margin-top: 3px;">☕ Frischer Erstie</div>
+                  <div style="font-size: 10px; color: var(--text-muted); margin-top: 3px; font-weight: 600;" id="follower-stats">0 Follower • 0 Gefolgt</div>
+                </div>
               </div>
+              <button type="button" id="profile-header-qr-btn" class="btn btn-secondary btn-sm" data-i18n="qrOpenCardBtn" onclick="if(window.openQrBusinessCardModal) window.openQrBusinessCardModal()" aria-label="Campus-Visitenkarte mit QR-Code öffnen" style="margin-left: auto; font-weight: 800;">🪪 QR-Visitenkarte</button>
             </div>
             <div id="profile-staff-verification-box" style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;"></div>
           </div>
@@ -349,6 +352,7 @@
             <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">Teile deinen Status in deiner WhatsApp-Status oder Insta-Story und hol dir Extrapunkte!</p>
             <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
               <button type="button" class="btn" onclick="shareProfileCard()" style="margin-top: 0; width: auto; background: var(--gradient-main); font-size: 12px; padding: 8px 14px;">📲 Profil in WhatsApp / Insta teilen</button>
+              <button type="button" class="btn btn-secondary" id="open-qr-card-btn" data-i18n="qrOpenCardBtn" onclick="if(window.openQrBusinessCardModal) window.openQrBusinessCardModal()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">🪪 QR-Visitenkarte</button>
               <button type="button" class="btn btn-secondary" data-open-group-chats onclick="openLectureGroupChatsModal()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">🎓 Vorlesungs-Gruppenchats</button>
               <button type="button" class="btn btn-secondary" id="push-permission-btn" onclick="requestPushPermission()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">🔔 Push aktivieren</button>
             </div>
@@ -412,6 +416,8 @@
           </div>
 
           <div id="admin-staff-verification-section" class="admin-staff-panel" style="background: rgba(14, 165, 233, 0.08); border: 1px solid rgba(14, 165, 233, 0.35); border-radius: 12px; padding: 12px; margin-bottom: 14px;"></div>
+
+          <div id="admin-moderation-log-section" class="admin-mod-panel" style="background: rgba(239, 68, 68, 0.06); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 12px; padding: 12px; margin-bottom: 14px;"></div>
 
           <h4 style="font-size: 14px; font-weight: 800; margin-bottom: 6px; color: var(--admin);">📍 Neuen Campus-Drop erstellen</h4>
           <label for="admin-drop-title" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Drop Titel / Info:</label>
@@ -724,6 +730,41 @@
     </div>
   </div>
 
+  <!-- Punkt 36: Melde-Modal für Beiträge & Kommentare -->
+  <div id="content-report-modal" class="hidden tab-content" role="dialog" aria-modal="true" aria-labelledby="content-report-modal-title" style="align-items: center; justify-content: center; position: absolute; top:0; left:0; width:100%; height:100%; background: rgba(9, 13, 22, 0.92); z-index: 260; padding: 20px;">
+    <div class="container-box mod-report-modal-card" style="width: 100%; max-width: 450px; padding: 20px; border: 1px solid rgba(239, 68, 68, 0.45);">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px;">
+        <h3 id="content-report-modal-title" data-i18n="modModalTitle" style="font-size: 17px; font-weight: 900; color: var(--danger); margin: 0;">🚨 Beitrag oder Kommentar melden</h3>
+        <button type="button" onclick="closeContentReportModal()" aria-label="Melde-Fenster schließen" style="background: transparent; border: none; color: var(--text-muted); font-size: 16px; cursor: pointer;">✕</button>
+      </div>
+      <p data-i18n="modModalSubtitle" style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px; line-height: 1.4;">
+        Jede Meldung wird direkt im Moderations-Log protokolliert und von unserem Team überprüft.
+      </p>
+
+      <div id="content-report-preview" class="mod-report-preview-box" style="margin-bottom: 12px;"></div>
+
+      <label for="content-report-reason" data-i18n="modReasonLabel" style="font-size: 11px; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: 4px;">Meldegrund *</label>
+      <select id="content-report-reason" style="margin-bottom: 10px;">
+        <option value="hate_speech" data-i18n="modReasonHateSpeech">Hassrede / Diskriminierung</option>
+        <option value="harassment" data-i18n="modReasonHarassment">Belästigung / Mobbing</option>
+        <option value="spam" data-i18n="modReasonSpam">Spam / Werbung / Betrug</option>
+        <option value="inappropriate" data-i18n="modReasonInappropriate">Unangemessene Inhalte / Gewalt</option>
+        <option value="misinformation" data-i18n="modReasonMisinformation">Falschinformation</option>
+        <option value="other" data-i18n="modReasonOther">Sonstiger Verstoß</option>
+      </select>
+
+      <label for="content-report-details" data-i18n="modDetailsLabel" style="font-size: 11px; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: 4px;">Zusätzliche Hinweise (optional):</label>
+      <textarea id="content-report-details" rows="3" data-i18n-placeholder="modDetailsPlaceholder" placeholder="Warum verstößt dieser Inhalt gegen die Campus-Regeln?" style="margin-bottom: 10px; resize: vertical;"></textarea>
+
+      <div id="content-report-msg" class="msg-box hidden" role="status" aria-live="polite" style="margin-bottom: 10px;"></div>
+
+      <div style="display: flex; gap: 8px;">
+        <button type="button" id="content-report-submit-btn" class="btn" onclick="submitContentReport()" data-i18n="modSubmitBtn" style="margin-top: 0; background: var(--danger); font-weight: 800;">Meldung absenden 🚨</button>
+        <button type="button" class="btn btn-secondary" onclick="closeContentReportModal()" data-i18n="cancelBtn" style="margin-top: 0; width: auto;">Abbrechen</button>
+      </div>
+    </div>
+  </div>
+
 </div>
 
 <script type="module" src="js/config.js?v=6"></script>
@@ -732,6 +773,7 @@
 <script type="module" src="js/auth.js?v=6"></script>
 <script type="module" src="js/features/notifications.js?v=6"></script>
 <script type="module" src="js/features/staff-verification.js?v=6"></script>
+<script type="module" src="js/features/moderation-log.js?v=6"></script>
 <script type="module" src="js/features/lecture.js?v=6"></script>
 <script type="module" src="js/features/quiz.js?v=6"></script>
 <script type="module" src="js/features/profguide.js?v=6"></script>
@@ -746,6 +788,7 @@
 <script type="module" src="js/features/group-chats.js?v=6"></script>
 <script type="module" src="js/features/polls.js?v=6"></script>
 <script type="module" src="js/features/story-highlights.js?v=6"></script>
+<script type="module" src="js/features/qr-card.js?v=6"></script>
 
 <script type="module">
   import { _supabase } from './js/config.js?v=6';

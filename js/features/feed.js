@@ -1,7 +1,8 @@
-// js/features/feed.js - Vollständiges Campus-Feed & Medien Modul mit Engagement-Scoring, Hashtag-Suche, Offline-Fallback, Tastatur-A11y & Staff-Badge (Punkt 35)
+// js/features/feed.js - Vollständiges Campus-Feed & Medien Modul mit Engagement-Scoring, Hashtag-Suche, Offline-Fallback, Tastatur-A11y, Staff-Badge (Punkt 35), Inhalts-Meldung (Punkt 36) & QR-Visitenkarte (Punkt 38)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
+import { openContentReportModal } from './moderation-log.js';
 import { sendInteractionPush } from './notifications.js';
 import { renderOfflineBanner, isNetworkError } from '../network.js';
 import { loadPublicStoryHighlights } from './story-highlights.js';
@@ -635,7 +636,7 @@ window.openCommentsModal = async function(postId) {
 };
 
 /**
- * Lädt alle Kommentare für einen Beitrag und zeigt sie im Modal an
+ * Lädt alle Kommentare für einen Beitrag und zeigt sie im Modal an (inkl. Melde-Button für Punkt 36)
  */
 async function loadCommentsForPost(postId) {
     const listContainer = document.getElementById('comments-list-container');
@@ -695,11 +696,29 @@ async function loadCommentsForPost(postId) {
                             <button type="button" onclick="document.getElementById('comments-modal').classList.add('hidden'); window.openPublicProfile('${escapeHtmlAttr(c.author_email)}')" style="background: transparent; border: none; padding: 0; font-size: 12px; font-weight: 800; color: #818cf8; cursor: pointer; text-align: left;">${escapeHtmlText(authorName)}</button>
                             ${staffBadge}
                         </div>
-                        <span style="font-size: 10px; color: var(--text-muted);">${new Date(c.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                        <div style="display: inline-flex; align-items: center; gap: 6px;">
+                            <span style="font-size: 10px; color: var(--text-muted);">${new Date(c.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                            <button type="button" class="mod-report-inline-btn mod-report-comment-btn" aria-label="Kommentar melden" title="Kommentar melden">🚩</button>
+                        </div>
                     </div>
                     <p style="font-size: 12px; color: #fff; margin: 0; word-break: break-word;">${parseHashtagsInText(c.comment_text)}</p>
                 </div>
             `;
+
+            const reportBtn = commentItem.querySelector('.mod-report-comment-btn');
+            if (reportBtn) {
+                reportBtn.addEventListener('click', () => {
+                    document.getElementById('comments-modal')?.classList.add('hidden');
+                    openContentReportModal({
+                        targetType: 'comment',
+                        targetId: c.id,
+                        postId: postId,
+                        authorEmail: c.author_email,
+                        contentPreview: c.comment_text || ''
+                    });
+                });
+            }
+
             listContainer.appendChild(commentItem);
         }
     } catch (err) {
@@ -1003,7 +1022,7 @@ async function renderFeedPostsList(feedContainer, postsList, options = {}) {
                 </div>
                 <p style="font-size: 12px; color: #e2e8f0; margin: 0; line-height: 1.35;">${parseHashtagsInText(post.caption || '')}</p>
                 
-                <div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 4px;">
+                <div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 4px; flex-wrap: wrap;">
                     <span id="view-count-${safePostId}" style="background: rgba(0, 0, 0, 0.55); border: 1px solid rgba(255, 255, 255, 0.14); color: #e2e8f0; padding: 3px 10px; border-radius: 16px; backdrop-filter: blur(6px); font-size: 11px; font-weight: 700;">
                         👁️ ${viewsCount}
                     </span>
@@ -1015,9 +1034,27 @@ async function renderFeedPostsList(feedContainer, postsList, options = {}) {
                     <button type="button" id="like-count-${safePostId}" onclick="window.likePost('${safePostId}')" oncontextmenu="event.preventDefault(); window.openLikesModal('${safePostId}');" aria-label="Beitrag liken, aktuell ${likesCount} Likes" style="cursor: pointer; background: rgba(236, 72, 153, 0.25); border: 1px solid rgba(236, 72, 153, 0.45); color: #ec4899; padding: 3px 10px; border-radius: 16px; backdrop-filter: blur(6px); box-shadow: 0 2px 8px rgba(0,0,0,0.3); font-size: 11px; font-weight: 700;" title="Klicken zum Liken | Rechtsklick für Liker-Liste">
                         ${likesCount} ❤️
                     </button>
+
+                    <button type="button" class="mod-report-post-btn" aria-label="Beitrag von ${safeAuthorName} melden" title="Beitrag melden">
+                        🚩
+                    </button>
                 </div>
             </div>
         `;
+
+        const reportPostBtn = card.querySelector('.mod-report-post-btn');
+        if (reportPostBtn) {
+            reportPostBtn.addEventListener('click', () => {
+                openContentReportModal({
+                    targetType: 'post',
+                    targetId: post.id,
+                    postId: post.id,
+                    authorEmail: authorEmail,
+                    contentPreview: post.caption || '',
+                    mediaUrl: post.media_url || ''
+                });
+            });
+        }
 
         feedContainer.appendChild(card);
         if (observer) observer.observe(card);
@@ -1220,6 +1257,36 @@ function getOrCreatePublicStaffBadgeContainer(badgeContainer) {
     return staffContainer;
 }
 
+function getQrButtonLabelText() {
+    try {
+        const lang = (
+            localStorage.getItem('pure_logic_lang') ||
+            localStorage.getItem('lang') ||
+            'de'
+        ).toLowerCase();
+        const label = window.translations?.[lang]?.qrOpenCardBtn || window.translations?.de?.qrOpenCardBtn;
+        if (label) return label;
+    } catch (_e) {}
+    return '🪪 QR-Visitenkarte';
+}
+
+function renderPublicQrCardButton(parentNode, targetEmail) {
+    if (!parentNode || !targetEmail) return;
+    let qrContainer = document.getElementById('pub-profile-qr-container');
+    if (!qrContainer) {
+        qrContainer = document.createElement('div');
+        qrContainer.id = 'pub-profile-qr-container';
+        qrContainer.style.cssText = 'margin-top: 6px;';
+        parentNode.appendChild(qrContainer);
+    }
+    const safeEmail = escapeHtmlAttr(targetEmail);
+    qrContainer.innerHTML = `
+        <button type="button" onclick="if(window.openQrBusinessCardModal) window.openQrBusinessCardModal('${safeEmail}')" class="btn btn-secondary btn-sm" style="padding: 5px 12px; font-size: 11px; font-weight: 800;">
+            ${escapeHtmlText(getQrButtonLabelText())}
+        </button>
+    `;
+}
+
 /**
  * Öffnet ein öffentliches Nutzerprofil
  */
@@ -1244,6 +1311,18 @@ window.openPublicProfile = async function(email) {
         pubStaffContainer.innerHTML = renderStaffBadgeHtml(email, { compact: false, showDetails: true, clickable: true });
     }
 
+    let followBtnContainer = document.getElementById('pub-profile-follow-container');
+    if (!followBtnContainer && fullname && fullname.parentNode) {
+        followBtnContainer = document.createElement('div');
+        followBtnContainer.id = 'pub-profile-follow-container';
+        followBtnContainer.style.cssText = 'margin-top: 8px;';
+        fullname.parentNode.appendChild(followBtnContainer);
+    }
+
+    if (fullname && fullname.parentNode) {
+        renderPublicQrCardButton(fullname.parentNode, email);
+    }
+
     if (!isDeviceOnline()) {
         renderOfflineBanner(true);
         if (fullname) fullname.textContent = email.split('@')[0];
@@ -1256,14 +1335,6 @@ window.openPublicProfile = async function(email) {
 
     if (fullname) fullname.textContent = 'Lädt...';
     if (postsGrid) postsGrid.innerHTML = '<p style="font-size: 11px; color: var(--text-muted);">Lade Beiträge...</p>';
-
-    let followBtnContainer = document.getElementById('pub-profile-follow-container');
-    if (!followBtnContainer && fullname && fullname.parentNode) {
-        followBtnContainer = document.createElement('div');
-        followBtnContainer.id = 'pub-profile-follow-container';
-        followBtnContainer.style.cssText = 'margin-top: 8px;';
-        fullname.parentNode.appendChild(followBtnContainer);
-    }
 
     const safeTargetEmail = escapeHtmlAttr(email);
 
