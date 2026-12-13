@@ -58,6 +58,8 @@
           <button type="button" class="points-dropdown-item" role="menuitem" onclick="openActiveSpotsModal()">📍 Aktuelle Partner-Spots</button>
           <button type="button" class="points-dropdown-item" role="menuitem" onclick="openProfGuideModal()">📚 Prof-Rating & Survival Guide</button>
           <button type="button" class="points-dropdown-item" role="menuitem" onclick="openBlackboardModal()">📌 Schwarzes Brett (Marktplatz)</button>
+          <button type="button" class="points-dropdown-item" role="menuitem" data-i18n="jobsMenuBtn" onclick="openCampusJobsModal()">💼 Job- & Praktikumsbörse</button>
+          <button type="button" class="points-dropdown-item" role="menuitem" data-i18n="mensaMenuBtn" onclick="openCampusMensaModal()">🍽️ Uni-Mensa Speiseplan</button>
           <button type="button" class="points-dropdown-item" role="menuitem" data-open-group-chats onclick="openLectureGroupChatsModal()">🎓 Vorlesungs-Gruppenchats</button>
           <button type="button" class="points-dropdown-item" role="menuitem" onclick="toggleLectureMode()">🎓 Lecture Mode (Fokus)</button>
           <button type="button" class="points-dropdown-item" role="menuitem" onclick="openMorePointsModal()">🎁 Mehr Punkte sammeln</button>
@@ -233,7 +235,9 @@
         <div class="container-box" style="margin-bottom: 12px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px; gap: 6px; flex-wrap: wrap;">
             <h3 style="font-size: 16px; font-weight: 800;">Spontane Treffen</h3>
-            <div style="display:flex; gap: 6px; align-items: center;">
+            <div style="display:flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+              <button type="button" class="btn btn-secondary" style="width:auto; margin-top:0; padding: 6px 10px; font-size: 11px;" onclick="openCampusMensaModal()" aria-label="Uni-Mensa Speiseplan öffnen">🍽️ Mensa</button>
+              <button type="button" class="btn btn-secondary" style="width:auto; margin-top:0; padding: 6px 10px; font-size: 11px;" onclick="openCampusJobsModal()" aria-label="Job- und Praktikumsbörse öffnen">💼 Jobs</button>
               <button type="button" class="btn btn-secondary" style="width:auto; margin-top:0; padding: 6px 10px; font-size: 11px;" onclick="openCampusCalendar()">📅 Kalender</button>
               <button type="button" class="btn" style="width:auto; margin-top:0; padding: 6px 12px; font-size: 12px;" onclick="openUploadModal()">+ Erstellen</button>
             </div>
@@ -519,6 +523,14 @@
           <div style="font-weight: 800; font-size: 13px; color: var(--success); margin-bottom: 2px;">📌 Schwarzes Brett (Marktplatz)</div>
           <div style="font-size: 11px; color: var(--text-muted);">Finde WG-Zimmer, Lernpartner und Skripten.</div>
         </button>
+        <button type="button" onclick="closeMorePointsModal(); openCampusJobsModal();" style="text-align: left; width: 100%; background: rgba(56,189,248,0.15); border: 1px solid rgba(56,189,248,0.3); padding: 12px; border-radius: 12px; cursor: pointer;">
+          <div style="font-weight: 800; font-size: 13px; color: var(--primary-text); margin-bottom: 2px;" data-i18n="jobsMenuBtn">💼 Job- & Praktikumsbörse</div>
+          <div style="font-size: 11px; color: var(--text-muted);">Finde Werkstudentenjobs, Praktika & HiWi-Stellen.</div>
+        </button>
+        <button type="button" onclick="closeMorePointsModal(); openCampusMensaModal();" style="text-align: left; width: 100%; background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3); padding: 12px; border-radius: 12px; cursor: pointer;">
+          <div style="font-weight: 800; font-size: 13px; color: var(--success); margin-bottom: 2px;" data-i18n="mensaMenuBtn">🍽️ Uni-Mensa Speiseplan</div>
+          <div style="font-size: 11px; color: var(--text-muted);">Checke tägliche Menüs, Preise & Allergene deiner Mensa.</div>
+        </button>
         <button type="button" onclick="closeMorePointsModal(); switchTab('profile');" style="text-align: left; width: 100%; background: rgba(236,72,153,0.15); border: 1px solid rgba(236,72,153,0.3); padding: 12px; border-radius: 12px; cursor: pointer;">
           <div style="font-weight: 800; font-size: 13px; color: var(--accent); margin-bottom: 2px;">📲 Profil & Social Sharing</div>
           <div style="font-size: 11px; color: var(--text-muted);">Teile deine Erfolge in WhatsApp / Insta für Hype-Punkte.</div>
@@ -789,6 +801,8 @@
 <script type="module" src="js/features/polls.js?v=6"></script>
 <script type="module" src="js/features/story-highlights.js?v=6"></script>
 <script type="module" src="js/features/qr-card.js?v=6"></script>
+<script type="module" src="js/features/jobs.js?v=6"></script>
+<script type="module" src="js/features/mensa.js?v=6"></script>
 
 <script type="module">
   import { _supabase } from './js/config.js?v=6';

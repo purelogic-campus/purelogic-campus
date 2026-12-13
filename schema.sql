@@ -180,3 +180,259 @@ CREATE POLICY "moderation_logs_insert"
         AND u.is_admin = true
     )
   );
+
+-- ============================================================================
+-- Punkt 39: Job- und Praktikumsbörse für Studierende
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.campus_jobs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title TEXT NOT NULL,
+  company TEXT NOT NULL,
+  job_type TEXT NOT NULL CHECK (job_type IN ('internship', 'working_student', 'part_time', 'full_time', 'research', 'tutoring')),
+  category TEXT NOT NULL DEFAULT 'IT & Tech',
+  university_focus TEXT NOT NULL DEFAULT 'Alle Wiener Unis',
+  location TEXT NOT NULL,
+  work_mode TEXT NOT NULL DEFAULT 'hybrid' CHECK (work_mode IN ('onsite', 'hybrid', 'remote')),
+  compensation TEXT,
+  hours_per_week TEXT,
+  description TEXT NOT NULL,
+  requirements TEXT,
+  application_url TEXT,
+  contact_email TEXT,
+  author_email TEXT NOT NULL,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  expires_at TIMESTAMP WITH TIME ZONE,
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_campus_jobs_active_created ON public.campus_jobs (is_active, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_campus_jobs_type ON public.campus_jobs (job_type);
+CREATE INDEX IF NOT EXISTS idx_campus_jobs_author ON public.campus_jobs (author_email);
+
+CREATE TABLE IF NOT EXISTS public.campus_job_bookmarks (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  job_id UUID NOT NULL REFERENCES public.campus_jobs(id) ON DELETE CASCADE,
+  user_email TEXT NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  UNIQUE (job_id, user_email)
+);
+
+CREATE INDEX IF NOT EXISTS idx_campus_job_bookmarks_user ON public.campus_job_bookmarks (user_email, created_at DESC);
+
+ALTER TABLE public.campus_jobs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.campus_job_bookmarks ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "campus_jobs_select" ON public.campus_jobs;
+CREATE POLICY "campus_jobs_select"
+  ON public.campus_jobs
+  FOR SELECT
+  TO authenticated
+  USING (
+    is_active = true
+    OR LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+    OR EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+        AND u.is_admin = true
+    )
+  );
+
+DROP POLICY IF EXISTS "campus_jobs_insert" ON public.campus_jobs;
+CREATE POLICY "campus_jobs_insert"
+  ON public.campus_jobs
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  );
+
+DROP POLICY IF EXISTS "campus_jobs_update" ON public.campus_jobs;
+CREATE POLICY "campus_jobs_update"
+  ON public.campus_jobs
+  FOR UPDATE
+  TO authenticated
+  USING (
+    LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+    OR EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+        AND u.is_admin = true
+    )
+  )
+  WITH CHECK (
+    LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+    OR EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+        AND u.is_admin = true
+    )
+  );
+
+DROP POLICY IF EXISTS "campus_jobs_delete" ON public.campus_jobs;
+CREATE POLICY "campus_jobs_delete"
+  ON public.campus_jobs
+  FOR DELETE
+  TO authenticated
+  USING (
+    LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+    OR EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+        AND u.is_admin = true
+    )
+  );
+
+DROP POLICY IF EXISTS "campus_job_bookmarks_select" ON public.campus_job_bookmarks;
+CREATE POLICY "campus_job_bookmarks_select"
+  ON public.campus_job_bookmarks
+  FOR SELECT
+  TO authenticated
+  USING (
+    LOWER(user_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  );
+
+DROP POLICY IF EXISTS "campus_job_bookmarks_insert" ON public.campus_job_bookmarks;
+CREATE POLICY "campus_job_bookmarks_insert"
+  ON public.campus_job_bookmarks
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    LOWER(user_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  );
+
+DROP POLICY IF EXISTS "campus_job_bookmarks_delete" ON public.campus_job_bookmarks;
+CREATE POLICY "campus_job_bookmarks_delete"
+  ON public.campus_job_bookmarks
+  FOR DELETE
+  TO authenticated
+  USING (
+    LOWER(user_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  );
+
+-- ============================================================================
+-- Punkt 40: Uni-Mensa-Speiseplan-Integration
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.mensa_menus (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  university TEXT NOT NULL,
+  mensa_name TEXT NOT NULL,
+  menu_date DATE NOT NULL,
+  dish_title TEXT NOT NULL,
+  dish_description TEXT,
+  diet_type TEXT NOT NULL DEFAULT 'classic' CHECK (diet_type IN ('classic', 'veggie', 'vegan', 'soup', 'dessert')),
+  price_student TEXT,
+  allergens TEXT,
+  author_email TEXT NOT NULL,
+  is_official BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_mensa_menus_date_uni ON public.mensa_menus (menu_date, university, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_mensa_menus_author ON public.mensa_menus (author_email);
+
+CREATE TABLE IF NOT EXISTS public.mensa_menu_votes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  menu_id UUID NOT NULL REFERENCES public.mensa_menus(id) ON DELETE CASCADE,
+  user_email TEXT NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  UNIQUE (menu_id, user_email)
+);
+
+CREATE INDEX IF NOT EXISTS idx_mensa_menu_votes_menu ON public.mensa_menu_votes (menu_id);
+
+ALTER TABLE public.mensa_menus ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.mensa_menu_votes ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "mensa_menus_select" ON public.mensa_menus;
+CREATE POLICY "mensa_menus_select"
+  ON public.mensa_menus
+  FOR SELECT
+  TO authenticated
+  USING (true);
+
+DROP POLICY IF EXISTS "mensa_menus_insert" ON public.mensa_menus;
+CREATE POLICY "mensa_menus_insert"
+  ON public.mensa_menus
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  );
+
+DROP POLICY IF EXISTS "mensa_menus_update" ON public.mensa_menus;
+CREATE POLICY "mensa_menus_update"
+  ON public.mensa_menus
+  FOR UPDATE
+  TO authenticated
+  USING (
+    LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+    OR EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+        AND u.is_admin = true
+    )
+  )
+  WITH CHECK (
+    LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+    OR EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+        AND u.is_admin = true
+    )
+  );
+
+DROP POLICY IF EXISTS "mensa_menus_delete" ON public.mensa_menus;
+CREATE POLICY "mensa_menus_delete"
+  ON public.mensa_menus
+  FOR DELETE
+  TO authenticated
+  USING (
+    LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+    OR EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+        AND u.is_admin = true
+    )
+  );
+
+DROP POLICY IF EXISTS "mensa_menu_votes_select" ON public.mensa_menu_votes;
+CREATE POLICY "mensa_menu_votes_select"
+  ON public.mensa_menu_votes
+  FOR SELECT
+  TO authenticated
+  USING (true);
+
+DROP POLICY IF EXISTS "mensa_menu_votes_insert" ON public.mensa_menu_votes;
+CREATE POLICY "mensa_menu_votes_insert"
+  ON public.mensa_menu_votes
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    LOWER(user_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  );
+
+DROP POLICY IF EXISTS "mensa_menu_votes_delete" ON public.mensa_menu_votes;
+CREATE POLICY "mensa_menu_votes_delete"
+  ON public.mensa_menu_votes
+  FOR DELETE
+  TO authenticated
+  USING (
+    LOWER(user_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  );

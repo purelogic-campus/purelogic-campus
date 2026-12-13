@@ -847,6 +847,7 @@ input[type="password"],
 input[type="number"],
 input[type="search"],
 input[type="datetime-local"],
+input[type="date"],
 select,
 textarea {
   width: 100%;
@@ -3105,5 +3106,826 @@ body.light-mode .qr-card-surface {
 
   .qr-code-box {
     width: 185px;
+  }
+}
+
+/* ============================================================================
+ * Punkt 39: Job- und Praktikumsbörse für Studierende (4 Themes)
+ * ========================================================================== */
+
+.jobs-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9600;
+  background: rgba(9, 13, 22, 0.88);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+
+body.theme-light .jobs-modal-overlay,
+body.light-mode .jobs-modal-overlay {
+  background: rgba(15, 23, 42, 0.68);
+}
+
+.jobs-modal-shell {
+  width: 100%;
+  max-width: 620px;
+  height: min(90dvh, 780px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-auth);
+}
+
+.jobs-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.jobs-modal-title {
+  font-size: 17px;
+  font-weight: 900;
+  color: var(--primary-text);
+  margin: 0 0 2px 0;
+}
+
+.jobs-modal-subtitle {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin: 0;
+  line-height: 1.35;
+}
+
+.jobs-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.jobs-create-toggle-btn {
+  padding: 6px 12px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.jobs-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.jobs-close-btn:hover {
+  background: var(--card-hover);
+}
+
+.jobs-create-panel {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px;
+  overflow-y: auto;
+  max-height: 46dvh;
+  flex-shrink: 0;
+}
+
+.jobs-create-panel input,
+.jobs-create-panel select,
+.jobs-create-panel textarea {
+  margin-bottom: 8px;
+  padding: 9px 11px;
+  font-size: 12px;
+}
+
+.jobs-form-heading {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text);
+  margin: 0 0 10px 0;
+}
+
+.jobs-form-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.jobs-form-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.jobs-form-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.jobs-submit-btn {
+  margin-top: 0;
+  padding: 10px 14px;
+  font-size: 12px;
+  flex: 1;
+}
+
+.jobs-filters-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.jobs-scope-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  padding: 4px;
+  border-radius: 12px;
+}
+
+.jobs-scope-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 800;
+  padding: 7px 8px;
+  border-radius: 9px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.jobs-scope-btn.active {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.jobs-search-row {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr;
+  gap: 6px;
+}
+
+.jobs-search-row input,
+.jobs-search-row select {
+  margin-bottom: 0;
+  padding: 8px 10px;
+  font-size: 11px;
+}
+
+.jobs-type-pills {
+  margin-bottom: 0;
+  padding-bottom: 2px;
+}
+
+.jobs-list-container {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 2px;
+}
+
+.jobs-empty-state,
+.jobs-error-box {
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 26px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.jobs-error-box {
+  color: var(--danger);
+}
+
+.jobs-card {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.jobs-card:hover {
+  border-color: var(--primary);
+}
+
+.jobs-card.is-inactive {
+  opacity: 0.72;
+}
+
+.jobs-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.jobs-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+
+.jobs-type-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  background: rgba(99, 102, 241, 0.2);
+  border: 1px solid rgba(99, 102, 241, 0.45);
+  color: var(--primary-text);
+}
+
+.jobs-type-badge.is-internship {
+  background: rgba(236, 72, 153, 0.16);
+  border-color: rgba(236, 72, 153, 0.45);
+  color: var(--accent);
+}
+
+.jobs-type-badge.is-research,
+.jobs-type-badge.is-tutoring {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: var(--success);
+}
+
+.jobs-type-badge.is-parttime {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: var(--admin);
+}
+
+.jobs-bookmark-btn {
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  border-radius: 10px;
+  width: 30px;
+  height: 30px;
+  font-size: 15px;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+
+.jobs-bookmark-btn:hover {
+  transform: scale(1.06);
+  border-color: var(--admin);
+}
+
+.jobs-bookmark-btn.is-saved {
+  border-color: var(--admin);
+  background: rgba(245, 158, 11, 0.16);
+  color: var(--admin);
+}
+
+.jobs-card-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--text);
+  margin: 0;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.jobs-card-company {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary-text);
+}
+
+.jobs-card-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+  align-items: center;
+}
+
+.jobs-comp-pill {
+  font-weight: 800;
+  color: var(--success);
+}
+
+.jobs-card-desc {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text);
+  margin: 0;
+  white-space: pre-line;
+  word-break: break-word;
+}
+
+.jobs-card-req {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-muted);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 7px 10px;
+  word-break: break-word;
+}
+
+.jobs-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.jobs-card-author {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.jobs-author-btn {
+  background: transparent;
+  border: none;
+  padding: 2px 4px;
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.jobs-author-btn:hover {
+  text-decoration: underline;
+  color: var(--primary-text);
+}
+
+.jobs-card-cta-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.jobs-apply-link-btn {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.jobs-owner-bar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+}
+
+@media (max-width: 640px) {
+  .jobs-modal-overlay {
+    padding: 8px;
+  }
+
+  .jobs-modal-shell {
+    height: 95dvh;
+    padding: 12px;
+  }
+
+  .jobs-form-grid-2,
+  .jobs-form-grid-3,
+  .jobs-search-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ============================================================================
+ * Punkt 40: Uni-Mensa-Speiseplan-Integration (4 Themes)
+ * ========================================================================== */
+
+.mensa-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9600;
+  background: rgba(9, 13, 22, 0.88);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+
+body.theme-light .mensa-modal-overlay,
+body.light-mode .mensa-modal-overlay {
+  background: rgba(15, 23, 42, 0.68);
+}
+
+.mensa-modal-shell {
+  width: 100%;
+  max-width: 620px;
+  height: min(90dvh, 780px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-auth);
+}
+
+.mensa-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.mensa-modal-title {
+  font-size: 17px;
+  font-weight: 900;
+  color: var(--primary-text);
+  margin: 0 0 2px 0;
+}
+
+.mensa-modal-subtitle {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin: 0;
+  line-height: 1.35;
+}
+
+.mensa-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.mensa-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mensa-close-btn:hover {
+  background: var(--card-hover);
+}
+
+.mensa-create-panel {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px;
+  overflow-y: auto;
+  max-height: 44dvh;
+  flex-shrink: 0;
+}
+
+.mensa-create-panel input,
+.mensa-create-panel select {
+  margin-bottom: 8px;
+  padding: 9px 11px;
+  font-size: 12px;
+}
+
+.mensa-form-heading {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text);
+  margin: 0 0 10px 0;
+}
+
+.mensa-form-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.mensa-form-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.mensa-form-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.mensa-submit-btn {
+  margin-top: 0;
+  padding: 10px 14px;
+  font-size: 12px;
+  flex: 1;
+}
+
+.mensa-controls-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.mensa-date-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mensa-date-row input[type="date"] {
+  margin-bottom: 0;
+  padding: 6px 10px;
+  font-size: 11px;
+  flex: 1;
+}
+
+.mensa-filter-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.mensa-filter-row select,
+.mensa-filter-row input {
+  margin-bottom: 0;
+  padding: 8px 10px;
+  font-size: 11px;
+}
+
+.mensa-location-banner {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 7px 10px;
+  font-size: 11px;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mensa-diet-pills {
+  margin-bottom: 0;
+  padding-bottom: 2px;
+}
+
+.mensa-list-container {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 2px;
+}
+
+.mensa-empty-state {
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 26px 14px;
+}
+
+.mensa-basis-notice {
+  background: rgba(99, 102, 241, 0.12);
+  border: 1px solid rgba(99, 102, 241, 0.35);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 9px 12px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.mensa-dish-card {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.15s ease;
+}
+
+.mensa-dish-card:hover {
+  border-color: var(--primary);
+}
+
+.mensa-dish-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mensa-dish-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+
+.mensa-diet-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  background: rgba(99, 102, 241, 0.18);
+  border: 1px solid rgba(99, 102, 241, 0.45);
+  color: var(--primary-text);
+}
+
+.mensa-diet-badge.is-veggie,
+.mensa-diet-badge.is-vegan {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: var(--success);
+}
+
+.mensa-diet-badge.is-soup {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: var(--admin);
+}
+
+.mensa-diet-badge.is-dessert {
+  background: rgba(236, 72, 153, 0.16);
+  border-color: rgba(236, 72, 153, 0.45);
+  color: var(--accent);
+}
+
+.mensa-price-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: var(--success);
+  white-space: nowrap;
+}
+
+.mensa-dish-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--text);
+  margin: 0;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.mensa-dish-place {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--primary-text);
+}
+
+.mensa-dish-desc {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+  margin: 0;
+  word-break: break-word;
+}
+
+.mensa-dish-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.mensa-dish-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mensa-allergen-chip {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--admin);
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.mensa-author-name {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.mensa-dish-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mensa-vote-btn {
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.mensa-vote-btn:hover {
+  border-color: var(--primary);
+}
+
+.mensa-vote-btn.is-voted {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.mensa-allergen-legend {
+  font-size: 10px;
+  color: var(--text-muted);
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+  line-height: 1.35;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .mensa-modal-overlay {
+    padding: 8px;
+  }
+
+  .mensa-modal-shell {
+    height: 95dvh;
+    padding: 12px;
+  }
+
+  .mensa-form-grid-2,
+  .mensa-form-grid-3,
+  .mensa-filter-row {
+    grid-template-columns: 1fr;
   }
 }

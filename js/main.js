@@ -1,4 +1,4 @@
-// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34/35/38)
+// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34/35/38/39/40)
 import { _supabase } from './config.js';
 import { state } from './state.js';
 import { checkPasswordRecoveryFlow } from './auth.js';
@@ -20,6 +20,8 @@ import {
     loadStaffVerificationAdminPanel
 } from './features/staff-verification.js';
 import { handleQrProfileDeepLink } from './features/qr-card.js';
+import { openCampusJobsModal, closeCampusJobsModal, loadCampusJobs } from './features/jobs.js';
+import { openCampusMensaModal, closeCampusMensaModal, loadCampusMensaMenus } from './features/mensa.js';
 import { changeLanguage } from './i18n.js';
 
 const AVATAR_BUCKET = 'avatars';
@@ -159,6 +161,16 @@ window.retryNetworkSync = async function() {
         loadMyStoryHighlights();
         loadMyStaffBadgeStatus(refreshedUser || null);
         loadCampusEvents(true);
+
+        const jobsModal = document.getElementById('campus-jobs-modal');
+        if (jobsModal && !jobsModal.classList.contains('hidden')) {
+            loadCampusJobs(true);
+        }
+
+        const mensaModal = document.getElementById('campus-mensa-modal');
+        if (mensaModal && !mensaModal.classList.contains('hidden')) {
+            loadCampusMensaMenus(true);
+        }
 
         const rankingTab = document.getElementById('tab-ranking');
         if (rankingTab && !rankingTab.classList.contains('hidden') && typeof window.loadRankingData === 'function') {
@@ -1045,6 +1057,10 @@ function setupGlobalWindowHandlers() {
     };
 
     window.openCampusCalendar = openCampusCalendar;
+    window.openCampusJobsModal = openCampusJobsModal;
+    window.closeCampusJobsModal = closeCampusJobsModal;
+    window.openCampusMensaModal = openCampusMensaModal;
+    window.closeCampusMensaModal = closeCampusMensaModal;
     window.changeLanguage = changeLanguage;
 }
 
