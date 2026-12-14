@@ -1,8 +1,9 @@
-// js/features/creator-rewards.js • Vergütungs-, Partner-Level-, Cheer- & Prämien-System für Streamer (Punkt 52)
+// js/features/creator-rewards.js • Vergütungs-, Partner-Level-, Cheer- & Prämien-System für Streamer (Punkt 52 & Verknüpfung Punkt 43)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
 import { renderOfflineBanner, isNetworkError } from '../network.js';
+import { openCreatorAnalyticsModal } from './creator-analytics.js';
 
 const LOCAL_CLAIMS_KEY_PREFIX = 'pure_logic_creator_claims_v1_';
 const LOCAL_REDEMPTIONS_KEY_PREFIX = 'pure_logic_creator_redemptions_v1_';
@@ -239,13 +240,24 @@ function ensureCreatorStudioModal() {
                     <h3 id="creator-studio-title" style="font-size: 17px; font-weight: 900; color: #f59e0b; margin: 0;">💎 Creator-Studio & Vergütung</h3>
                     <div style="font-size: 11px; color: var(--text-muted);">Partner-Level, Einnahmen, Quests & Campus-Prämien</div>
                 </div>
-                <button type="button" onclick="closeCreatorStudioModal()" aria-label="Creator-Studio schließen" style="background: rgba(255,255,255,0.08); border: 1px solid var(--border); color: var(--text); width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-weight: 900;">✕</button>
+                <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+                    <button type="button" id="creator-studio-analytics-btn" class="btn btn-secondary btn-sm" style="font-weight: 800; font-size: 11px;">📊 Statistiken</button>
+                    <button type="button" onclick="closeCreatorStudioModal()" aria-label="Creator-Studio schließen" style="background: rgba(255,255,255,0.08); border: 1px solid var(--border); color: var(--text); width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-weight: 900;">✕</button>
+                </div>
             </div>
             <div id="creator-studio-body" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 2px;">
                 <p style="font-size: 12px; color: var(--text-muted); text-align: center; padding: 20px;">Lade Creator-Statistiken...</p>
             </div>
         </div>
     `;
+
+    const analyticsBtn = modal.querySelector('#creator-studio-analytics-btn');
+    if (analyticsBtn) {
+        analyticsBtn.addEventListener('click', () => {
+            closeCreatorStudioModal();
+            openCreatorAnalyticsModal();
+        });
+    }
 
     modal.addEventListener('click', (e) => {
         if (e.target === modal) closeCreatorStudioModal();
@@ -271,6 +283,14 @@ async function renderCreatorStudioContent() {
 
     body.innerHTML = `
         ${stats.offline ? `<div class="offline-fallback-box" style="margin: 0;"><div class="offline-fallback-title">📡 Offline-Ansicht</div><div class="offline-fallback-desc">Du bist aktuell offline. Einlösen von Boni und Prämien benötigt Internetverbindung.</div></div>` : ''}
+
+        <button type="button" onclick="closeCreatorStudioModal(); if(window.openCreatorAnalyticsModal) window.openCreatorAnalyticsModal();" style="width: 100%; text-align: left; background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(236, 72, 153, 0.18)); border: 1px solid rgba(129, 140, 248, 0.45); border-radius: 12px; padding: 11px 14px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+            <div>
+                <div style="font-size: 13px; font-weight: 900; color: var(--text);">📊 Statistiken-Dashboard (Aufrufe über Zeit)</div>
+                <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Tägliche Aufrufe, Trend-Vergleich, Engagement-Rate & Top-Inhalte ansehen</div>
+            </div>
+            <span style="font-size: 14px; font-weight: 900; color: var(--primary-text);">→</span>
+        </button>
 
         <div style="background: linear-gradient(135deg, rgba(99,102,241,0.16), rgba(245,158,11,0.14)); border: 1px solid rgba(245,158,11,0.45); border-radius: 14px; padding: 14px;">
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
@@ -424,6 +444,8 @@ export async function claimCreatorMilestone(milestoneId) {
 
         const scoreBadge = document.getElementById('score');
         if (scoreBadge) scoreBadge.textContent = `${nextBalance} P`;
+        const pointsPageBadge = document.getElementById('points-page-score-badge');
+        if (pointsPageBadge) pointsPageBadge.textContent = `${nextBalance} P`;
 
         const updatedClaims = Array.from(new Set([...stats.claimedMilestones, milestoneId]));
         writeLocalClaims(myEmail, updatedClaims);
@@ -485,6 +507,8 @@ export async function redeemCreatorReward(rewardId) {
 
         const scoreBadge = document.getElementById('score');
         if (scoreBadge) scoreBadge.textContent = `${nextBalance} P`;
+        const pointsPageBadge = document.getElementById('points-page-score-badge');
+        if (pointsPageBadge) pointsPageBadge.textContent = `${nextBalance} P`;
 
         const redemptionEntry = {
             id: crypto.randomUUID(),
@@ -606,6 +630,8 @@ export async function submitStreamerCheerTip() {
         await _supabase.from('users').update({ logic_score: newMyScore }).eq('email', myEmail);
         const scoreBadge = document.getElementById('score');
         if (scoreBadge) scoreBadge.textContent = `${newMyScore} P`;
+        const pointsPageBadge = document.getElementById('points-page-score-badge');
+        if (pointsPageBadge) pointsPageBadge.textContent = `${newMyScore} P`;
 
         if (activeCheerContext.hostEmail) {
             const { data: hostData } = await _supabase

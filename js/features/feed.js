@@ -1,4 +1,4 @@
-// js/features/feed.js - Vollständiges Campus-Feed & Medien Modul mit Engagement-Scoring, Hashtag-Suche, Offline-Fallback, Tastatur-A11y, Staff-Badge (Punkt 35), Inhalts-Meldung (Punkt 36), QR-Visitenkarte (Punkt 38) & direktem Folgen-Button (Punkt 47)
+// js/features/feed.js - Vollständiges Campus-Feed & Medien Modul mit Engagement-Scoring, Hashtag-Suche, Offline-Fallback, Tastatur-A11y, Staff-Badge (Punkt 35), Inhalts-Meldung (Punkt 36), QR-Visitenkarte (Punkt 38), View-Tracking (Punkt 43) & direktem Folgen-Button (Punkt 47)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
@@ -545,14 +545,14 @@ export async function uploadTrimmedMedia() {
 }
 
 /**
- * Erhöht den View-Counter eines Beitrags in der Datenbank
+ * Erhöht den View-Counter eines Beitrags in der Datenbank und protokolliert das View-Event für Punkt 43
  */
 async function incrementPostView(postId) {
     if (!isDeviceOnline()) return;
     try {
         const { data: post } = await _supabase
             .from('media_posts')
-            .select('views')
+            .select('views, author_email')
             .eq('id', postId)
             .single();
 
@@ -565,6 +565,18 @@ async function incrementPostView(postId) {
 
             const viewEl = document.getElementById(`view-count-${postId}`);
             if (viewEl) viewEl.textContent = `👁️ ${nextViews}`;
+
+            if (post.author_email) {
+                try {
+                    await _supabase.from('creator_view_events').insert([{
+                        content_type: 'post',
+                        content_id: String(postId),
+                        author_email: String(post.author_email).trim().toLowerCase(),
+                        viewer_email: state.currentUserEmail ? String(state.currentUserEmail).trim().toLowerCase() : null,
+                        viewed_at: new Date().toISOString()
+                    }]);
+                } catch (_evErr) {}
+            }
         }
     } catch (err) {
         console.warn('View-Update fehlgeschlagen:', err);

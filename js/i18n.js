@@ -340,7 +340,11 @@ export const translations = {
         profilePageSubtitle: "Verwalte dein Profil, Story-Highlights, Aktivitäten & Einstellungen.",
         profileEditSectionTitle: "✏️ Profil bearbeiten",
         followBtn: "+ Folgen",
-        followingBtn: "✓ Gefolgt"
+        followingBtn: "✓ Gefolgt",
+        creatorStatsBtn: "📊 Creator-Statistiken",
+        creatorStatsBtnDesc: "Aufrufe über Zeit, Reichweite & Top-Beiträge",
+        creatorStatsTitle: "📊 Creator-Statistiken",
+        creatorStatsSubtitle: "Aufrufe über Zeit, Reichweite, Engagement & Top-Inhalte"
     },
     en: {
         authWelcome: "Hey there 👋",
@@ -681,7 +685,11 @@ export const translations = {
         profilePageSubtitle: "Manage your profile, story highlights, activity & settings.",
         profileEditSectionTitle: "✏️ Edit Profile",
         followBtn: "+ Follow",
-        followingBtn: "✓ Following"
+        followingBtn: "✓ Following",
+        creatorStatsBtn: "📊 Creator Analytics",
+        creatorStatsBtnDesc: "Views over time, reach & top posts",
+        creatorStatsTitle: "📊 Creator Analytics",
+        creatorStatsSubtitle: "Views over time, reach, engagement & top content"
     },
     it: {
         authWelcome: "Ciao 👋",
@@ -1022,7 +1030,11 @@ export const translations = {
         profilePageSubtitle: "Gestisci profilo, storie in evidenza, attività e impostazioni.",
         profileEditSectionTitle: "✏️ Modifica profilo",
         followBtn: "+ Segui",
-        followingBtn: "✓ Seguito"
+        followingBtn: "✓ Seguito",
+        creatorStatsBtn: "📊 Statistiche Creator",
+        creatorStatsBtnDesc: "Visualizzazioni nel tempo, copertura e post migliori",
+        creatorStatsTitle: "📊 Statistiche Creator",
+        creatorStatsSubtitle: "Visualizzazioni nel tempo, copertura, interazioni e contenuti top"
     },
     bks: {
         authWelcome: "Ćao 👋",
@@ -1363,7 +1375,11 @@ export const translations = {
         profilePageSubtitle: "Upravljaj profilom, istaknutim pričama, aktivnostima i postavkama.",
         profileEditSectionTitle: "✏️ Uredi profil",
         followBtn: "+ Prati",
-        followingBtn: "✓ Praćeno"
+        followingBtn: "✓ Praćeno",
+        creatorStatsBtn: "📊 Statistika kreatora",
+        creatorStatsBtnDesc: "Pregledi kroz vrijeme, doseg i top objave",
+        creatorStatsTitle: "📊 Statistika kreatora",
+        creatorStatsSubtitle: "Pregledi kroz vrijeme, doseg, interakcije i top sadržaj"
     },
     tr: {
         authWelcome: "Merhaba 👋",
@@ -1704,7 +1720,11 @@ export const translations = {
         profilePageSubtitle: "Profilini, öne çıkan hikayelerini, etkinliklerini ve ayarlarını yönet.",
         profileEditSectionTitle: "✏️ Profili düzenle",
         followBtn: "+ Takip et",
-        followingBtn: "✓ Takip ediliyor"
+        followingBtn: "✓ Takip ediliyor",
+        creatorStatsBtn: "📊 İçerik İstatistikleri",
+        creatorStatsBtnDesc: "Zaman içindeki görüntülenmeler, erişim ve popüler gönderiler",
+        creatorStatsTitle: "📊 İçerik İstatistikleri",
+        creatorStatsSubtitle: "Zaman içindeki görüntülenmeler, erişim, etkileşim ve en iyi içerikler"
     },
     es: {
         authWelcome: "Hola 👋",
@@ -2045,7 +2065,11 @@ export const translations = {
         profilePageSubtitle: "Gestiona tu perfil, historias destacadas, actividad y ajustes.",
         profileEditSectionTitle: "✏️ Editar perfil",
         followBtn: "+ Seguir",
-        followingBtn: "✓ Siguiendo"
+        followingBtn: "✓ Siguiendo",
+        creatorStatsBtn: "📊 Estadísticas Creator",
+        creatorStatsBtnDesc: "Visualizaciones en el tiempo, alcance y mejores publicaciones",
+        creatorStatsTitle: "📊 Estadísticas Creator",
+        creatorStatsSubtitle: "Visualizaciones en el tiempo, alcance, interacción y contenido top"
     },
     fr: {
         authWelcome: "Salut 👋",
@@ -2386,7 +2410,11 @@ export const translations = {
         profilePageSubtitle: "Gérez votre profil, stories à la une, activités et paramètres.",
         profileEditSectionTitle: "✏️ Modifier le profil",
         followBtn: "+ Suivre",
-        followingBtn: "✓ Suivi"
+        followingBtn: "✓ Suivi",
+        creatorStatsBtn: "📊 Statistiques Créateur",
+        creatorStatsBtnDesc: "Vues dans le temps, portée et meilleures publications",
+        creatorStatsTitle: "📊 Statistiques Créateur",
+        creatorStatsSubtitle: "Vues dans le temps, portée, engagement et meilleurs contenus"
     },
     pl: {
         authWelcome: "Cześć 👋",
@@ -2727,7 +2755,11 @@ export const translations = {
         profilePageSubtitle: "Zarządzaj profilem, wyróżnionymi relacjami, aktywnością i ustawieniami.",
         profileEditSectionTitle: "✏️ Edytuj profil",
         followBtn: "+ Obserwuj",
-        followingBtn: "✓ Obserwujesz"
+        followingBtn: "✓ Obserwujesz",
+        creatorStatsBtn: "📊 Statystyki twórcy",
+        creatorStatsBtnDesc: "Wyświetlenia w czasie, zasięg i najlepsze posty",
+        creatorStatsTitle: "📊 Statystyki twórcy",
+        creatorStatsSubtitle: "Wyświetlenia w czasie, zasięg, zaangażowanie i najlepsze treści"
     },
     hu: {
         authWelcome: "Szia 👋",
@@ -3068,7 +3100,11 @@ export const translations = {
         profilePageSubtitle: "Kezeld a profilodat, kiemelt sztorijaidat, tevékenységeidet és beállításaidat.",
         profileEditSectionTitle: "✏️ Profil szerkesztése",
         followBtn: "+ Követés",
-        followingBtn: "✓ Követve"
+        followingBtn: "✓ Követve",
+        creatorStatsBtn: "📊 Alkotói statisztikák",
+        creatorStatsBtnDesc: "Megtekintések időben, elérés és top bejegyzések",
+        creatorStatsTitle: "📊 Alkotói statisztikák",
+        creatorStatsSubtitle: "Megtekintések időben, elérés, aktivitás és legjobb tartalmak"
     },
     uk: {
         authWelcome: "Привіт 👋",
@@ -3409,7 +3445,11 @@ export const translations = {
         profilePageSubtitle: "Керуйте профілем, вибраними історіями, активністю та налаштуваннями.",
         profileEditSectionTitle: "✏️ Редагувати профіль",
         followBtn: "+ Підписатися",
-        followingBtn: "✓ Підписані"
+        followingBtn: "✓ Підписані",
+        creatorStatsBtn: "📊 Статистика автора",
+        creatorStatsBtnDesc: "Перегляди в часі, охоплення та топ-дописи",
+        creatorStatsTitle: "📊 Статистика автора",
+        creatorStatsSubtitle: "Перегляди в часі, охоплення, залученість і найкращий контент"
     }
 };
 

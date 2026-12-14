@@ -1,4 +1,4 @@
-// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34/35/38/39/40/48)
+// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34/35/38/39/40/43/48)
 import { _supabase } from './config.js';
 import { state } from './state.js';
 import { checkPasswordRecoveryFlow } from './auth.js';
@@ -22,6 +22,11 @@ import {
 import { handleQrProfileDeepLink } from './features/qr-card.js';
 import { openCampusJobsModal, closeCampusJobsModal, loadCampusJobs } from './features/jobs.js';
 import { openCampusMensaModal, closeCampusMensaModal, loadCampusMensaMenus } from './features/mensa.js';
+import {
+    openCreatorAnalyticsModal,
+    closeCreatorAnalyticsModal,
+    refreshCreatorAnalytics
+} from './features/creator-analytics.js';
 import { changeLanguage } from './i18n.js';
 
 const AVATAR_BUCKET = 'avatars';
@@ -179,6 +184,11 @@ window.retryNetworkSync = async function() {
         const mensaModal = document.getElementById('campus-mensa-modal');
         if (mensaModal && !mensaModal.classList.contains('hidden')) {
             loadCampusMensaMenus(true);
+        }
+
+        const analyticsModal = document.getElementById('creator-analytics-modal');
+        if (analyticsModal && !analyticsModal.classList.contains('hidden')) {
+            refreshCreatorAnalytics();
         }
 
         const rankingTab = document.getElementById('tab-ranking');
@@ -1089,5 +1099,7 @@ function setupGlobalWindowHandlers() {
     window.closeCampusJobsModal = closeCampusJobsModal;
     window.openCampusMensaModal = openCampusMensaModal;
     window.closeCampusMensaModal = closeCampusMensaModal;
+    window.openCreatorAnalyticsModal = openCreatorAnalyticsModal;
+    window.closeCreatorAnalyticsModal = closeCreatorAnalyticsModal;
     window.changeLanguage = changeLanguage;
 }

@@ -436,3 +436,50 @@ CREATE POLICY "mensa_menu_votes_delete"
   USING (
     LOWER(user_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
   );
+
+-- ============================================================================
+-- Punkt 43: Statistiken-Dashboard für Content Creators (Aufrufe über Zeit)
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.creator_view_events (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  content_type TEXT NOT NULL CHECK (content_type IN ('post', 'live')),
+  content_id TEXT NOT NULL,
+  author_email TEXT NOT NULL,
+  viewer_email TEXT,
+  viewed_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_creator_view_events_author_date
+  ON public.creator_view_events (author_email, viewed_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_creator_view_events_content
+  ON public.creator_view_events (content_type, content_id);
+
+ALTER TABLE public.creator_view_events ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "creator_view_events_select" ON public.creator_view_events;
+CREATE POLICY "creator_view_events_select"
+  ON public.creator_view_events
+  FOR SELECT
+  TO authenticated
+  USING (
+    LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+    OR EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+        AND u.is_admin = true
+    )
+  );
+
+DROP POLICY IF EXISTS "creator_view_events_insert" ON public.creator_view_events;
+CREATE POLICY "creator_view_events_insert"
+  ON public.creator_view_events
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    viewer_email IS NULL
+    OR LOWER(viewer_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  );

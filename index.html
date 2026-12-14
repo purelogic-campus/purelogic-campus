@@ -359,6 +359,10 @@
                 <span class="points-hub-tile-title" data-i18n="mensaMenuBtn">🍽️ Uni-Mensa Speiseplan</span>
                 <span class="points-hub-tile-desc">Tagesmenüs, Studi-Preise & Allergene</span>
               </button>
+              <button type="button" class="points-hub-tile" onclick="openCreatorAnalyticsModal()">
+                <span class="points-hub-tile-title" data-i18n="creatorStatsBtn">📊 Creator-Statistiken</span>
+                <span class="points-hub-tile-desc" data-i18n="creatorStatsBtnDesc">Aufrufe über Zeit, Reichweite & Top-Beiträge</span>
+              </button>
               <button type="button" class="points-hub-tile" data-open-group-chats onclick="openLectureGroupChatsModal()">
                 <span class="points-hub-tile-title">🎓 Vorlesungs-Gruppenchats</span>
                 <span class="points-hub-tile-desc">Chats für Studiengänge & Lehrveranstaltungen</span>
@@ -426,7 +430,10 @@
                   <div style="font-size: 10px; color: var(--text-muted); margin-top: 3px; font-weight: 600;" id="follower-stats">0 Follower • 0 Gefolgt</div>
                 </div>
               </div>
-              <button type="button" id="profile-header-qr-btn" class="btn btn-secondary btn-sm" data-i18n="qrOpenCardBtn" onclick="if(window.openQrBusinessCardModal) window.openQrBusinessCardModal()" aria-label="Campus-Visitenkarte mit QR-Code öffnen" style="margin-left: auto; font-weight: 800;">🪪 QR-Visitenkarte</button>
+              <div style="display:flex; align-items:center; gap:8px; margin-left:auto; flex-wrap:wrap;">
+                <button type="button" id="profile-header-stats-btn" class="btn btn-secondary btn-sm" data-i18n="creatorStatsBtn" onclick="if(window.openCreatorAnalyticsModal) window.openCreatorAnalyticsModal()" aria-label="Creator-Statistiken öffnen" style="font-weight: 800;">📊 Creator-Statistiken</button>
+                <button type="button" id="profile-header-qr-btn" class="btn btn-secondary btn-sm" data-i18n="qrOpenCardBtn" onclick="if(window.openQrBusinessCardModal) window.openQrBusinessCardModal()" aria-label="Campus-Visitenkarte mit QR-Code öffnen" style="font-weight: 800;">🪪 QR-Visitenkarte</button>
+              </div>
             </div>
             <div id="profile-staff-verification-box" style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;"></div>
           </div>
@@ -446,6 +453,7 @@
             <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">Teile deinen Status in deiner WhatsApp-Status oder Insta-Story und hol dir Extrapunkte!</p>
             <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
               <button type="button" class="btn" onclick="shareProfileCard()" style="margin-top: 0; width: auto; background: var(--gradient-main); font-size: 12px; padding: 8px 14px;">📲 Profil in WhatsApp / Insta teilen</button>
+              <button type="button" class="btn btn-secondary" id="open-creator-stats-btn" data-i18n="creatorStatsBtn" onclick="if(window.openCreatorAnalyticsModal) window.openCreatorAnalyticsModal()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">📊 Creator-Statistiken</button>
               <button type="button" class="btn btn-secondary" id="open-qr-card-btn" data-i18n="qrOpenCardBtn" onclick="if(window.openQrBusinessCardModal) window.openQrBusinessCardModal()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">🪪 QR-Visitenkarte</button>
               <button type="button" class="btn btn-secondary" data-open-group-chats onclick="openLectureGroupChatsModal()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">🎓 Vorlesungs-Gruppenchats</button>
               <button type="button" class="btn btn-secondary" id="push-permission-btn" onclick="requestPushPermission()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">🔔 Push aktivieren</button>
@@ -894,6 +902,7 @@
 <script type="module" src="js/features/qr-card.js?v=6"></script>
 <script type="module" src="js/features/jobs.js?v=6"></script>
 <script type="module" src="js/features/mensa.js?v=6"></script>
+<script type="module" src="js/features/creator-analytics.js?v=6"></script>
 
 <script type="module">
   import { _supabase } from './js/config.js?v=6';
