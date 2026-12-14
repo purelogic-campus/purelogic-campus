@@ -338,7 +338,9 @@ export const translations = {
         backToFeedBtn: "← Zurück",
         profilePageTitle: "👤 Mein Campus-Profil",
         profilePageSubtitle: "Verwalte dein Profil, Story-Highlights, Aktivitäten & Einstellungen.",
-        profileEditSectionTitle: "✏️ Profil bearbeiten"
+        profileEditSectionTitle: "✏️ Profil bearbeiten",
+        followBtn: "+ Folgen",
+        followingBtn: "✓ Gefolgt"
     },
     en: {
         authWelcome: "Hey there 👋",
@@ -677,7 +679,9 @@ export const translations = {
         backToFeedBtn: "← Back",
         profilePageTitle: "👤 My Campus Profile",
         profilePageSubtitle: "Manage your profile, story highlights, activity & settings.",
-        profileEditSectionTitle: "✏️ Edit Profile"
+        profileEditSectionTitle: "✏️ Edit Profile",
+        followBtn: "+ Follow",
+        followingBtn: "✓ Following"
     },
     it: {
         authWelcome: "Ciao 👋",
@@ -1016,7 +1020,9 @@ export const translations = {
         backToFeedBtn: "← Indietro",
         profilePageTitle: "👤 Il mio Profilo Campus",
         profilePageSubtitle: "Gestisci profilo, storie in evidenza, attività e impostazioni.",
-        profileEditSectionTitle: "✏️ Modifica profilo"
+        profileEditSectionTitle: "✏️ Modifica profilo",
+        followBtn: "+ Segui",
+        followingBtn: "✓ Seguito"
     },
     bks: {
         authWelcome: "Ćao 👋",
@@ -1355,7 +1361,9 @@ export const translations = {
         backToFeedBtn: "← Nazad",
         profilePageTitle: "👤 Moj Kampus Profil",
         profilePageSubtitle: "Upravljaj profilom, istaknutim pričama, aktivnostima i postavkama.",
-        profileEditSectionTitle: "✏️ Uredi profil"
+        profileEditSectionTitle: "✏️ Uredi profil",
+        followBtn: "+ Prati",
+        followingBtn: "✓ Praćeno"
     },
     tr: {
         authWelcome: "Merhaba 👋",
@@ -1644,7 +1652,7 @@ export const translations = {
         mensaFieldUni: "Üniversite *",
         mensaFieldLocationName: "Yemekhane Yeri *",
         mensaFieldDate: "Tarih *",
-        mensaFieldDiet: "Kategori *",
+        mensaFieldDiet: "Kategorija *",
         mensaDietClassic: "Klasik",
         mensaDietVeggie: "Vejetaryen",
         mensaDietVegan: "Vegan",
@@ -1694,7 +1702,9 @@ export const translations = {
         backToFeedBtn: "← Geri",
         profilePageTitle: "👤 Kampüs Profilim",
         profilePageSubtitle: "Profilini, öne çıkan hikayelerini, etkinliklerini ve ayarlarını yönet.",
-        profileEditSectionTitle: "✏️ Profili düzenle"
+        profileEditSectionTitle: "✏️ Profili düzenle",
+        followBtn: "+ Takip et",
+        followingBtn: "✓ Takip ediliyor"
     },
     es: {
         authWelcome: "Hola 👋",
@@ -2033,7 +2043,9 @@ export const translations = {
         backToFeedBtn: "← Volver",
         profilePageTitle: "👤 Mi Perfil del Campus",
         profilePageSubtitle: "Gestiona tu perfil, historias destacadas, actividad y ajustes.",
-        profileEditSectionTitle: "✏️ Editar perfil"
+        profileEditSectionTitle: "✏️ Editar perfil",
+        followBtn: "+ Seguir",
+        followingBtn: "✓ Siguiendo"
     },
     fr: {
         authWelcome: "Salut 👋",
@@ -2372,7 +2384,9 @@ export const translations = {
         backToFeedBtn: "← Retour",
         profilePageTitle: "👤 Mon Profil Campus",
         profilePageSubtitle: "Gérez votre profil, stories à la une, activités et paramètres.",
-        profileEditSectionTitle: "✏️ Modifier le profil"
+        profileEditSectionTitle: "✏️ Modifier le profil",
+        followBtn: "+ Suivre",
+        followingBtn: "✓ Suivi"
     },
     pl: {
         authWelcome: "Cześć 👋",
@@ -2711,7 +2725,9 @@ export const translations = {
         backToFeedBtn: "← Wróć",
         profilePageTitle: "👤 Mój Profil Kampusu",
         profilePageSubtitle: "Zarządzaj profilem, wyróżnionymi relacjami, aktywnością i ustawieniami.",
-        profileEditSectionTitle: "✏️ Edytuj profil"
+        profileEditSectionTitle: "✏️ Edytuj profil",
+        followBtn: "+ Obserwuj",
+        followingBtn: "✓ Obserwujesz"
     },
     hu: {
         authWelcome: "Szia 👋",
@@ -3050,7 +3066,9 @@ export const translations = {
         backToFeedBtn: "← Vissza",
         profilePageTitle: "👤 Campus Profilom",
         profilePageSubtitle: "Kezeld a profilodat, kiemelt sztorijaidat, tevékenységeidet és beállításaidat.",
-        profileEditSectionTitle: "✏️ Profil szerkesztése"
+        profileEditSectionTitle: "✏️ Profil szerkesztése",
+        followBtn: "+ Követés",
+        followingBtn: "✓ Követve"
     },
     uk: {
         authWelcome: "Привіт 👋",
@@ -3389,7 +3407,9 @@ export const translations = {
         backToFeedBtn: "← Назад",
         profilePageTitle: "👤 Мій профіль кампусу",
         profilePageSubtitle: "Керуйте профілем, вибраними історіями, активністю та налаштуваннями.",
-        profileEditSectionTitle: "✏️ Редагувати профіль"
+        profileEditSectionTitle: "✏️ Редагувати профіль",
+        followBtn: "+ Підписатися",
+        followingBtn: "✓ Підписані"
     }
 };
 
@@ -3414,6 +3434,12 @@ export function changeLanguage(langCode) {
         if (key && t[key]) {
             el.placeholder = t[key];
         }
+    });
+
+    // 3. Sichtbare Folgen-Buttons aktualisieren
+    document.querySelectorAll('[data-follow-email]').forEach(btn => {
+        const isFollowing = btn.classList.contains('is-following');
+        btn.textContent = isFollowing ? (t.followingBtn || '✓ Gefolgt') : (t.followBtn || '+ Folgen');
     });
 
     if (typeof window.loadMyStoryHighlights === 'function') {

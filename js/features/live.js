@@ -1,4 +1,4 @@
-// js/features/live.js • PURE LOGIC Live-Stream (WebRTC + Canvas-Fallback, Mobile-Overlay, Inaktivitäts-Timeout, Creator-Studio & Cheers, Monatsranking, Host/Mod-Controls, Auto-Weiterleitung, Timeout/Ban/Mute, Moderatoren-Rolle, OK-Popup, Geschenke & Sounds, Rubber-Stamp, PC-Chat & Offline-Schutz)
+// js/features/live.js • PURE LOGIC Live-Stream (WebRTC + Canvas-Fallback, Mobile-Overlay, Inaktivitäts-Timeout, Creator-Studio & Cheers, Monatsranking, Host/Mod-Controls, Auto-Weiterleitung, Timeout/Ban/Mute, Moderatoren-Rolle, OK-Popup, Geschenke & Sounds, Rubber-Stamp, PC-Chat, Offline-Schutz & direkter Folgen-Button Punkt 47)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
@@ -158,6 +158,65 @@ function escapeHtml(str) {
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
 }
+
+function getLiveFollowButtonLabels() {
+    try {
+        const lang = (
+            localStorage.getItem('pure_logic_lang') ||
+            localStorage.getItem('lang') ||
+            'de'
+        ).toLowerCase();
+        const t = window.translations?.[lang] || window.translations?.de || {};
+        return {
+            follow: t.followBtn || '+ Folgen',
+            following: t.followingBtn || '✓ Gefolgt'
+        };
+    } catch (_e) {
+        return {
+            follow: '+ Folgen',
+            following: '✓ Gefolgt'
+        };
+    }
+}
+
+async function loadCombinedFollowingSet() {
+    const followedSet = new Set();
+    if (!state.currentUserEmail || !canPollNetwork()) return followedSet;
+
+    try {
+        const [{ data: follows }, { data: legacyFollows }] = await Promise.all([
+            _supabase.from('follows').select('following_email').eq('follower_email', state.currentUserEmail),
+            _supabase.from('user_follows').select('following_email').eq('follower_email', state.currentUserEmail)
+        ]);
+
+        if (Array.isArray(follows)) {
+            follows.forEach((f) => {
+                if (f?.following_email) followedSet.add(String(f.following_email).trim().toLowerCase());
+            });
+        }
+        if (Array.isArray(legacyFollows)) {
+            legacyFollows.forEach((f) => {
+                if (f?.following_email) followedSet.add(String(f.following_email).trim().toLowerCase());
+            });
+        }
+    } catch (_e) {}
+
+    return followedSet;
+}
+
+window.toggleStreamHostFollow = async function(hostEmail, btnEl = null) {
+    resetLiveInactivityTimer();
+    const cleanHost = String(hostEmail || '').trim();
+    if (!cleanHost) return false;
+
+    if (typeof window.handleInlineFollowToggle === 'function') {
+        return window.handleInlineFollowToggle(cleanHost, btnEl, { skipFollowingReload: true });
+    }
+    if (typeof window.toggleFollowUser === 'function') {
+        return window.toggleFollowUser(cleanHost, { skipFollowingReload: true });
+    }
+    return false;
+};
 
 function getOrCreatePeerId() {
     if (myPeerId) return myPeerId;
@@ -1529,6 +1588,8 @@ async function awardHostLogicPoints(hostEmail, pointsToAdd) {
             if (state.currentUserEmail && state.currentUserEmail.toLowerCase() === hostEmail.toLowerCase()) {
                 const scoreBadge = document.getElementById('score');
                 if (scoreBadge) scoreBadge.textContent = `${nextScore} P`;
+                const pointsPageBadge = document.getElementById('points-page-score-badge');
+                if (pointsPageBadge) pointsPageBadge.textContent = `${nextScore} P`;
             }
         }
     } catch (_err) {}
@@ -2864,7 +2925,10 @@ function buildStreamCardHtml(stream, options) {
     const streamTitle = stream.title || 'Campus Stream';
     const streamId = stream.id ? String(stream.id) : '0000';
     const hostEmail = stream.host_email || '';
+    const normalizedHost = hostEmail.trim().toLowerCase();
+    const hostShortName = hostEmail ? hostEmail.split('@')[0] : 'streamer';
     const viewers = stream.viewers_count || 1;
+    const followLabels = getLiveFollowButtonLabels();
 
     let backgroundMediaHtml = '';
     if (isEnded) {
@@ -2876,11 +2940,19 @@ function buildStreamCardHtml(stream, options) {
         backgroundMediaHtml = `<div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; overflow: hidden; background: #000;"><img id="grid-thumb-img-${escapeAttr(streamId)}" src="${previewImageSrc}" style="width: 100%; height: 100%; object-fit: cover;" muted playsinline alt="Live Vorschau"></div>`;
     }
 
-    const badgeHtml = isEnded
-        ? `<div style="position: absolute; top: 12px; left: 12px; background: rgba(100, 116, 139, 0.25); border: 1px solid rgba(100, 116, 139, 0.6); color: #94a3b8; padding: 3px 8px; border-radius: 20px; font-size: 10px; font-weight: 900; z-index: 10;">VERGANGEN</div>`
-        : `<div style="position: absolute; top: 12px; left: 12px; display: flex; gap: 6px; z-index: 10;"><div style="background: rgba(239, 68, 68, 0.25); border: 1px solid rgba(239, 68, 68, 0.6); color: #ef4444; padding: 3px 8px; border-radius: 20px; font-size: 10px; font-weight: 900; display: flex; align-items: center; gap: 4px; backdrop-filter: blur(4px);"><span style="width: 6px; height: 6px; background: #ef4444; border-radius: 50%; display: inline-block;"></span> LIVE</div>${isFollowed ? `<div style="background: rgba(16, 185, 129, 0.25); border: 1px solid rgba(16, 185, 129, 0.6); color: #10b981; padding: 3px 8px; border-radius: 20px; font-size: 10px; font-weight: 900; backdrop-filter: blur(4px);">★ Gefolgt</div>` : ''}</div>`;
+    const followButtonHtml = (!isMyStream && hostEmail)
+        ? `<button type="button" class="inline-follow-btn inline-follow-btn--live-card ${isFollowed ? 'is-following' : ''}" data-follow-email="${escapeAttr(normalizedHost)}" data-follow-name="${escapeAttr(hostShortName)}" aria-pressed="${isFollowed}" aria-label="${isFollowed ? `${escapeAttr(hostShortName)} nicht mehr folgen` : `${escapeAttr(hostShortName)} folgen`}" onclick="event.stopPropagation(); window.toggleStreamHostFollow('${escapeAttr(hostEmail)}', this)">${isFollowed ? followLabels.following : followLabels.follow}</button>`
+        : '';
 
-    return `${backgroundMediaHtml}${badgeHtml}<div style="position: absolute; bottom: 0; left: 0; width: 100%; background: linear-gradient(0deg, rgba(9,13,22,0.98) 20%, rgba(9,13,22,0.7) 75%, transparent 100%); padding: 20px 14px 14px 14px; display: flex; flex-direction: column; align-items: flex-start; z-index: 10; box-sizing: border-box;"><div style="font-size: 11px; font-weight: 800; color: #818cf8; margin-bottom: 2px;">${isEnded ? '⏹️' : '🔴'} ${escapeHtml(category)}</div><div style="font-size: 13px; color: #fff; font-weight: 900; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%;">${escapeHtml(streamTitle)}</div><div style="font-size: 10px; color: var(--text-muted); margin-bottom: 8px;">${isEnded ? 'Stream beendet' : `👥 ${viewers} Zuschauer aktiv`}</div><button type="button" class="btn" style="width: 100%; padding: 7px; font-size: 11px; font-weight: 900; background: var(--gradient-main); cursor: pointer; border-radius: 8px;" onclick="event.stopPropagation(); openLiveFullscreen('${escapeAttr(streamId)}', '${escapeAttr(category)}', '${escapeAttr(location)}', '${escapeAttr(streamTitle)}', ${Boolean(isMyStream)}, '${escapeAttr(hostEmail)}')">${isEnded ? 'Details ansehen 🔍' : 'Vollbild beitreten 🚀'}</button></div>`;
+    const badgeHtml = isEnded
+        ? `<div style="position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; gap: 6px; z-index: 12;"><div style="background: rgba(100, 116, 139, 0.25); border: 1px solid rgba(100, 116, 139, 0.6); color: #94a3b8; padding: 3px 8px; border-radius: 20px; font-size: 10px; font-weight: 900;">VERGANGEN</div>${followButtonHtml}</div>`
+        : `<div style="position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; gap: 6px; z-index: 12;"><div style="display: flex; gap: 6px; align-items: center;"><div style="background: rgba(239, 68, 68, 0.25); border: 1px solid rgba(239, 68, 68, 0.6); color: #ef4444; padding: 3px 8px; border-radius: 20px; font-size: 10px; font-weight: 900; display: flex; align-items: center; gap: 4px; backdrop-filter: blur(4px);"><span style="width: 6px; height: 6px; background: #ef4444; border-radius: 50%; display: inline-block;"></span> LIVE</div></div>${followButtonHtml}</div>`;
+
+    const hostLinkHtml = hostEmail
+        ? `<button type="button" onclick="event.stopPropagation(); if(window.openPublicProfile) window.openPublicProfile('${escapeAttr(hostEmail)}');" style="background: transparent; border: none; padding: 0; color: #cbd5e1; font-size: 10px; font-weight: 800; cursor: pointer; margin-bottom: 4px; text-align: left;">@${escapeHtml(hostShortName)}</button>`
+        : '';
+
+    return `${backgroundMediaHtml}${badgeHtml}<div style="position: absolute; bottom: 0; left: 0; width: 100%; background: linear-gradient(0deg, rgba(9,13,22,0.98) 20%, rgba(9,13,22,0.7) 75%, transparent 100%); padding: 20px 14px 14px 14px; display: flex; flex-direction: column; align-items: flex-start; z-index: 10; box-sizing: border-box;"><div style="font-size: 11px; font-weight: 800; color: #818cf8; margin-bottom: 2px;">${isEnded ? '⏹️' : '🔴'} ${escapeHtml(category)}</div><div style="font-size: 13px; color: #fff; font-weight: 900; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%;">${escapeHtml(streamTitle)}</div>${hostLinkHtml}<div style="font-size: 10px; color: var(--text-muted); margin-bottom: 8px;">${isEnded ? 'Stream beendet' : `👥 ${viewers} Zuschauer aktiv`}</div><button type="button" class="btn" style="width: 100%; padding: 7px; font-size: 11px; font-weight: 900; background: var(--gradient-main); cursor: pointer; border-radius: 8px;" onclick="event.stopPropagation(); openLiveFullscreen('${escapeAttr(streamId)}', '${escapeAttr(category)}', '${escapeAttr(location)}', '${escapeAttr(streamTitle)}', ${Boolean(isMyStream)}, '${escapeAttr(hostEmail)}')">${isEnded ? 'Details ansehen 🔍' : 'Vollbild beitreten 🚀'}</button></div>`;
 }
 
 function markCardAsEnded(cardEl, streamObj, meta) {
@@ -2920,13 +2992,7 @@ export async function loadLiveStreams() {
         return;
     }
 
-    let followedSet = new Set();
-    if (state.currentUserEmail) {
-        try {
-            const { data: follows } = await _supabase.from('user_follows').select('following_email').eq('follower_email', state.currentUserEmail);
-            if (follows) follows.forEach(f => { if (f.following_email) followedSet.add(f.following_email.toLowerCase()); });
-        } catch (e) {}
-    }
+    const followedSet = await loadCombinedFollowingSet();
 
     const nowMs = Date.now();
     const sortedStreams = [...streams].sort((a, b) => {
@@ -3125,6 +3191,12 @@ export async function openLiveFullscreen(streamId, category, location, streamTit
     const finalIsHost = Boolean(state.currentUserEmail) && Boolean(hostEmail) && state.currentUserEmail.toLowerCase() === hostEmail.toLowerCase();
     activeStreamHostEmail = hostEmail || activeStreamHostEmail;
 
+    let isFollowingHost = false;
+    if (!finalIsHost && activeStreamHostEmail && state.currentUserEmail && canPollNetwork()) {
+        const followedSet = await loadCombinedFollowingSet();
+        isFollowingHost = followedSet.has(activeStreamHostEmail.trim().toLowerCase());
+    }
+
     syncModerationContext();
     await loadStreamModerators(activeStreamHostEmail);
     subscribeToStreamModerators(activeStreamHostEmail, refreshChatAndModerationUi);
@@ -3150,8 +3222,16 @@ export async function openLiveFullscreen(streamId, category, location, streamTit
     }
 
     if (topBar) {
+        const followLabels = getLiveFollowButtonLabels();
+        const normalizedHostEmail = String(activeStreamHostEmail || '').trim().toLowerCase();
+        const hostShortName = activeStreamHostEmail ? activeStreamHostEmail.split('@')[0] : 'streamer';
+        const topFollowBtnHtml = (!finalIsHost && activeStreamHostEmail)
+            ? `<button type="button" class="inline-follow-btn inline-follow-btn--live-top ${isFollowingHost ? 'is-following' : ''}" data-follow-email="${escapeAttr(normalizedHostEmail)}" data-follow-name="${escapeAttr(hostShortName)}" aria-pressed="${isFollowingHost}" aria-label="${isFollowingHost ? `${escapeAttr(hostShortName)} nicht mehr folgen` : `${escapeAttr(hostShortName)} folgen`}" onclick="event.stopPropagation(); window.toggleStreamHostFollow('${escapeAttr(activeStreamHostEmail)}', this)">${isFollowingHost ? followLabels.following : followLabels.follow}</button>`
+            : '';
+
         topBar.innerHTML = `
             <div class="live-top-bar-left">
+                ${topFollowBtnHtml}
                 <button type="button" onclick="subscribeToCreator('${escapeAttr(hostEmail)}')" class="btn live-abo-btn" style="margin: 0; width: auto; height: 32px; background: linear-gradient(135deg, #8b5cf6, #3b82f6); color: #fff; font-size: 11px; font-weight: 900; padding: 0 14px; border-radius: 20px; border: none; cursor: pointer; box-shadow: 0 4px 15px rgba(139,92,246,0.4); display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;">⭐ Abo (${SUBSCRIPTION_COST_POINTS}P<span class="live-abo-period">/Mo</span>)</button>
                 <span id="webrtc-connection-badge" style="height: 26px; background: rgba(99, 102, 241, 0.25); border: 1px solid #818cf8; color: #c7d2fe; padding: 0 9px; border-radius: 999px; font-size: 10px; font-weight: 800; display: inline-flex; align-items: center; white-space: nowrap;">WebRTC...</span>
             </div>
@@ -3324,10 +3404,7 @@ export async function redirectViewerToNextLiveStream(endedStreamId, reason = 'ho
 
         let followedSet = new Set();
         if (activeCandidates.length > 1 && state.currentUserEmail) {
-            try {
-                const { data: follows } = await _supabase.from('user_follows').select('following_email').eq('follower_email', state.currentUserEmail);
-                if (follows) follows.forEach((f) => { if (f.following_email) followedSet.add(f.following_email.toLowerCase()); });
-            } catch (_followErr) {}
+            followedSet = await loadCombinedFollowingSet();
         }
 
         activeCandidates.sort((a, b) => {
@@ -3564,6 +3641,8 @@ export async function subscribeToCreator(creatorEmail) {
         await _supabase.from('users').update({ logic_score: newMyScore }).eq('email', state.currentUserEmail);
         const scoreBadge = document.getElementById('score');
         if (scoreBadge) scoreBadge.textContent = `${newMyScore} P`;
+        const pointsPageBadge = document.getElementById('points-page-score-badge');
+        if (pointsPageBadge) pointsPageBadge.textContent = `${newMyScore} P`;
         if (creatorEmail) await awardHostLogicPoints(creatorEmail, SUBSCRIPTION_COST_POINTS);
 
         const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -3599,6 +3678,8 @@ export async function sendLiveGift(giftName, cost, hostEmail, matchedGift = null
         await _supabase.from('users').update({ logic_score: newMyScore }).eq('email', state.currentUserEmail);
         const scoreBadge = document.getElementById('score');
         if (scoreBadge) scoreBadge.textContent = `${newMyScore} P`;
+        const pointsPageBadge = document.getElementById('points-page-score-badge');
+        if (pointsPageBadge) pointsPageBadge.textContent = `${newMyScore} P`;
 
         if (hostEmail) await awardHostLogicPoints(hostEmail, cost * 2);
         closeGiftsGalleryModal();

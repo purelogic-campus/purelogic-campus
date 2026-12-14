@@ -1,4 +1,4 @@
-// js/features/feed.js - Vollständiges Campus-Feed & Medien Modul mit Engagement-Scoring, Hashtag-Suche, Offline-Fallback, Tastatur-A11y, Staff-Badge (Punkt 35), Inhalts-Meldung (Punkt 36) & QR-Visitenkarte (Punkt 38)
+// js/features/feed.js - Vollständiges Campus-Feed & Medien Modul mit Engagement-Scoring, Hashtag-Suche, Offline-Fallback, Tastatur-A11y, Staff-Badge (Punkt 35), Inhalts-Meldung (Punkt 36), QR-Visitenkarte (Punkt 38) & direktem Folgen-Button (Punkt 47)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
@@ -55,6 +55,96 @@ function escapeHtmlText(str) {
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
+}
+
+function getFollowButtonLabels() {
+    try {
+        const lang = (
+            localStorage.getItem('pure_logic_lang') ||
+            localStorage.getItem('lang') ||
+            'de'
+        ).toLowerCase();
+        const t = window.translations?.[lang] || window.translations?.de || {};
+        return {
+            follow: t.followBtn || '+ Folgen',
+            following: t.followingBtn || '✓ Gefolgt'
+        };
+    } catch (_e) {
+        return {
+            follow: '+ Folgen',
+            following: '✓ Gefolgt'
+        };
+    }
+}
+
+export async function fetchMyFollowingSet() {
+    const followedSet = new Set();
+    if (!state.currentUserEmail || !isDeviceOnline()) return followedSet;
+
+    try {
+        const { data: follows, error } = await _supabase
+            .from('follows')
+            .select('following_email')
+            .eq('follower_email', state.currentUserEmail);
+
+        if (!error && Array.isArray(follows)) {
+            follows.forEach((f) => {
+                if (f?.following_email) {
+                    followedSet.add(String(f.following_email).trim().toLowerCase());
+                }
+            });
+        }
+    } catch (_e) {}
+
+    return followedSet;
+}
+
+export function syncAllFollowButtonsUi(targetEmail, isFollowing) {
+    const normalizedTarget = String(targetEmail || '').trim().toLowerCase();
+    if (!normalizedTarget) return;
+
+    const labels = getFollowButtonLabels();
+
+    document.querySelectorAll('[data-follow-email]').forEach((btn) => {
+        const btnEmail = String(btn.getAttribute('data-follow-email') || '').trim().toLowerCase();
+        if (btnEmail !== normalizedTarget) return;
+
+        btn.classList.toggle('is-following', Boolean(isFollowing));
+        btn.setAttribute('aria-pressed', String(Boolean(isFollowing)));
+        btn.textContent = isFollowing ? labels.following : labels.follow;
+
+        const targetName = btn.getAttribute('data-follow-name') || normalizedTarget.split('@')[0];
+        btn.setAttribute(
+            'aria-label',
+            isFollowing ? `${targetName} nicht mehr folgen` : `${targetName} folgen`
+        );
+    });
+
+    try {
+        window.dispatchEvent(new CustomEvent('pure-logic-follow-changed', {
+            detail: { targetEmail: normalizedTarget, isFollowing: Boolean(isFollowing) }
+        }));
+    } catch (_e) {}
+}
+
+export async function refreshMyFollowerStats() {
+    const statsEl = document.getElementById('follower-stats');
+    if (!statsEl || !state.currentUserEmail || !isDeviceOnline()) return;
+
+    try {
+        const [{ count: followersCount }, { count: followingCount }] = await Promise.all([
+            _supabase
+                .from('follows')
+                .select('*', { count: 'exact', head: true })
+                .eq('following_email', state.currentUserEmail),
+            _supabase
+                .from('follows')
+                .select('*', { count: 'exact', head: true })
+                .eq('follower_email', state.currentUserEmail)
+        ]);
+
+        statsEl.textContent = `${followersCount || 0} Follower • ${followingCount || 0} Gefolgt`;
+    } catch (_e) {}
 }
 
 function makeKeyboardAccessible(el, handler) {
@@ -276,6 +366,8 @@ export async function claimActiveDrop() {
 
             const scoreBadge = document.getElementById('score');
             if (scoreBadge) scoreBadge.textContent = `${newScore} P`;
+            const pointsPageBadge = document.getElementById('points-page-score-badge');
+            if (pointsPageBadge) pointsPageBadge.textContent = `${newScore} P`;
             
             alert('🎉 Flash Drop erfolgreich eingesammelt! +50 Punkte ⚡');
             const banner = document.getElementById('campus-drop-banner');
@@ -939,9 +1031,12 @@ async function renderFeedPostsList(feedContainer, postsList, options = {}) {
         return;
     }
 
-    if (!isOfflineFallback) {
-        await prefetchStaffBadges(processedPosts.map(p => p.author_email).filter(Boolean));
-    }
+    const [followingSet] = await Promise.all([
+        !isOfflineFallback ? fetchMyFollowingSet() : Promise.resolve(new Set()),
+        !isOfflineFallback ? prefetchStaffBadges(processedPosts.map(p => p.author_email).filter(Boolean)) : Promise.resolve()
+    ]);
+
+    const followLabels = getFollowButtonLabels();
 
     feedContainer.innerHTML = '';
     if (isOfflineFallback) {
@@ -960,6 +1055,7 @@ async function renderFeedPostsList(feedContainer, postsList, options = {}) {
 
     for (const post of processedPosts) {
         const authorEmail = post.author_email || 'student@uni.at';
+        const normalizedAuthorEmail = authorEmail.trim().toLowerCase();
         const safeAuthorEmail = escapeHtmlAttr(authorEmail);
         const safePostId = escapeHtmlAttr(post.id);
         const viewsCount = post.views || 0;
@@ -997,7 +1093,18 @@ async function renderFeedPostsList(feedContainer, postsList, options = {}) {
         }
 
         const safeAuthorName = escapeHtmlText(authorName);
+        const safeAuthorNameAttr = escapeHtmlAttr(authorName);
         const staffBadgeHtml = renderStaffBadgeHtml(authorEmail, { compact: true, clickable: true });
+        const isOwnPost = Boolean(
+            state.currentUserEmail &&
+            state.currentUserEmail.trim().toLowerCase() === normalizedAuthorEmail
+        );
+        const isFollowingAuthor = followingSet.has(normalizedAuthorEmail);
+
+        const followBtnHtml = !isOwnPost
+            ? `<button type="button" class="inline-follow-btn inline-follow-btn--overlay ${isFollowingAuthor ? 'is-following' : ''}" data-follow-email="${escapeHtmlAttr(normalizedAuthorEmail)}" data-follow-name="${safeAuthorNameAttr}" aria-pressed="${isFollowingAuthor}" aria-label="${isFollowingAuthor ? `${safeAuthorNameAttr} nicht mehr folgen` : `${safeAuthorNameAttr} folgen`}" onclick="event.stopPropagation(); window.handleInlineFollowToggle('${safeAuthorEmail}', this)">${isFollowingAuthor ? followLabels.following : followLabels.follow}</button>`
+            : '';
+
         const card = document.createElement('div');
         card.className = 'reel-card';
         card.dataset.postId = post.id;
@@ -1019,6 +1126,7 @@ async function renderFeedPostsList(feedContainer, postsList, options = {}) {
                         <span style="font-size: 13px; font-weight: 800; color: #fff;">@${safeAuthorName}</span>
                     </button>
                     ${staffBadgeHtml}
+                    ${followBtnHtml}
                 </div>
                 <p style="font-size: 12px; color: #e2e8f0; margin: 0; line-height: 1.35;">${parseHashtagsInText(post.caption || '')}</p>
                 
@@ -1166,6 +1274,8 @@ export async function loadCampusFeed(filter = 'foryou') {
 export async function loadMyProfilePosts() {
     const grid = document.getElementById('my-profile-posts-grid');
     if (!grid || !state.currentUserEmail) return;
+
+    refreshMyFollowerStats();
 
     if (!isDeviceOnline()) {
         renderOfflineBanner(true);
@@ -1337,20 +1447,29 @@ window.openPublicProfile = async function(email) {
     if (postsGrid) postsGrid.innerHTML = '<p style="font-size: 11px; color: var(--text-muted);">Lade Beiträge...</p>';
 
     const safeTargetEmail = escapeHtmlAttr(email);
+    const normalizedTarget = String(email || '').trim().toLowerCase();
+    const isOwnProfile = Boolean(
+        state.currentUserEmail &&
+        state.currentUserEmail.trim().toLowerCase() === normalizedTarget
+    );
+    const followLabels = getFollowButtonLabels();
 
     try {
-        if (followBtnContainer && state.currentUserEmail && state.currentUserEmail !== email) {
-            const { data: existingFollow } = await _supabase
-                .from('follows')
-                .select('*')
-                .eq('follower_email', state.currentUserEmail)
-                .eq('following_email', email)
-                .maybeSingle();
+        if (followBtnContainer && !isOwnProfile) {
+            let isFollowing = false;
+            if (state.currentUserEmail) {
+                const { data: existingFollow } = await _supabase
+                    .from('follows')
+                    .select('id')
+                    .eq('follower_email', state.currentUserEmail)
+                    .eq('following_email', email)
+                    .maybeSingle();
+                isFollowing = !!existingFollow;
+            }
 
-            const isFollowing = !!existingFollow;
             followBtnContainer.innerHTML = `
-                <button type="button" onclick="window.toggleFollowUser('${safeTargetEmail}')" class="btn" style="padding: 6px 14px; font-size: 11px; font-weight: 800; background: ${isFollowing ? 'var(--card)' : 'var(--gradient-main)'}; border: ${isFollowing ? '1px solid var(--border)' : 'none'}; color: ${isFollowing ? 'var(--text)' : '#fff'}; width: auto; margin-top: 0;">
-                    ${isFollowing ? '✓ Gefolgt' : '+ Folgen'}
+                <button type="button" class="inline-follow-btn inline-follow-btn--profile ${isFollowing ? 'is-following' : ''}" data-follow-email="${escapeHtmlAttr(normalizedTarget)}" data-follow-name="${escapeHtmlAttr(email.split('@')[0])}" aria-pressed="${isFollowing}" onclick="window.handleInlineFollowToggle('${safeTargetEmail}', this)">
+                    ${isFollowing ? followLabels.following : followLabels.follow}
                 </button>
             `;
         } else if (followBtnContainer) {
@@ -1371,6 +1490,11 @@ window.openPublicProfile = async function(email) {
             if (uni) uni.textContent = userData.university || 'Universität Wien';
             if (score) score.textContent = `${userData.logic_score || 0} P`;
             if (bio) bio.textContent = userData.bio || 'Keine Bio hinterlegt.';
+
+            const followBtnInProfile = followBtnContainer?.querySelector('[data-follow-email]');
+            if (followBtnInProfile && userData.full_name) {
+                followBtnInProfile.setAttribute('data-follow-name', userData.full_name);
+            }
 
             if (badgeContainer) {
                 if (userData.is_verified_student) {
@@ -1434,40 +1558,57 @@ window.openPublicProfile = async function(email) {
 };
 
 /**
- * Umschalten der Follow-Beziehung
+ * Direkter Inline-Follow-Toggle für Beiträge, Live-Streams & Profile (ohne Suchen & ohne Seiten-Sprung)
  */
-window.toggleFollowUser = async function(targetEmail) {
+window.handleInlineFollowToggle = async function(targetEmail, triggerButton = null, options = {}) {
+    const cleanTarget = String(targetEmail || '').trim();
+    if (!cleanTarget) return false;
+
     if (!state.currentUserEmail) {
         alert('Bitte logge dich ein, um anderen Nutzern zu folgen.');
-        return;
+        return false;
+    }
+
+    if (state.currentUserEmail.trim().toLowerCase() === cleanTarget.toLowerCase()) {
+        return false;
     }
 
     if (!isDeviceOnline()) {
         renderOfflineBanner(true);
         alert('Keine Internetverbindung. Folgen/Entfolgen ist im Offline-Modus nicht möglich.');
-        return;
+        return false;
+    }
+
+    if (triggerButton && triggerButton.dataset.followBusy === '1') {
+        return false;
+    }
+
+    if (triggerButton) {
+        triggerButton.dataset.followBusy = '1';
+        triggerButton.disabled = true;
     }
 
     try {
         const { data: existing, error: selErr } = await _supabase
             .from('follows')
-            .select('*')
+            .select('id')
             .eq('follower_email', state.currentUserEmail)
-            .eq('following_email', targetEmail)
+            .ilike('following_email', cleanTarget)
             .maybeSingle();
 
         if (selErr) throw selErr;
+
+        let nextFollowingState = false;
 
         if (existing) {
             const { error: delErr } = await _supabase
                 .from('follows')
                 .delete()
                 .eq('follower_email', state.currentUserEmail)
-                .eq('following_email', targetEmail);
+                .ilike('following_email', cleanTarget);
 
             if (delErr) throw delErr;
-            
-            alert(`Du folgst ${targetEmail} nicht mehr.`);
+            nextFollowingState = false;
         } else {
             const { error: insErr } = await _supabase
                 .from('follows')
@@ -1475,24 +1616,32 @@ window.toggleFollowUser = async function(targetEmail) {
                     {
                         id: crypto.randomUUID(),
                         follower_email: state.currentUserEmail,
-                        following_email: targetEmail,
+                        following_email: cleanTarget,
                         created_at: new Date().toISOString()
                     }
                 ]);
 
             if (insErr) throw insErr;
+            nextFollowingState = true;
 
             await sendInteractionPush({
                 type: 'follow',
-                recipientEmail: targetEmail,
+                recipientEmail: cleanTarget,
                 actorEmail: state.currentUserEmail
             });
-            
-            alert(`Du folgst jetzt ${targetEmail} 🚀`);
         }
 
-        window.openPublicProfile(targetEmail);
+        syncAllFollowButtonsUi(cleanTarget, nextFollowingState);
+        refreshMyFollowerStats();
 
+        if (state.currentReelFilter === 'following' && !options.skipFollowingReload) {
+            const reelsTab = document.getElementById('tab-reels');
+            if (reelsTab && !reelsTab.classList.contains('hidden')) {
+                loadCampusFeed('following');
+            }
+        }
+
+        return nextFollowingState;
     } catch (err) {
         console.error('Fehler beim Follow-Wechsel:', err);
         if (isNetworkError(err)) {
@@ -1501,7 +1650,20 @@ window.toggleFollowUser = async function(targetEmail) {
         } else {
             alert('Fehler: ' + err.message);
         }
+        return false;
+    } finally {
+        if (triggerButton) {
+            delete triggerButton.dataset.followBusy;
+            triggerButton.disabled = false;
+        }
     }
+};
+
+/**
+ * Umschalten der Follow-Beziehung (abwärtskompatibler Wrapper)
+ */
+window.toggleFollowUser = async function(targetEmail, options = {}) {
+    return window.handleInlineFollowToggle(targetEmail, null, options);
 };
 
 window.closePublicProfileModal = function() {

@@ -4154,3 +4154,110 @@ body.theme-light #header-admin-tab-btn.active {
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================================
+ * Punkt 47: Direkter Folgen-Button an Beiträgen, Live-Streams & Profilen
+ * ========================================================================== */
+
+.inline-follow-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: var(--gradient-main);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 4px 10px;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 2px 10px rgba(99, 102, 241, 0.35);
+  transition: transform 0.12s ease, opacity 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.inline-follow-btn:hover {
+  transform: translateY(-1px);
+}
+
+.inline-follow-btn:active {
+  transform: scale(0.97);
+}
+
+.inline-follow-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.inline-follow-btn.is-following {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(16, 185, 129, 0.65);
+  color: #6ee7b7;
+  box-shadow: none;
+}
+
+.inline-follow-btn--overlay {
+  padding: 3px 10px;
+  font-size: 10px;
+  backdrop-filter: blur(6px);
+}
+
+.inline-follow-btn--overlay.is-following {
+  background: rgba(15, 23, 42, 0.78);
+  border-color: rgba(16, 185, 129, 0.7);
+  color: #6ee7b7;
+}
+
+.inline-follow-btn--live-card {
+  padding: 4px 10px;
+  font-size: 10px;
+  backdrop-filter: blur(6px);
+}
+
+.inline-follow-btn--live-card.is-following {
+  background: rgba(15, 23, 42, 0.84);
+  border-color: rgba(16, 185, 129, 0.7);
+  color: #6ee7b7;
+}
+
+.inline-follow-btn--live-top {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 11px;
+  border-radius: 20px;
+}
+
+.inline-follow-btn--live-top.is-following {
+  background: rgba(15, 23, 42, 0.85);
+  border-color: rgba(16, 185, 129, 0.75);
+  color: #6ee7b7;
+}
+
+@media (max-width: 767px) {
+  .inline-follow-btn--live-top {
+    height: 30px;
+    padding: 0 10px;
+    font-size: 10px;
+  }
+}
+
+.inline-follow-btn--profile {
+  padding: 6px 14px;
+  font-size: 11px;
+}
+
+.inline-follow-btn--profile.is-following {
+  background: var(--card);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+body.theme-light .inline-follow-btn--profile.is-following,
+body.light-mode .inline-follow-btn--profile.is-following {
+  background: var(--surface-subtle);
+  border-color: var(--success);
+  color: var(--success);
+}
