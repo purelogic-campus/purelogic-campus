@@ -328,7 +328,17 @@ export const translations = {
         mensaPublishSuccess: "Mensa-Gericht erfolgreich eingetragen! Mahlzeit 🍽️",
         mensaVoteLoginRequired: "Bitte logge dich ein, um Gerichte zu bewerten.",
         mensaOfflineActionError: "Bewertungen erfordern eine Internetverbindung.",
-        mensaDeleteConfirm: "Möchtest du diesen Speiseplan-Eintrag wirklich löschen?"
+        mensaDeleteConfirm: "Möchtest du diesen Speiseplan-Eintrag wirklich löschen?",
+        pointsHubTitle: "⭐ Punkte & Campus-Hub",
+        pointsHubSubtitle: "Alle Campus-Tools, Punkte-Aktionen und Services direkt an einem Ort.",
+        pointsHubCurrentScore: "Dein aktueller Logic Score",
+        pointsHubCurrentRank: "Aktuelles Campus-Level",
+        pointsHubActionsTitle: "🧭 Campus-Funktionen & Services",
+        pointsHubEarnTitle: "⚡ Schnell-Überblick: Punkte verdienen",
+        backToFeedBtn: "← Zurück",
+        profilePageTitle: "👤 Mein Campus-Profil",
+        profilePageSubtitle: "Verwalte dein Profil, Story-Highlights, Aktivitäten & Einstellungen.",
+        profileEditSectionTitle: "✏️ Profil bearbeiten"
     },
     en: {
         authWelcome: "Hey there 👋",
@@ -657,7 +667,17 @@ export const translations = {
         mensaPublishSuccess: "Mensa dish saved successfully! Enjoy your meal 🍽️",
         mensaVoteLoginRequired: "Please log in to rate dishes.",
         mensaOfflineActionError: "Ratings require an internet connection.",
-        mensaDeleteConfirm: "Do you really want to delete this menu entry?"
+        mensaDeleteConfirm: "Do you really want to delete this menu entry?",
+        pointsHubTitle: "⭐ Points & Campus Hub",
+        pointsHubSubtitle: "All campus tools, point actions and services directly in one place.",
+        pointsHubCurrentScore: "Your current Logic Score",
+        pointsHubCurrentRank: "Current Campus Level",
+        pointsHubActionsTitle: "🧭 Campus Features & Services",
+        pointsHubEarnTitle: "⚡ Quick Overview: Earn Points",
+        backToFeedBtn: "← Back",
+        profilePageTitle: "👤 My Campus Profile",
+        profilePageSubtitle: "Manage your profile, story highlights, activity & settings.",
+        profileEditSectionTitle: "✏️ Edit Profile"
     },
     it: {
         authWelcome: "Ciao 👋",
@@ -986,7 +1006,17 @@ export const translations = {
         mensaPublishSuccess: "Piatto salvato con successo! Buon appetito 🍽️",
         mensaVoteLoginRequired: "Accedi per valutare i piatti.",
         mensaOfflineActionError: "Le valutazioni richiedono connessione internet.",
-        mensaDeleteConfirm: "Vuoi davvero eliminare questa voce del menù?"
+        mensaDeleteConfirm: "Vuoi davvero eliminare questa voce del menù?",
+        pointsHubTitle: "⭐ Punti & Campus Hub",
+        pointsHubSubtitle: "Tutti gli strumenti del campus, le azioni punti e i servizi in un unico posto.",
+        pointsHubCurrentScore: "Il tuo Logic Score attuale",
+        pointsHubCurrentRank: "Livello Campus attuale",
+        pointsHubActionsTitle: "🧭 Funzioni & Servizi del Campus",
+        pointsHubEarnTitle: "⚡ Panoramica rapida: Guadagna punti",
+        backToFeedBtn: "← Indietro",
+        profilePageTitle: "👤 Il mio Profilo Campus",
+        profilePageSubtitle: "Gestisci profilo, storie in evidenza, attività e impostazioni.",
+        profileEditSectionTitle: "✏️ Modifica profilo"
     },
     bks: {
         authWelcome: "Ćao 👋",
@@ -1315,7 +1345,17 @@ export const translations = {
         mensaPublishSuccess: "Jelo uspješno sačuvano! Prijatno 🍽️",
         mensaVoteLoginRequired: "Prijavi se da ocijeniš jela.",
         mensaOfflineActionError: "Ocjenjivanje zahtijeva internet vezu.",
-        mensaDeleteConfirm: "Da li zaista želiš obrisati ovaj unos?"
+        mensaDeleteConfirm: "Da li zaista želiš obrisati ovaj unos?",
+        pointsHubTitle: "⭐ Poeni & Kampus Hub",
+        pointsHubSubtitle: "Svi kampus alati, akcije za poene i usluge direktno na jednom mjestu.",
+        pointsHubCurrentScore: "Tvoj trenutni Logic Score",
+        pointsHubCurrentRank: "Trenutni kampus nivo",
+        pointsHubActionsTitle: "🧭 Kampus funkcije & usluge",
+        pointsHubEarnTitle: "⚡ Brzi pregled: Osvoji poene",
+        backToFeedBtn: "← Nazad",
+        profilePageTitle: "👤 Moj Kampus Profil",
+        profilePageSubtitle: "Upravljaj profilom, istaknutim pričama, aktivnostima i postavkama.",
+        profileEditSectionTitle: "✏️ Uredi profil"
     },
     tr: {
         authWelcome: "Merhaba 👋",
@@ -1644,7 +1684,17 @@ export const translations = {
         mensaPublishSuccess: "Menü başarıyla kaydedildi! Afiyet olsun 🍽️",
         mensaVoteLoginRequired: "Oy vermek için lütfen giriş yapın.",
         mensaOfflineActionError: "Değerlendirmeler internet bağlantısı gerektirir.",
-        mensaDeleteConfirm: "Bu menü kaydını gerçekten silmek istiyor musunuz?"
+        mensaDeleteConfirm: "Bu menü kaydını gerçekten silmek istiyor musunuz?",
+        pointsHubTitle: "⭐ Puanlar & Kampüs Merkezi",
+        pointsHubSubtitle: "Tüm kampüs araçları, puan etkinlikleri ve hizmetler tek bir yerde.",
+        pointsHubCurrentScore: "Mevcut Logic Score puanın",
+        pointsHubCurrentRank: "Mevcut Kampüs Seviyesi",
+        pointsHubActionsTitle: "🧭 Kampüs Özellikleri & Hizmetler",
+        pointsHubEarnTitle: "⚡ Hızlı Bakış: Puan Kazan",
+        backToFeedBtn: "← Geri",
+        profilePageTitle: "👤 Kampüs Profilim",
+        profilePageSubtitle: "Profilini, öne çıkan hikayelerini, etkinliklerini ve ayarlarını yönet.",
+        profileEditSectionTitle: "✏️ Profili düzenle"
     },
     es: {
         authWelcome: "Hola 👋",
@@ -1973,7 +2023,17 @@ export const translations = {
         mensaPublishSuccess: "¡Plato guardado con éxito! ¡Buen provecho! 🍽️",
         mensaVoteLoginRequired: "Inicia sesión para valorar platos.",
         mensaOfflineActionError: "Valorar requiere conexión a internet.",
-        mensaDeleteConfirm: "¿Seguro que quieres eliminar esta entrada?"
+        mensaDeleteConfirm: "¿Seguro que quieres eliminar esta entrada?",
+        pointsHubTitle: "⭐ Puntos y Campus Hub",
+        pointsHubSubtitle: "Todas las herramientas del campus, acciones de puntos y servicios en un solo lugar.",
+        pointsHubCurrentScore: "Tu Logic Score actual",
+        pointsHubCurrentRank: "Nivel actual en el campus",
+        pointsHubActionsTitle: "🧭 Funciones y Servicios del Campus",
+        pointsHubEarnTitle: "⚡ Vista rápida: Ganar puntos",
+        backToFeedBtn: "← Volver",
+        profilePageTitle: "👤 Mi Perfil del Campus",
+        profilePageSubtitle: "Gestiona tu perfil, historias destacadas, actividad y ajustes.",
+        profileEditSectionTitle: "✏️ Editar perfil"
     },
     fr: {
         authWelcome: "Salut 👋",
@@ -2302,7 +2362,17 @@ export const translations = {
         mensaPublishSuccess: "Plat enregistré avec succès ! Bon appétit 🍽️",
         mensaVoteLoginRequired: "Connectez-vous pour noter les plats.",
         mensaOfflineActionError: "Les votes nécessitent une connexion internet.",
-        mensaDeleteConfirm: "Voulez-vous vraiment supprimer cette entrée ?"
+        mensaDeleteConfirm: "Voulez-vous vraiment supprimer cette entrée ?",
+        pointsHubTitle: "⭐ Points & Campus Hub",
+        pointsHubSubtitle: "Tous les outils du campus, actions à points et services réunis au même endroit.",
+        pointsHubCurrentScore: "Votre Logic Score actuel",
+        pointsHubCurrentRank: "Niveau Campus actuel",
+        pointsHubActionsTitle: "🧭 Fonctionnalités & Services Campus",
+        pointsHubEarnTitle: "⚡ Aperçu rapide : Gagner des points",
+        backToFeedBtn: "← Retour",
+        profilePageTitle: "👤 Mon Profil Campus",
+        profilePageSubtitle: "Gérez votre profil, stories à la une, activités et paramètres.",
+        profileEditSectionTitle: "✏️ Modifier le profil"
     },
     pl: {
         authWelcome: "Cześć 👋",
@@ -2631,7 +2701,17 @@ export const translations = {
         mensaPublishSuccess: "Danie zapisane pomyślnie! Smacznego 🍽️",
         mensaVoteLoginRequired: "Zaloguj się, aby oceniać dania.",
         mensaOfflineActionError: "Ocenianie wymaga połączenia z internetem.",
-        mensaDeleteConfirm: "Czy na pewno chcesz usunąć ten wpis?"
+        mensaDeleteConfirm: "Czy na pewno chcesz usunąć ten wpis?",
+        pointsHubTitle: "⭐ Punkty & Campus Hub",
+        pointsHubSubtitle: "Wszystkie narzędzia kampusu, akcje punktowe i usługi w jednym miejscu.",
+        pointsHubCurrentScore: "Twój aktualny Logic Score",
+        pointsHubCurrentRank: "Aktualny poziom kampusu",
+        pointsHubActionsTitle: "🧭 Funkcje i Usługi Kampusu",
+        pointsHubEarnTitle: "⚡ Szybki przegląd: Zdobywaj punkty",
+        backToFeedBtn: "← Wróć",
+        profilePageTitle: "👤 Mój Profil Kampusu",
+        profilePageSubtitle: "Zarządzaj profilem, wyróżnionymi relacjami, aktywnością i ustawieniami.",
+        profileEditSectionTitle: "✏️ Edytuj profil"
     },
     hu: {
         authWelcome: "Szia 👋",
@@ -2960,7 +3040,17 @@ export const translations = {
         mensaPublishSuccess: "Menzaétel sikeresen elmentve! Jó étvágyat 🍽️",
         mensaVoteLoginRequired: "Jelentkezz be az ételek értékeléséhez.",
         mensaOfflineActionError: "Az értékeléshez internetkapcsolat szükséges.",
-        mensaDeleteConfirm: "Biztosan törölni szeretnéd ezt az étlap-bejegyzést?"
+        mensaDeleteConfirm: "Biztosan törölni szeretnéd ezt az étlap-bejegyzést?",
+        pointsHubTitle: "⭐ Pontok & Campus Központ",
+        pointsHubSubtitle: "Minden egyetemi eszköz, pontszerző lehetőség és szolgáltatás egy helyen.",
+        pointsHubCurrentScore: "Jelenlegi Logic Score-od",
+        pointsHubCurrentRank: "Jelenlegi campus szint",
+        pointsHubActionsTitle: "🧭 Campus funkciók & szolgáltatások",
+        pointsHubEarnTitle: "⚡ Gyors áttekintés: Pontszerzés",
+        backToFeedBtn: "← Vissza",
+        profilePageTitle: "👤 Campus Profilom",
+        profilePageSubtitle: "Kezeld a profilodat, kiemelt sztorijaidat, tevékenységeidet és beállításaidat.",
+        profileEditSectionTitle: "✏️ Profil szerkesztése"
     },
     uk: {
         authWelcome: "Привіт 👋",
@@ -3289,7 +3379,17 @@ export const translations = {
         mensaPublishSuccess: "Страву успішно збережено! Смачного 🍽️",
         mensaVoteLoginRequired: "Увійдіть, щоб оцінювати страви.",
         mensaOfflineActionError: "Оцінювання потребує підключення до інтернету.",
-        mensaDeleteConfirm: "Ви справді хочете видалити цей запис?"
+        mensaDeleteConfirm: "Ви справді хочете видалити цей запис?",
+        pointsHubTitle: "⭐ Бали та Кампус-Хаб",
+        pointsHubSubtitle: "Усі інструменти кампусу, бонусні активності та сервіси в одному місці.",
+        pointsHubCurrentScore: "Твій поточний Logic Score",
+        pointsHubCurrentRank: "Поточний рівень у кампусі",
+        pointsHubActionsTitle: "🧭 Функції та сервіси кампусу",
+        pointsHubEarnTitle: "⚡ Швидкий огляд: Як заробити бали",
+        backToFeedBtn: "← Назад",
+        profilePageTitle: "👤 Мій профіль кампусу",
+        profilePageSubtitle: "Керуйте профілем, вибраними історіями, активністю та налаштуваннями.",
+        profileEditSectionTitle: "✏️ Редагувати профіль"
     }
 };
 

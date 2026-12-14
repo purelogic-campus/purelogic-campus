@@ -1,8 +1,8 @@
 # 🗺️ PROJEKT_MAP.md — PURE LOGIC • GenZ Campus
 
-**Stand:** Vollständiger Abgleich mit der aktuellen Codebasis & Master-To-Do-Liste (Version 1.9)  
+**Stand:** Vollständiger Abgleich mit der aktuellen Codebasis & Master-To-Do-Liste (**PURE LOGIC v1.6** • Map-Stand 2.2)  
 **Plattform:** Progressive Web App (PWA) • Vanilla ES-Module (HTML5 / CSS3 / JavaScript) + Supabase (Auth, PostgreSQL, Storage, Realtime) + WebRTC  
-**Gesamtstatus To-Do-Liste:** **47 / 63 Punkte erledigt (✅)** • **16 Punkte offen (❌)**
+**Gesamtstatus To-Do-Liste:** **50 / 63 Punkte erledigt (✅)** • **13 Punkte offen (❌)**
 
 ---
 
@@ -12,9 +12,9 @@
 
 ### Technische Hauptkomponenten
 - **App-Shell & Styling:** `index.html`, `style.css` (4 Themes: `dark`, `light-dark`, `soft-light`, `light`)
-- **PWA & Offline-Layer:** `manifest.json`, `sw.js` (Cache `pure-logic-v1.6.1`), `js/network.js`
+- **PWA & Offline-Layer:** `manifest.json`, `sw.js` (Cache `pure-logic-v1.6.4`), `js/network.js`
 - **Core-Logik (`js/`):** `config.js`, `state.js`, `i18n.js`, `auth.js`, `network.js`, `main.js`
-- **Feature-Module (`js/features/`):** 23 spezialisierte ES-Module für Feed, Story-Highlights, QR-Visitenkarte, Hochschul-Mitarbeiter-Verifizierung, Live-Streaming, Live-Moderation, Creator-Vergütung, Chats, Gruppen, Umfragen, Kalender, Profil, Gamification und Campus-Tools
+- **Feature-Module (`js/features/`):** 25 spezialisierte ES-Module für Feed, Story-Highlights, QR-Visitenkarte, Job- & Praktikumsbörse, Uni-Mensa-Speisepläne, Hochschul-Mitarbeiter-Verifizierung, Live-Streaming, Live-Moderation, Creator-Vergütung, Chats, Gruppen, Umfragen, Kalender, Profil, Gamification und Campus-Tools
 - **Datenbank & Tooling:** `schema.sql`, `setup-test-accounts.js`
 - **Assets (`icons/`):** 2 PWA-App-Icons (`icon-192.png`, `icon-512.png`) und 10 Länderflaggen (`bks`, `de`, `en`, `es`, `fr`, `hu`, `it`, `pl`, `tr`, `uk`)
 - **Externe Bibliotheken (CDN in `index.html`):**
@@ -28,11 +28,11 @@
 
 ```text
 /
-├── index.html                      # App-Shell, Header, Auth-Gate, Tabs, Modals & Bug-Report-Flow
-├── style.css                       # Globales Design-System, 4 Themes, Responsive-Grid & A11y
+├── index.html                      # App-Shell, Header, Auth-Gate, Tabs (inkl. #tab-points & #tab-profile), Modals & Bug-Report-Flow
+├── style.css                       # Globales Design-System, 4 Themes, Responsive-Grid, #tab-points/.page-topbar & A11y
 ├── manifest.json                   # PWA-Konfiguration (Standalone, Portrait, Icons)
-├── sw.js                           # Service Worker (Pre-Cache inkl. Flaggen, Network-First, Offline-Fallback)
-├── schema.sql                      # Basis-Datenbankschema (users, live_events, staff_verification_requests, Auth-Trigger)
+├── sw.js                           # Service Worker (pure-logic-v1.6.4: Pre-Cache inkl. Flaggen, Network-First, Offline-Fallback)
+├── schema.sql                      # Basis-Datenbankschema (users, live_events, moderation_reports/logs, campus_jobs, campus_job_bookmarks, mensa_menus, mensa_menu_votes, Auth-Trigger)
 ├── setup-test-accounts.js          # Admin-Seed-Skript für 8 Test-Accounts, Altlasten-Cleanup & DB-Integrität
 ├── PROJEKT_MAP.md                  # Projektübersicht & Architektur-Dokumentation
 ├── icons/
@@ -55,7 +55,7 @@
     ├── i18n.js                     # Übersetzungen für 10 Sprachen & DOM-Übersetzungshelfer
     ├── auth.js                     # Login, .ac.at-Signup, Passwort-Recovery, Logout, initMainApp
     ├── network.js                  # Online/Offline-Monitor, Banner, Fallback-Box & safeAsyncAction
-    ├── main.js                     # Bootstrap, PWA-Install, Tab-Navigation, A11y-Modals, Deep-Links, Admin & Profil
+    ├── main.js                     # Bootstrap, PWA-Install, Tab-Navigation (inkl. #tab-points), A11y-Modals, Deep-Links, Admin & Profil
     └── features/
         ├── avatarUpload.js         # Profilbild-Upload vom Gerät (Bucket 'avatars' + Data-URL-Fallback)
         ├── board.js                # Schwarzes Brett & Campus-Marktplatz (Offline-Cache, DM-Sprung & Staff-Badge)
@@ -66,10 +66,12 @@
         ├── feed.js                 # Media-Feed (For You, Discover, Following, Hashtag-Suche, Likes, Kommentare, Staff-Badge & QR-Link)
         ├── global-chat.js          # Campus-Chat nach Hochschulen & Kanälen (Smileys, 5 Bilder, Offline-Cache, Staff-Badge)
         ├── group-chats.js          # Vorlesungs- & Studiengang-Gruppenchats (Suche, Join/Leave, Realtime, Staff-Badge)
+        ├── jobs.js                 # Job- & Praktikumsbörse (Typ-/Modell-/Uni-Filter, Merkliste, Inserate, DM/Mail/Link, Offline-Cache)
         ├── lecture.js              # Hörsaal-Fokusmodus & Notizen-Export (.txt / .pdf)
         ├── live.js                 # Live-Streaming (WebRTC, Canvas-Fallback, Geschenke, Ranking, Timeouts/Bans/Mutes, Staff-Badge)
         ├── live-moderation.js      # Moderatoren-Rollenverwaltung im Live-Stream (Ernennen/Entfernen, Sync)
         ├── match-mittwoch.js       # Automatisches Mittwochs-Theme & schwebende Herzen
+        ├── mensa.js                # Uni-Mensa-Speisepläne (6 Wiener Mensen, Datum/Diät-Filter, Allergene, Voting, Offline-Cache)
         ├── moderation.js           # Hassrede-, Rassismus- & Beleidigungsfilter inkl. Leetspeak-Normalisierung
         ├── notifications.js        # Browser-Push, In-App-Toasts & lokale Activity-Historie
         ├── polls.js                # Umfragen in Beiträgen & Stories (Upload-Builder, Live-Prozentbalken)
@@ -83,20 +85,20 @@
 3. Detaillierte Modul- & Datei-Referenz
 3.1 Root-Dateien & PWA-Layer
 Datei	Verantwortung & zentrale Funktionen
-index.html	Definiert Header (PURE LOGIC-Logo, Points-Dropdown, 4-Theme-Umschalter, Profil-Button mit Unread-Badge, Logout, 10-Sprachen-Dropdown), Auth-Gate, Registrierungs-Modal (.ac.at + Passwortkriterien), Haupt-Tabs (tab-lecture-mode, tab-live, tab-reels, tab-feed, tab-ranking, tab-global, tab-inbox, tab-profile, tab-admin), QR-Visitenkarten-Buttons im Profil (#profile-header-qr-btn, #open-qr-card-btn), Story-Highlight- & Staff-Badge-Container (#verified-staff-badge-container, #profile-staff-verification-box, #pub-profile-staff-badge-container), Admin-Staff-Panel (#admin-staff-verification-section), Bottom-Navigation, Einbindung von qr-card.js sowie alle Modals inkl. submitBugReport() (+5 P + Screenshot-Upload).
-style.css	CSS-Custom-Properties für alle 4 Themes (dark, light-dark, soft-light, light), Light-Mode-Kontrast-Audit, Barrierefreiheit (:focus-visible, .sr-only, prefers-reduced-motion), Desktop-Sidebar-Grid (>= 768px), Responsive Modals (crush-modal-responsive, prof-guide-card), Story-Highlight-Rail/Builder/Viewer, .staff-verified-badge-Varianten & Status-Pills, .qr-modal-overlay/.qr-card-surface-Styles, Kalender-Grid, Offline-Banner & Match-Mittwoch-Animationen.
+index.html	Definiert Header (PURE LOGIC-Logo, direkter #score-Button zur Punkte- & Campus-Hub-Seite tab-points, 4-Theme-Umschalter, direkter Profil-Button #header-profile-btn mit Unread-Badge zur Profil-Seite tab-profile, Logout, 10-Sprachen-Dropdown), Auth-Gate, Registrierungs-Modal (.ac.at + Passwortkriterien), Haupt-Tabs (tab-lecture-mode, tab-live, tab-reels, tab-feed inkl. 🍽️ Mensa & 💼 Jobs, tab-ranking, tab-global, tab-inbox, tab-points als direkte Punkte- & Campus-Hub-Seite, tab-profile mit eigener .page-topbar, tab-admin), QR-Visitenkarten-Buttons im Profil (#profile-header-qr-btn, #open-qr-card-btn), Story-Highlight- & Staff-Badge-Container, Admin-Panels, Bottom-Navigation, Einbindung von qr-card.js, jobs.js & mensa.js sowie alle Modals inkl. submitBugReport() (+5 P + Screenshot-Upload).
+style.css	CSS-Custom-Properties für alle 4 Themes (dark, light-dark, soft-light, light), Light-Mode-Kontrast-Audit, Barrierefreiheit (:focus-visible, .sr-only, prefers-reduced-motion), Desktop-Sidebar-Grid (>= 768px), Responsive Modals (crush-modal-responsive, prof-guide-card), aktive Header-States (#score.active, #header-profile-btn.active, #header-admin-tab-btn.active), .page-topbar & .points-hub-* für direkte Seiten (#tab-points, #tab-profile), Story-Highlight-Rail/Builder/Viewer, .staff-verified-badge-Varianten & Status-Pills, .qr-modal-overlay/.qr-card-surface-Styles, .jobs-* Jobbörsen-Styles, .mensa-* Speiseplan-Styles, Kalender-Grid, Offline-Banner & Match-Mittwoch-Animationen.
 manifest.json	PWA-Manifest für iOS/Android (PURE LOGIC • GenZ Campus, display: "standalone", orientation: "portrait", start_url: "/purelogic-campus/index.html", Icons 192x192 & 512x512).
-sw.js	Service Worker (pure-logic-v1.6.1): Pre-Caching aller statischen Assets, 10 SVG-Flaggen und aller JS-Module inkl. story-highlights.js, staff-verification.js & qr-card.js; Network-First-Strategie mit Cache-Fallback sowie kontrollierten 503-JSON-/Text-Fallbacks für Supabase-Requests im Offline-Modus.
-schema.sql	PostgreSQL-Grundstruktur für users (inkl. Staff-Verifizierungsspalten is_staff_verified, staff_role, staff_department, staff_institution, staff_verified_at, staff_verified_by), live_events, staff_verification_requests inkl. RLS-Policies sowie Trigger handle_new_user() auf auth.users.
+sw.js	Service Worker (pure-logic-v1.6.4): Pre-Caching aller statischen Assets, 10 SVG-Flaggen und aller JS-Module inkl. story-highlights.js, staff-verification.js, qr-card.js, jobs.js & mensa.js; Network-First-Strategie mit Cache-Fallback sowie kontrollierten 503-JSON-/Text-Fallbacks für Supabase-Requests im Offline-Modus.
+schema.sql	PostgreSQL-Grundstruktur für users, live_events, moderation_reports, moderation_logs, campus_jobs, campus_job_bookmarks, mensa_menus & mensa_menu_votes inkl. Indizes und RLS-Policies sowie Trigger handle_new_user() auf auth.users.
 setup-test-accounts.js	Node.js-Skript (Service Role) zur Validierung, Altlasten-Bereinigung (manuels@pure-logic-at), Auth-Erstellung & users-Upsert für 8 definierte Test-Accounts inkl. verifyDatabaseIntegrity().
 3.2 Core-Module (js/)
 Datei	Verantwortung & zentrale Funktionen
 js/config.js	Initialisiert den Supabase-Client (_supabase, supabase) und bindet window._supabase.
 js/state.js	Zentraler state (User, Filter, Live-/WebRTC-/Leaflet-Status) und 4-Theme-Management (setThemeMode, cycleTheme, toggleTheme, pure_logic_theme in localStorage).
-js/i18n.js	Enthält translations für 10 Sprachen (de, en, it, bks, tr, es, fr, pl, hu, uk) inkl. Story-Highlights, Hochschul-Mitarbeiter-Verifizierung & QR-Visitenkarte, stellt window.translations bereit und implementiert changeLanguage(langCode).
+js/i18n.js	Enthält translations für 10 Sprachen (de, en, it, bks, tr, es, fr, pl, hu, uk) inkl. Story-Highlights, Hochschul-Mitarbeiter-Verifizierung, QR-Visitenkarte, Job- & Praktikumsbörse, Uni-Mensa-Speiseplan sowie direkte Punkte-/Profil-Seiten (pointsHub*, profilePage*, backToFeedBtn), stellt window.translations bereit und implementiert changeLanguage(langCode).
 js/auth.js	handleLogin(), handleSignup() (strikter .ac.at-Check + min. 8 Zeichen), checkAndCreateUserRecord(), handleForgotPassword(), checkPasswordRecoveryFlow(), resetUser(), initMainApp().
 js/network.js	Überwacht online/offline-Events (initNetworkMonitor), steuert das globale Offline-Banner (renderOfflineBanner), zeigt Fallback-Hinweise (renderOfflineFallbackNotice), erkennt Netzwerkfehler (isNetworkError) und kapselt Async-Calls (safeAsyncAction).
-js/main.js	Initialisiert Netzwerk-Monitor, Match-Mittwoch, Auth-Listener, Service Worker, beforeinstallprompt (installPWA), openAccessibleModalById / Esc- & Backdrop-A11y, retryNetworkSync(), runTestProfileIntegrityCheck(), uploadAvatarFromDevice(), loadMyStoryHighlights(), loadMyStaffBadgeStatus(), loadStaffVerificationAdminPanel(), handleQrProfileDeepLink(), Leaflet-Admin-Karte (initAdminMap), GPS-Drops (handleCreateCampusDrop), saveMyProfile() und shareProfileCard().
+js/main.js	Initialisiert Netzwerk-Monitor, Match-Mittwoch, Auth-Listener, Service Worker, beforeinstallprompt (installPWA), openAccessibleModalById / Esc- & Backdrop-A11y, retryNetworkSync(), runTestProfileIntegrityCheck(), uploadAvatarFromDevice(), loadMyStoryHighlights(), loadMyStaffBadgeStatus(), loadStaffVerificationAdminPanel(), handleQrProfileDeepLink(), openCampusJobsModal(), openCampusMensaModal(), switchTab() (inkl. direkter Seiten points & profile, syncPointsPageSummary() & Header-Active-Sync, abwärtskompatiblem togglePointsDropdown-Alias), Leaflet-Admin-Karte (initAdminMap), GPS-Drops (handleCreateCampusDrop), saveMyProfile() und shareProfileCard().
 3.3 Feature-Module (js/features/)
 Datei	Verantwortung & zentrale Funktionen
 avatarUpload.js	Gerätespeicher-Upload für Profilbilder in Bucket avatars mit Data-URL-Fallback und Live-DOM-Update (uploadProfileAvatarFromDevice, initDeviceAvatarUpload).
@@ -108,10 +110,12 @@ dm.js	Direct Messaging (direct_messages): Konversations-Sidebar, Ungelesen-Badge
 feed.js	Campus-Media-Feed (media_posts, comments, follows): Modi foryou (Engagement-Score mit Time-Decay), discover, following; Hashtag-Verlinkung & Suche (#feed-search-input, searchByHashtag); IntersectionObserver (Autoplay + Views); Likes, Liker-Liste, Kommentare, Public-Profile inkl. loadPublicStoryHighlights(), Staff-Badge-Anzeige & QR-Visitenkarten-Button, Follow/Unfollow, Bild-Resize (Canvas 1080px), Flash-Drop (claimActiveDrop) & Offline-Cache.
 global-chat.js	Campus-Chat (global_messages): Kanal general:all + 6 Unis × 4 Themenbereiche, Mobile-Uni-Dropdown, Smiley-Picker, bis zu 5 Bilder mit Lightbox, Realtime, Staff-Badge neben Absendern, Offline-Cache und Ausblenden der Mobile-Bottom-Bar.
 group-chats.js	Vorlesungs- & Studiengang-Gruppenchats (lecture_group_chats, lecture_group_messages): Suche, Uni-Filter, „Meine“-Filter, Gruppe erstellen, Beitreten/Verlassen, Einladungslink kopieren, Staff-Badge im Gruppenchat, Realtime + Polling.
+jobs.js	Job- und Praktikumsbörse für Studierende (campus_jobs, campus_job_bookmarks): Modal openCampusJobsModal(), Volltextsuche, Filter nach Anstellungsart (internship, working_student, research, tutoring, part_time, full_time), Arbeitsmodell (onsite, hybrid, remote) und Uni-Fokus; persönliche Merkliste, eigene Inserate (Status Besetzt/Aktiv & Löschen), Staff-Badge-Integration, sichere Bewerbungs-CTAs (Link/mailto:/DM), moderation.js-Check & localStorage-Offline-Cache.
 lecture.js	Hörsaal-Fokusmodus (toggleLectureMode) und Export der Vorlesungsnotizen als .txt oder .pdf (saveLectureNotesToFile über jsPDF).
 live.js	Vollständiges Live-Streaming (live_streams, live_chat_messages, channel_subscriptions, live_stream_moderations): WebRTC Peer-to-Peer (RTCPeerConnection, STUN) + Canvas-Frame-Fallback, Host-Kamera-/Mikro-Steuerung, 15 Geschenke + WebAudio-Sounds + Animationen, Screen-Tap-Likes, Abos (150 P / 5.000 Ranking-P), 12h-Laufzeit mit 15-Min-Warnung, 30-Min-Inaktivitäts-Timeout mit 2-Min-Warnung, automatische Weiterleitung bei Stream-Ende, Mute/Timeout/Ban inkl. großem OK-Popup mit Fallnummer, monatliches Streamer-Ranking, Staff-Badges in Cards/Host-Header/Ranking/Chat & Desktop-Overlay-Chat mit Transparenz-Regler.
 live-moderation.js	Moderatoren-Verwaltung (live_stream_moderators): Host kann Zuschauer zu Moderatoren ernennen/entfernen, Realtime- & WebRTC-Broadcast-Sync der Mod-Rechte.
 match-mittwoch.js	Aktiviert mittwochs automatisch das match-mittwoch-active-Theme inkl. schwebender Hintergrund-Herzen (initMatchMittwochTheme) und Verknüpfung zum Crush-Radar.
+mensa.js	Uni-Mensa-Speiseplan-Integration (mensa_menus, mensa_menu_votes): Modal openCampusMensaModal() für 6 Wiener Hochschul-Mensen (inkl. Adresse & Öffnungszeiten), Datums-/Wochentags-Navigation (Heute, Morgen, Datum), Ernährungs-Filter (classic, veggie, vegan, soup, dessert), Allergen-Legende, Volltextsuche, „Schmeckt 👍“-Voting, Community-/Admin-Eintragung tagesaktueller Gerichte mit moderation.js-Check & Staff-Badge sowie Standard-Wochenplan-Fallback & localStorage-Offline-Cache.
 moderation.js	Wort- & Leetspeak-Normalisierungsfilter gegen Hassrede, Rassismus, Mobbing & Gewalt (containsForbiddenContent, sanitizeText, validateInputOrAlert).
 notifications.js	Browser-Push (requestPushPermission), Service-Worker-Notifications, In-App-Toasts (showInAppNotification), Realtime-Listener für Likes/Kommentare/Follows und vollständige Activity-Historie (getActivityHistory, Filter, Unread-Badges, Sync mit notifications).
 polls.js	Umfragen für Beiträge & Stories (campus_polls, campus_poll_votes): Builder direkt im Beitrags-Upload-Modal (publishPostWithOptionalPoll), separates Erstell-Modal, Live-Prozentbalken & Offline-Fallback.
@@ -127,31 +131,28 @@ story-highlights.js	Story-Highlights im eigenen & öffentlichen Profil (story_hi
 Nutzer & Social Graph: users (inkl. Staff-Verifizierungsspalten), follows, user_follows, crushes, notifications, staff_verification_requests
 Feed, Stories & Interaktion: media_posts, comments, campus_polls, campus_poll_votes, campus_drops, story_highlights, story_highlight_items
 Kommunikation & Gruppen: global_messages, direct_messages, lecture_group_chats, lecture_group_messages
-Campus-Tools: blackboard_posts, campus_events, prof_reviews, bug_reports
+Campus-Tools: blackboard_posts, campus_events, campus_jobs, campus_job_bookmarks, mensa_menus, mensa_menu_votes, prof_reviews, bug_reports
 Live-Streaming & Creator-System: live_streams, live_chat_messages, channel_subscriptions, live_stream_moderations, live_stream_moderators, creator_milestone_claims, creator_reward_redemptions
-Schema-Basis (schema.sql): live_events, staff_verification_requests + Trigger on_auth_user_created
+Moderation & Schema-Basis (schema.sql): live_events, moderation_reports, moderation_logs, campus_jobs, campus_job_bookmarks, mensa_menus, mensa_menu_votes + Trigger on_auth_user_created
 4.2 Storage Buckets
 avatars: Profilbilder (vom Gerät hochgeladen)
 campus_media: Feed-Videos und -Bilder (auf max. 1080px skaliert) sowie Story-Highlight-Medien (highlights/)
 media: Chat-Bildanhänge (campus-chat/, dm-chat/) und Bug-Report-Screenshots (bug-reports/)
 5. Master-To-Do-Liste (Abgeglichener Gesamtstand)
-✅ Erledigte Punkte (47 / 63)
+✅ Erledigte Punkte (50 / 63)
 Auth, Sicherheit & Basis: Punkt 1 (.ac.at-Verifizierung), Punkt 2 (Passwort-Recovery), Punkt 8 (Auto-Logout & Cache-Clear), Punkt 9 (Session-Persistenz), Punkt 12 (Rassismus-/Beleidigungsfilter), Punkt 21 (DB-Integritätsprüfung für Test-Profile), Punkt 35 (Verifizierungs-Badge-System für offizielle Hochschul-Mitarbeiter).
 Feed, Profil & Social: Punkt 3 (Hashtag-Verlinkung & Feed-Suche), Punkt 4 (Share-Funktion), Punkt 5 (Profil bearbeiten & Avatar-Upload), Punkt 14 (Follow-System), Punkt 16 (Push-Benachrichtigungen), Punkt 17 (Autoplay beim Scrollen), Punkt 27 (Lokale Benachrichtigungs-Historie), Punkt 28 (Autor-Avatar & Name klickbar), Punkt 29 (Views, Likes & Kommentare), Punkt 30 („For You“-Engagement-Algorithmus), Punkt 33 (Umfragen in Beiträgen & Stories), Punkt 34 (Story-Highlight-Funktion im Profil), Punkt 38 (Dynamischer QR-Code-Generator für Visitenkarten im Campus-Profil).
-Kommunikation & Campus-Features: Punkt 6 (Campus-Ranking / Bestenliste), Punkt 7 (Flash-Drops), Punkt 10 (Uni-Duell & Match-Mittwoch), Punkt 11 (Fehler-melden-Tool mit Screenshot & +5 P), Punkt 13 (Crush-Radar & mobiles Prof-Rating), Punkt 15 (Campus-Quiz & Schwarzes Brett), Punkt 20 (Admin-Dashboard & GPS-Karte), Punkt 26 (Integrierter Event-Kalender mit RSVP & .ics), Punkt 31 (Direct Messaging inkl. Lesebestätigung, Smileys & 5 Bildern), Punkt 32 (Gruppenchats für Vorlesungen & Studiengänge).
-UI, Performance, A11y & PWA: Punkt 22 (Performance & Service-Worker-Cache), Punkt 23 (Fehlerhandling & Offline-Fallback über network.js & sw.js), Punkt 24 (A11y & Kontrastprüfungen), Punkt 25 (4-Theme-Umschalter & Persistenz), Punkt 46 (PWA Manifest & App-Icons 192x192 / 512x512).
+Kommunikation & Campus-Features: Punkt 6 (Campus-Ranking / Bestenliste), Punkt 7 (Flash-Drops), Punkt 10 (Uni-Duell & Match-Mittwoch), Punkt 11 (Fehler-melden-Tool mit Screenshot & +5 P), Punkt 13 (Crush-Radar & mobiles Prof-Rating), Punkt 15 (Campus-Quiz & Schwarzes Brett), Punkt 20 (Admin-Dashboard & GPS-Karte), Punkt 26 (Integrierter Event-Kalender mit RSVP & .ics), Punkt 31 (Direct Messaging inkl. Lesebestätigung, Smileys & 5 Bildern), Punkt 32 (Gruppenchats für Vorlesungen & Studiengänge), Punkt 39 (Job- und Praktikumsbörse für Studierende), Punkt 40 (Uni-Mensa-Speiseplan-Integration).
+UI, Performance, A11y & PWA: Punkt 22 (Performance & Service-Worker-Cache), Punkt 23 (Fehlerhandling & Offline-Fallback über network.js & sw.js), Punkt 24 (A11y & Kontrastprüfungen), Punkt 25 (4-Theme-Umschalter & Persistenz), Punkt 46 (PWA Manifest & App-Icons 192x192 / 512x512), Punkt 48 (Dropdown-Menüs bei Punkten und Profil durch eigene, direkte Seiten #tab-points und #tab-profile ersetzt).
 Live-Streaming, Moderation & Creator: Punkt 18 (WebRTC-Übertragung & Canvas-Fallback), Punkt 19 (Live-Zuschauerzähler, Geschenke & Sounds), Punkt 37 (30-Min-Inaktivitäts-Timeout & 12h-Streamlimit), Punkt 52 (Creator-Vergütungssystem: Partner-Level, Meilensteine, Prämien-Shop & Cheers), Punkt 53 (Monatliches Streamer-Ranking), Punkt 54 (Auto-Weiterleitung bei Stream-Ende), Punkt 55 (Streamer-Timeout 10/30/60 Min.), Punkt 56 (Großes OK-Bestätigungs-Popup bei Timeout/Ban), Punkt 57 (Streamer-Bann 1/3/6 Monate oder permanent mit Fallnummer), Punkt 58 (Chat-Mute 10/30/60 Min.), Punkt 59 (Moderatoren-Rolle im Live-Stream), Punkt 63 (Web-Live-Vorschaubild & mobiles Top-Overlay ohne Überlappung).
-❌ Noch fehlende Punkte (16 / 63)
+❌ Noch fehlende Punkte (13 / 63)
 Punkt 36: Moderations-Log für gemeldete Beiträge und Kommentare
-Punkt 39: Job- und Praktikumsbörse für Studierende
-Punkt 40: Uni-Mensa-Speiseplan-Integration
 Punkt 41: Lernpartner-Matching-Modul (Study Buddy Finder)
 Punkt 42: Export-Funktion für persönliche Profildaten (DSGVO-Konformität)
 Punkt 43: Statistiken-Dashboard für Content Creators (Aufrufe über Zeit)
 Punkt 44: Audio-Only / Podcast-Raum im Live-Bereich
 Punkt 45: Feedback-Widget am Ende des Feeds
 Punkt 47: Folgen-Button direkt an Beiträgen, Live-Streams und Profilen einbauen (ohne Suchen erreichbar)
-Punkt 48: Dropdown-Menüs bei Punkten und Profil durch eigene, direkte Seiten ersetzen
 Punkt 49: Registrierung für Nicht-Studierende mit normaler E-Mail-Adresse ermöglichen (inkl. Recht für Studierende, Nicht-Studierenden zu folgen)
 Punkt 50: Datenschutz-Einstellung bei Studierenden: Kontaktaufnahme durch Nicht-Studierende erlauben/blockieren
 Punkt 51: Datenschutz-Einstellung bei Studierenden: Ausspielung studentischer Beiträge an Nicht-Studierende erlauben/blockieren

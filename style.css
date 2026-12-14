@@ -3929,3 +3929,228 @@ body.light-mode .mensa-modal-overlay {
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================================
+ * Punkt 48: Direkte Seiten für Punkte (#tab-points) & Profil (#tab-profile)
+ * ========================================================================== */
+
+.points-badge.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.35);
+}
+
+body.theme-light .points-badge.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.points-badge.admin-badge.active {
+  background: var(--admin) !important;
+  border-color: var(--admin) !important;
+  color: #090d16 !important;
+}
+
+.header-profile-btn.active,
+#header-admin-tab-btn.active {
+  border-color: var(--primary);
+  background: rgba(99, 102, 241, 0.18);
+  color: var(--primary-text);
+}
+
+body.theme-light .header-profile-btn.active,
+body.theme-light #header-admin-tab-btn.active {
+  background: rgba(79, 70, 229, 0.12);
+  border-color: var(--primary);
+  color: #3730a3;
+}
+
+.page-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.page-topbar-title-wrap {
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.page-topbar-title {
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--text);
+  margin: 0 0 2px 0;
+}
+
+.page-topbar-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin: 0;
+  line-height: 1.35;
+}
+
+.page-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.points-hub-shell {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 20px;
+}
+
+.points-hub-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.points-hub-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.points-hub-stat-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.points-hub-stat-value {
+  font-size: 22px;
+  font-weight: 900;
+  color: var(--primary-text);
+  line-height: 1.15;
+}
+
+.points-hub-rank-value {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.points-hub-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.points-hub-section-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text);
+  margin: 0;
+}
+
+.points-hub-actions-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+@media (min-width: 560px) {
+  .points-hub-actions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.points-hub-tile {
+  width: 100%;
+  text-align: left;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 11px 13px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.points-hub-tile:hover {
+  background: var(--card-hover);
+  border-color: var(--primary);
+  transform: translateY(-1px);
+}
+
+.points-hub-tile:active {
+  transform: scale(0.99);
+}
+
+.points-hub-tile-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.points-hub-tile-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.points-hub-tile-accent {
+  background: rgba(236, 72, 153, 0.12);
+  border-color: rgba(236, 72, 153, 0.35);
+}
+
+.points-hub-tile-accent .points-hub-tile-title {
+  color: var(--accent);
+}
+
+.points-hub-tile-install {
+  background: rgba(99, 102, 241, 0.14);
+  border-color: rgba(99, 102, 241, 0.4);
+}
+
+.points-hub-tile-install .points-hub-tile-title {
+  color: var(--primary-text);
+}
+
+.points-hub-earn-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.points-hub-earn-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text);
+}
+
+.points-hub-earn-list strong {
+  color: var(--success);
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .points-hub-stats-grid {
+    grid-template-columns: 1fr;
+  }
+}

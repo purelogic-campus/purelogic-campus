@@ -51,21 +51,7 @@
     <div class="header-right" id="header-right-container">
       <button type="button" class="header-top-link-btn hidden" id="header-admin-tab-btn" onclick="switchTab('admin')" aria-label="Admin-Dashboard öffnen" style="background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.4); color: var(--admin);">⚡ Admin</button>
 
-      <div style="position: relative;">
-        <button type="button" class="points-badge" id="score" onclick="togglePointsDropdown(event)" aria-haspopup="menu" aria-expanded="false" aria-controls="points-dropdown-menu" aria-label="Punktestand und Campus-Menü öffnen">0 P</button>
-        <div id="points-dropdown-menu" class="points-dropdown hidden" role="menu" aria-label="Campus-Funktionen">
-          <button type="button" class="points-dropdown-item" role="menuitem" onclick="openCampusCalendar()">📅 Campus-Event-Kalender</button>
-          <button type="button" class="points-dropdown-item" role="menuitem" onclick="openActiveSpotsModal()">📍 Aktuelle Partner-Spots</button>
-          <button type="button" class="points-dropdown-item" role="menuitem" onclick="openProfGuideModal()">📚 Prof-Rating & Survival Guide</button>
-          <button type="button" class="points-dropdown-item" role="menuitem" onclick="openBlackboardModal()">📌 Schwarzes Brett (Marktplatz)</button>
-          <button type="button" class="points-dropdown-item" role="menuitem" data-i18n="jobsMenuBtn" onclick="openCampusJobsModal()">💼 Job- & Praktikumsbörse</button>
-          <button type="button" class="points-dropdown-item" role="menuitem" data-i18n="mensaMenuBtn" onclick="openCampusMensaModal()">🍽️ Uni-Mensa Speiseplan</button>
-          <button type="button" class="points-dropdown-item" role="menuitem" data-open-group-chats onclick="openLectureGroupChatsModal()">🎓 Vorlesungs-Gruppenchats</button>
-          <button type="button" class="points-dropdown-item" role="menuitem" onclick="toggleLectureMode()">🎓 Lecture Mode (Fokus)</button>
-          <button type="button" class="points-dropdown-item" role="menuitem" onclick="openMorePointsModal()">🎁 Mehr Punkte sammeln</button>
-          <button type="button" class="points-dropdown-item hidden" role="menuitem" id="install-app-dropdown-btn" onclick="installPWA()" style="background: rgba(99, 102, 241, 0.15); color: var(--primary-text);">📲 App auf Gerät installieren</button>
-        </div>
-      </div>
+      <button type="button" class="points-badge" id="score" onclick="switchTab('points')" aria-label="Punkte- und Campus-Hub-Seite öffnen">0 P</button>
 
       <button type="button" class="theme-toggle-btn" id="theme-toggle-btn" onclick="toggleTheme()" aria-label="Design-Modus wechseln (Dark, Light Dark, Soft Light, Light)" title="Design-Modus wechseln">
         <span class="theme-toggle-icon" id="theme-toggle-icon" aria-hidden="true">🌑</span>
@@ -74,7 +60,7 @@
 
       <button type="button" class="header-profile-btn hidden" id="header-profile-btn" onclick="switchTab('profile')" aria-label="Eigenes Profil öffnen">
         <img id="header-avatar-preview" class="header-avatar-sm" src="" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'24\' height=\'24\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%2394a3b8\' stroke-width=\'2\'><path d=\'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2\'></path><circle cx=\'12\' cy=\'7\' r=\'4\'></circle></svg>'" alt="Profil">
-        <span class="header-profile-text">Profil</span>
+        <span class="header-profile-text" data-i18n="tabProfile">Profil</span>
         <span id="header-activity-unread-badge" class="badge-count" data-activity-unread-badge style="display: none; background: #ec4899; color: #fff; font-size: 10px; font-weight: 900; padding: 1px 6px; border-radius: 999px;">0</span>
       </button>
 
@@ -321,9 +307,113 @@
         </div>
       </div>
 
+      <!-- Punkt 48: Direkte Seite für Punkte & Campus-Hub (ersetzt #points-dropdown-menu) -->
+      <div id="tab-points" class="tab-content hidden" aria-label="Punkte und Campus-Hub">
+        <div class="points-hub-shell">
+          <div class="page-topbar container-box">
+            <div class="page-topbar-title-wrap">
+              <h2 class="page-topbar-title" data-i18n="pointsHubTitle">⭐ Punkte & Campus-Hub</h2>
+              <p class="page-topbar-sub" data-i18n="pointsHubSubtitle">Alle Campus-Tools, Punkte-Aktionen und Services direkt an einem Ort.</p>
+            </div>
+            <div class="page-topbar-actions">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="switchTab('profile')" data-i18n="tabProfile">Profil</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="switchTab('reels')" data-i18n="backToFeedBtn">← Zurück</button>
+            </div>
+          </div>
+
+          <div class="points-hub-stats-grid">
+            <div class="points-hub-stat-card container-box">
+              <span class="points-hub-stat-label" data-i18n="pointsHubCurrentScore">Dein aktueller Logic Score</span>
+              <strong id="points-page-score-badge" class="points-hub-stat-value">0 P</strong>
+            </div>
+            <div class="points-hub-stat-card container-box">
+              <span class="points-hub-stat-label" data-i18n="pointsHubCurrentRank">Aktuelles Campus-Level</span>
+              <strong id="points-page-rank-badge" class="points-hub-rank-value">☕ Frischer Erstie</strong>
+            </div>
+          </div>
+
+          <section class="container-box points-hub-section" aria-labelledby="points-hub-actions-heading">
+            <h3 id="points-hub-actions-heading" class="points-hub-section-title" data-i18n="pointsHubActionsTitle">🧭 Campus-Funktionen & Services</h3>
+            <div class="points-hub-actions-grid">
+              <button type="button" class="points-hub-tile" onclick="openCampusCalendar()">
+                <span class="points-hub-tile-title">📅 Campus-Event-Kalender</span>
+                <span class="points-hub-tile-desc">Events entdecken, zusagen & als .ics exportieren</span>
+              </button>
+              <button type="button" class="points-hub-tile" onclick="openActiveSpotsModal()">
+                <span class="points-hub-tile-title" data-i18n="activeSpotsTitle">📍 Aktuelle Partner-Spots</span>
+                <span class="points-hub-tile-desc">Aktive GPS-Drops & Wiener Partner-Locations</span>
+              </button>
+              <button type="button" class="points-hub-tile" onclick="openProfGuideModal()">
+                <span class="points-hub-tile-title" data-i18n="profGuideTitle">📚 Prof-Rating & Survival Guide</span>
+                <span class="points-hub-tile-desc">Altklausuren-Tipps & Bewertungen (+15 P)</span>
+              </button>
+              <button type="button" class="points-hub-tile" onclick="openBlackboardModal()">
+                <span class="points-hub-tile-title">📌 Schwarzes Brett (Marktplatz)</span>
+                <span class="points-hub-tile-desc">WG-Zimmer, Skripten & Lernpartner finden</span>
+              </button>
+              <button type="button" class="points-hub-tile" onclick="openCampusJobsModal()">
+                <span class="points-hub-tile-title" data-i18n="jobsMenuBtn">💼 Job- & Praktikumsbörse</span>
+                <span class="points-hub-tile-desc">Werkstudentenjobs, Praktika & HiWi-Stellen</span>
+              </button>
+              <button type="button" class="points-hub-tile" onclick="openCampusMensaModal()">
+                <span class="points-hub-tile-title" data-i18n="mensaMenuBtn">🍽️ Uni-Mensa Speiseplan</span>
+                <span class="points-hub-tile-desc">Tagesmenüs, Studi-Preise & Allergene</span>
+              </button>
+              <button type="button" class="points-hub-tile" data-open-group-chats onclick="openLectureGroupChatsModal()">
+                <span class="points-hub-tile-title">🎓 Vorlesungs-Gruppenchats</span>
+                <span class="points-hub-tile-desc">Chats für Studiengänge & Lehrveranstaltungen</span>
+              </button>
+              <button type="button" class="points-hub-tile" onclick="toggleLectureMode()">
+                <span class="points-hub-tile-title" data-i18n="lectureModeTitle">🎓 Lecture Mode (Fokus)</span>
+                <span class="points-hub-tile-desc">Ablenkungsfreie Notizen mit TXT/PDF-Export</span>
+              </button>
+              <button type="button" class="points-hub-tile" onclick="openCampusQuizModal()">
+                <span class="points-hub-tile-title">🧠 Tägliches Campus-Quiz</span>
+                <span class="points-hub-tile-desc">15 Sekunden pro Frage & +25 Bonuspunkte</span>
+              </button>
+              <button type="button" class="points-hub-tile" onclick="switchTab('ranking'); if(window.loadRankingData) loadRankingData();">
+                <span class="points-hub-tile-title">🏆 Wiener Uni-Duell & Top 100</span>
+                <span class="points-hub-tile-desc">Pro-Kopf-Hochschulwertung & Wall of Fame</span>
+              </button>
+              <button type="button" class="points-hub-tile points-hub-tile-accent" onclick="openMorePointsModal()">
+                <span class="points-hub-tile-title" data-i18n="morePointsTitle">🎁 Mehr Punkte sammeln</span>
+                <span class="points-hub-tile-desc">Alle Bonus-Aktionen im Überblick</span>
+              </button>
+              <button type="button" class="points-hub-tile points-hub-tile-install hidden" id="install-app-dropdown-btn" onclick="installPWA()">
+                <span class="points-hub-tile-title">📲 App auf Gerät installieren</span>
+                <span class="points-hub-tile-desc">PURE LOGIC direkt auf deinem Homescreen</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="container-box points-hub-section" aria-labelledby="points-hub-earn-heading">
+            <h3 id="points-hub-earn-heading" class="points-hub-section-title" data-i18n="pointsHubEarnTitle">⚡ Schnell-Überblick: Punkte verdienen</h3>
+            <ul class="points-hub-earn-list">
+              <li><span>⚡ GPS Campus-Drop einlösen</span><strong>+50 P</strong></li>
+              <li><span>🧠 Tägliches Campus-Quiz lösen</span><strong>+25 P</strong></li>
+              <li><span>📚 Prof-Review im Survival Guide teilen</span><strong>+15 P</strong></li>
+              <li><span>👤 Profil vervollständigen & speichern</span><strong>+10 P</strong></li>
+              <li><span>⚠️ Fehler / Feedback melden</span><strong>+5 P</strong></li>
+            </ul>
+          </section>
+        </div>
+      </div>
+
+      <!-- Punkt 48: Direkte Profil-Seite (ohne Header-Dropdown, mit direkter Navigation) -->
       <div id="tab-profile" class="tab-content hidden">
         <div style="overflow-y: auto; flex: 1; padding: 4px; min-height: 0; height: 100%;">
-          <div class="profile-header-card container-box" style="margin-bottom: 12px;">
+          <div class="page-topbar container-box" style="margin-bottom: 12px; max-width: 600px;">
+            <div class="page-topbar-title-wrap">
+              <h2 class="page-topbar-title" data-i18n="profilePageTitle">👤 Mein Campus-Profil</h2>
+              <p class="page-topbar-sub" data-i18n="profilePageSubtitle">Verwalte dein Profil, Story-Highlights, Aktivitäten & Einstellungen.</p>
+            </div>
+            <div class="page-topbar-actions">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="switchTab('points')">⭐ Punkte & Hub</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="switchTab('reels')" data-i18n="backToFeedBtn">← Zurück</button>
+            </div>
+          </div>
+
+          <div class="profile-header-card container-box" style="margin-bottom: 12px; max-width: 600px;">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
               <div style="display:flex; align-items:center; gap:12px; min-width:0;">
                 <img id="my-profile-avatar-preview" class="profile-avatar-lg" src="" onclick="changeAvatarDirectly()" title="Klicken, um das Profilbild zu ändern" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'64\' height=\'64\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%2394a3b8\' stroke-width=\'2\'><path d=\'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2\'></path><circle cx=\'12\' cy=\'7\' r=\'4\'></circle></svg>'" alt="Eigenes Profilbild">
@@ -365,6 +455,7 @@
           <div id="profile-activity-feed" style="max-width: 600px; margin-bottom: 14px;"></div>
 
           <div class="container-box" style="max-width: 600px; margin-bottom: 20px;">
+            <h4 style="font-size: 14px; font-weight: 800; margin-bottom: 10px; color: var(--primary-text);" data-i18n="profileEditSectionTitle">✏️ Profil bearbeiten</h4>
             <label for="profile-username" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Benutzername (Handle):</label>
             <input type="text" id="profile-username" placeholder="z. B. johndoe">
 
@@ -1068,6 +1159,8 @@
 
           const scoreBadge = document.getElementById('score');
           if (scoreBadge) scoreBadge.textContent = `${newScore} P`;
+          const pointsPageBadge = document.getElementById('points-page-score-badge');
+          if (pointsPageBadge) pointsPageBadge.textContent = `${newScore} P`;
         }
       } catch (err) {
         console.warn('Punkte-Gutschrift Fehler:', err);

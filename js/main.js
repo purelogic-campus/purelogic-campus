@@ -1,4 +1,4 @@
-// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34/35/38/39/40)
+// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34/35/38/39/40/48)
 import { _supabase } from './config.js';
 import { state } from './state.js';
 import { checkPasswordRecoveryFlow } from './auth.js';
@@ -31,6 +31,25 @@ let adminMapInstance = null;
 let adminMarkerInstance = null;
 let deferredPrompt = null;
 let lastFocusedBeforeModal = null;
+
+function syncPointsPageSummary(explicitScore = null) {
+    const headerScoreEl = document.getElementById('score');
+    const pageScoreEl = document.getElementById('points-page-score-badge');
+    const profileRankEl = document.getElementById('profile-rank-badge');
+    const pageRankEl = document.getElementById('points-page-rank-badge');
+
+    if (pageScoreEl) {
+        if (typeof explicitScore === 'number' && !Number.isNaN(explicitScore)) {
+            pageScoreEl.textContent = `${explicitScore} P`;
+        } else if (headerScoreEl && headerScoreEl.textContent.trim()) {
+            pageScoreEl.textContent = headerScoreEl.textContent.trim();
+        }
+    }
+
+    if (pageRankEl && profileRankEl && profileRankEl.textContent.trim()) {
+        pageRankEl.textContent = profileRankEl.textContent.trim();
+    }
+}
 
 function openAccessibleModalById(modalId) {
     const modal = document.getElementById(modalId);
@@ -94,17 +113,6 @@ function initGlobalModalEscapeAndBackdropA11y() {
     document.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape') return;
 
-        const pointsMenu = document.getElementById('points-dropdown-menu');
-        if (pointsMenu && !pointsMenu.classList.contains('hidden')) {
-            pointsMenu.classList.add('hidden');
-            const scoreBtn = document.getElementById('score');
-            if (scoreBtn) {
-                scoreBtn.setAttribute('aria-expanded', 'false');
-                scoreBtn.focus();
-            }
-            return;
-        }
-
         for (const id of managedModalIds) {
             const modalEl = document.getElementById(id);
             if (modalEl && !modalEl.classList.contains('hidden')) {
@@ -161,6 +169,7 @@ window.retryNetworkSync = async function() {
         loadMyStoryHighlights();
         loadMyStaffBadgeStatus(refreshedUser || null);
         loadCampusEvents(true);
+        syncPointsPageSummary(refreshedUser?.logic_score);
 
         const jobsModal = document.getElementById('campus-jobs-modal');
         if (jobsModal && !jobsModal.classList.contains('hidden')) {
@@ -745,6 +754,7 @@ async function initMainAppSession() {
     if (userData) {
         const scoreBadge = document.getElementById('score');
         if (scoreBadge) scoreBadge.textContent = `${userData.logic_score || 0} P`;
+        syncPointsPageSummary(userData.logic_score || 0);
         state.isVerifiedStudent = userData.is_verified_student || false;
 
         if (isMasterAdmin || userData.is_admin || userData.role === 'admin') {
@@ -798,6 +808,7 @@ async function initMainAppSession() {
     loadMyStoryHighlights();
     loadCampusEvents();
     updatePushStatusUi();
+    syncPointsPageSummary();
     await handleQrProfileDeepLink();
 }
 
@@ -856,7 +867,26 @@ function setupGlobalWindowHandlers() {
             }
         });
 
-        if (tabName === 'profile') {
+        const headerNavMap = [
+            { id: 'score', tab: 'points' },
+            { id: 'header-profile-btn', tab: 'profile' },
+            { id: 'header-admin-tab-btn', tab: 'admin' }
+        ];
+        headerNavMap.forEach(({ id, tab }) => {
+            const btn = document.getElementById(id);
+            if (!btn) return;
+            const isTarget = tabName === tab;
+            btn.classList.toggle('active', isTarget);
+            if (isTarget) {
+                btn.setAttribute('aria-current', 'page');
+            } else {
+                btn.removeAttribute('aria-current');
+            }
+        });
+
+        if (tabName === 'points') {
+            syncPointsPageSummary();
+        } else if (tabName === 'profile') {
             bindProfileAvatarClick();
             loadMyStoryHighlights();
             loadMyStaffBadgeStatus();
@@ -891,6 +921,7 @@ function setupGlobalWindowHandlers() {
         if (!error) {
             const scoreBadge = document.getElementById('score');
             if (scoreBadge) scoreBadge.textContent = `${points} P`;
+            syncPointsPageSummary(points);
             alert(`Test-Punktestand erfolgreich auf ${points} P gesetzt! ⚡`);
         }
     };
@@ -934,13 +965,9 @@ function setupGlobalWindowHandlers() {
     };
 
     window.togglePointsDropdown = function(event) {
-        event.stopPropagation();
-        const menu = document.getElementById('points-dropdown-menu');
-        const scoreBtn = document.getElementById('score');
-        if (menu) {
-            const willOpen = menu.classList.contains('hidden');
-            menu.classList.toggle('hidden');
-            if (scoreBtn) scoreBtn.setAttribute('aria-expanded', String(willOpen));
+        if (event) event.stopPropagation();
+        if (typeof window.switchTab === 'function') {
+            window.switchTab('points');
         }
     };
 
@@ -1036,6 +1063,7 @@ function setupGlobalWindowHandlers() {
                 );
                 const scoreBadge = document.getElementById('score');
                 if (scoreBadge) scoreBadge.textContent = `${newScore} P`;
+                syncPointsPageSummary(newScore);
             }
         }
     };
@@ -1063,13 +1091,3 @@ function setupGlobalWindowHandlers() {
     window.closeCampusMensaModal = closeCampusMensaModal;
     window.changeLanguage = changeLanguage;
 }
-
-// Dropdown Menü bei Klick außerhalb schließen
-document.addEventListener('click', () => {
-    const menu = document.getElementById('points-dropdown-menu');
-    const scoreBtn = document.getElementById('score');
-    if (menu && !menu.classList.contains('hidden')) {
-        menu.classList.add('hidden');
-        if (scoreBtn) scoreBtn.setAttribute('aria-expanded', 'false');
-    }
-});
