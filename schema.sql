@@ -617,3 +617,269 @@ CREATE POLICY "live_podcast_speakers_delete"
         AND u.is_admin = true
     )
   );
+
+-- ============================================================================
+-- Punkt 60: Automatische E-Mail-Benachrichtigung an Streamer nach Moderation
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.live_stream_moderations (
+  id TEXT PRIMARY KEY,
+  case_number TEXT NOT NULL,
+  stream_id TEXT NOT NULL,
+  host_email TEXT NOT NULL,
+  moderator_email TEXT NOT NULL,
+  target_email TEXT NOT NULL,
+  action_type TEXT NOT NULL CHECK (action_type IN ('mute', 'timeout', 'ban')),
+  duration_minutes INT,
+  duration_months INT,
+  is_permanent BOOLEAN NOT NULL DEFAULT false,
+  reason TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active',
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMP WITH TIME ZONE
+);
+
+ALTER TABLE public.live_stream_moderations
+  ADD COLUMN IF NOT EXISTS case_number TEXT;
+ALTER TABLE public.live_stream_moderations
+  ADD COLUMN IF NOT EXISTS duration_minutes INT;
+ALTER TABLE public.live_stream_moderations
+  ADD COLUMN IF NOT EXISTS duration_months INT;
+ALTER TABLE public.live_stream_moderations
+  ADD COLUMN IF NOT EXISTS is_permanent BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE public.live_stream_moderations
+  ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active';
+ALTER TABLE public.live_stream_moderations
+  ADD COLUMN IF NOT EXISTS expires_at TIMESTAMP WITH TIME ZONE;
+
+CREATE INDEX IF NOT EXISTS idx_live_mod_host ON public.live_stream_moderations (host_email, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_live_mod_target ON public.live_stream_moderations (target_email, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_live_mod_case ON public.live_stream_moderations (case_number);
+
+ALTER TABLE public.live_stream_moderations ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "live_stream_moderations_select" ON public.live_stream_moderations;
+CREATE POLICY "live_stream_moderations_select"
+  ON public.live_stream_moderations
+  FOR SELECT
+  TO authenticated
+  USING (
+    LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(moderator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(target_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+    OR EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+        AND u.is_admin = true
+    )
+  );
+
+DROP POLICY IF EXISTS "live_stream_moderations_insert" ON public.live_stream_moderations;
+CREATE POLICY "live_stream_moderations_insert"
+  ON public.live_stream_moderations
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    LOWER(moderator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+    OR EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+        AND u.is_admin = true
+    )
+  );
+
+DROP POLICY IF EXISTS "live_stream_moderations_update" ON public.live_stream_moderations;
+CREATE POLICY "live_stream_moderations_update"
+  ON public.live_stream_moderations
+  FOR UPDATE
+  TO authenticated
+  USING (
+    LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(moderator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+    OR EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+        AND u.is_admin = true
+    )
+  )
+  WITH CHECK (
+    LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(moderator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+    OR EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+        AND u.is_admin = true
+    )
+  );
+
+CREATE TABLE IF NOT EXISTS public.streamer_moderation_email_notifications (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  moderation_id TEXT,
+  case_number TEXT NOT NULL,
+  stream_id TEXT NOT NULL,
+  host_email TEXT NOT NULL,
+  recipient_email TEXT NOT NULL,
+  moderator_email TEXT NOT NULL,
+  target_email TEXT NOT NULL,
+  action_type TEXT NOT NULL CHECK (action_type IN ('mute', 'timeout', 'ban')),
+  duration_label TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  body_text TEXT NOT NULL,
+  body_html TEXT,
+  delivery_status TEXT NOT NULL DEFAULT 'pending' CHECK (delivery_status IN ('pending', 'queued', 'sent', 'failed')),
+  delivery_provider TEXT,
+  provider_message_id TEXT,
+  error_message TEXT,
+  sent_at TIMESTAMP WITH TIME ZONE,
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  UNIQUE (case_number, recipient_email)
+);
+
+CREATE INDEX IF NOT EXISTS idx_streamer_mod_mail_host
+  ON public.streamer_moderation_email_notifications (host_email, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_streamer_mod_mail_status
+  ON public.streamer_moderation_email_notifications (delivery_status, created_at DESC);
+
+CREATE OR REPLACE FUNCTION public.enqueue_streamer_moderation_email()
+RETURNS TRIGGER AS $$
+DECLARE
+  v_recipient TEXT;
+  v_action_label TEXT;
+  v_duration_label TEXT;
+  v_subject TEXT;
+  v_body TEXT;
+BEGIN
+  SELECT u.email INTO v_recipient
+  FROM public.users u
+  WHERE LOWER(u.email) = LOWER(NEW.host_email)
+  LIMIT 1;
+
+  v_recipient := COALESCE(NULLIF(TRIM(v_recipient), ''), NEW.host_email);
+
+  v_action_label := CASE NEW.action_type
+    WHEN 'ban' THEN 'Stream-Bann'
+    WHEN 'timeout' THEN 'Stream-Timeout'
+    ELSE 'Chat-Mute'
+  END;
+
+  IF NEW.action_type = 'ban' THEN
+    IF COALESCE(NEW.is_permanent, false) THEN
+      v_duration_label := 'Permanent (dauerhaft)';
+    ELSE
+      v_duration_label := COALESCE(NEW.duration_months, 1)::TEXT || CASE WHEN COALESCE(NEW.duration_months, 1) = 1 THEN ' Monat' ELSE ' Monate' END;
+    END IF;
+  ELSE
+    v_duration_label := COALESCE(NEW.duration_minutes, 10)::TEXT || ' Minuten';
+  END IF;
+
+  v_subject := '[PURE LOGIC] Moderationsaktion (' || v_action_label || ') • Fall ' || COALESCE(NEW.case_number, NEW.id);
+  v_body :=
+    'Hallo,' || E'\n\n' ||
+    'in deinem Live-Stream wurde eine Moderations-/Strafaktion durchgeführt:' || E'\n' ||
+    '- Aktion: ' || v_action_label || E'\n' ||
+    '- Dauer: ' || v_duration_label || E'\n' ||
+    '- Fallnummer: ' || COALESCE(NEW.case_number, NEW.id) || E'\n' ||
+    '- Betroffener Zuschauer: ' || NEW.target_email || E'\n' ||
+    '- Ausgeführt von: ' || NEW.moderator_email || E'\n' ||
+    '- Begründung: ' || NEW.reason || E'\n' ||
+    '- Zeitpunkt: ' || TO_CHAR(COALESCE(NEW.created_at, NOW()) AT TIME ZONE 'Europe/Vienna', 'DD.MM.YYYY HH24:MI') || ' Uhr' || E'\n\n' ||
+    'Viele Grüße' || E'\n' || 'Dein PURE LOGIC Campus-Team';
+
+  INSERT INTO public.streamer_moderation_email_notifications (
+    moderation_id, case_number, stream_id, host_email, recipient_email,
+    moderator_email, target_email, action_type, duration_label, reason,
+    subject, body_text, delivery_status
+  )
+  VALUES (
+    NEW.id, COALESCE(NEW.case_number, NEW.id), NEW.stream_id, LOWER(NEW.host_email), LOWER(v_recipient),
+    LOWER(NEW.moderator_email), LOWER(NEW.target_email), NEW.action_type, v_duration_label, NEW.reason,
+    v_subject, v_body, 'pending'
+  )
+  ON CONFLICT (case_number, recipient_email) DO NOTHING;
+
+  RETURN NEW;
+EXCEPTION WHEN OTHERS THEN
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+DROP TRIGGER IF EXISTS trg_enqueue_streamer_moderation_email ON public.live_stream_moderations;
+CREATE TRIGGER trg_enqueue_streamer_moderation_email
+  AFTER INSERT ON public.live_stream_moderations
+  FOR EACH ROW EXECUTE FUNCTION public.enqueue_streamer_moderation_email();
+
+ALTER TABLE public.streamer_moderation_email_notifications ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "streamer_mod_mail_select" ON public.streamer_moderation_email_notifications;
+CREATE POLICY "streamer_mod_mail_select"
+  ON public.streamer_moderation_email_notifications
+  FOR SELECT
+  TO authenticated
+  USING (
+    LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(recipient_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(moderator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+    OR EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+        AND u.is_admin = true
+    )
+  );
+
+DROP POLICY IF EXISTS "streamer_mod_mail_insert" ON public.streamer_moderation_email_notifications;
+CREATE POLICY "streamer_mod_mail_insert"
+  ON public.streamer_moderation_email_notifications
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    LOWER(moderator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+    OR EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+        AND u.is_admin = true
+    )
+  );
+
+DROP POLICY IF EXISTS "streamer_mod_mail_update" ON public.streamer_moderation_email_notifications;
+CREATE POLICY "streamer_mod_mail_update"
+  ON public.streamer_moderation_email_notifications
+  FOR UPDATE
+  TO authenticated
+  USING (
+    LOWER(moderator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+    OR EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+        AND u.is_admin = true
+    )
+  )
+  WITH CHECK (
+    LOWER(moderator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+    OR EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+        AND u.is_admin = true
+    )
+  );
