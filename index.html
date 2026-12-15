@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>PURE LOGIC • GenZ Campus</title>
-  
+
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-512.png">
@@ -42,12 +42,12 @@
 <body>
 
 <div class="app-card">
-  
+
   <header class="header" id="app-header">
     <div class="brand-banner-bar">
       <button type="button" class="logo" onclick="switchTab('reels')" title="Zur Startseite" aria-label="PURE LOGIC Startseite">PURE LOGIC</button>
     </div>
-    
+
     <div class="header-right" id="header-right-container">
       <button type="button" class="header-top-link-btn hidden" id="header-admin-tab-btn" onclick="switchTab('admin')" aria-label="Admin-Dashboard öffnen" style="background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.4); color: var(--admin);">⚡ Admin</button>
 
@@ -100,18 +100,18 @@
         </button>
       </div>
       <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">Logge dich in dein Campus-Konto ein:</p>
-      
+
       <div id="auth-msg" class="msg-box hidden" role="status" aria-live="polite"></div>
 
       <label for="email" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">E-Mail-Adresse:</label>
       <input type="email" id="email" placeholder="name@uni.ac.at" autocomplete="email">
-      
+
       <label for="password" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Passwort:</label>
       <div class="password-container">
         <input type="password" id="password" placeholder="Dein Passwort" autocomplete="current-password">
         <button type="button" class="password-toggle" id="toggle-pw-btn" aria-label="Passwort anzeigen oder verbergen" onclick="togglePasswordVisibility()">👁️</button>
       </div>
-      
+
       <button type="button" class="forgot-password" onclick="handleForgotPassword()">Passwort vergessen?</button>
 
       <button type="button" class="btn" onclick="handleLogin()">Einloggen</button>
@@ -187,6 +187,7 @@
         <div style="padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; background: var(--surface-subtle);">
           <div class="category-group" id="live-filter-group" style="margin: 0; overflow-x: auto;">
             <button type="button" class="cat-pill active" onclick="setLiveFilter(this, 'Alle')">Alle</button>
+            <button type="button" class="cat-pill" data-i18n="liveFilterPodcast" onclick="setLiveFilter(this, '🎙️ Podcast')">🎙️ Podcast</button>
             <button type="button" class="cat-pill" onclick="setLiveFilter(this, '💬 Plaudern')">💬 Plaudern</button>
             <button type="button" class="cat-pill" onclick="setLiveFilter(this, '🎮 Gaming')">🎮 Gaming</button>
             <button type="button" class="cat-pill" onclick="setLiveFilter(this, '🎵 Musik')">🎵 Musik</button>
@@ -294,7 +295,7 @@
             <div id="dm-thread-pane" style="display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden;">
               <label for="dm-recipient" style="font-size: 10px; font-weight: 600; color: var(--text-muted); flex-shrink:0;">Empfänger (E-Mail):</label>
               <input type="email" id="dm-recipient" placeholder="kommilitone@uni.at" style="margin-bottom: 6px; flex-shrink:0; max-width: 400px;" onchange="loadDirectMessages()">
-              
+
               <div class="messages-list" id="dm-chat-list" aria-live="polite">
                 <p style="color: var(--text-muted); font-size: 12px; text-align:center; padding: 20px;">Wähle links eine Konversation aus oder gib oben eine E-Mail ein.</p>
               </div>
@@ -1182,7 +1183,7 @@
 
     const mailSubject = encodeURIComponent(`Fehlermeldung von ${email}`);
     const mailBody = encodeURIComponent(`Anliegen:\n${details}\n\nScreenshot: ${screenshotUrl || 'Keiner'}`);
-    
+
     setTimeout(() => {
       window.location.href = `mailto:office@pure-logic.at?subject=${mailSubject}&body=${mailBody}`;
     }, 1500);

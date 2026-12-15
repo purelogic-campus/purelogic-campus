@@ -483,3 +483,137 @@ CREATE POLICY "creator_view_events_insert"
     viewer_email IS NULL
     OR LOWER(viewer_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
   );
+
+-- ============================================================================
+-- Punkt 44: Audio-Only / Podcast-Raum im Live-Bereich
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.live_streams (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  host_email TEXT NOT NULL,
+  title TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT '💬 Plaudern',
+  location TEXT DEFAULT 'Uni Wien',
+  stream_url TEXT DEFAULT 'active',
+  current_frame TEXT,
+  viewers_count INT NOT NULL DEFAULT 1,
+  likes_count INT NOT NULL DEFAULT 0,
+  status TEXT DEFAULT 'active',
+  is_ended BOOLEAN DEFAULT false,
+  stream_mode TEXT NOT NULL DEFAULT 'video',
+  podcast_topic TEXT,
+  expires_at TIMESTAMP WITH TIME ZONE DEFAULT (NOW() + INTERVAL '12 hours'),
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.live_streams
+  ADD COLUMN IF NOT EXISTS stream_mode TEXT NOT NULL DEFAULT 'video';
+
+ALTER TABLE public.live_streams
+  ADD COLUMN IF NOT EXISTS podcast_topic TEXT;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint
+    WHERE conname = 'live_streams_stream_mode_check'
+  ) THEN
+    ALTER TABLE public.live_streams
+      ADD CONSTRAINT live_streams_stream_mode_check
+      CHECK (stream_mode IN ('video', 'audio'));
+  END IF;
+END $$;
+
+CREATE INDEX IF NOT EXISTS idx_live_streams_mode_created
+  ON public.live_streams (stream_mode, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.live_podcast_speakers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  stream_id TEXT NOT NULL,
+  host_email TEXT NOT NULL,
+  speaker_email TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'speaker' CHECK (role IN ('host', 'co_host', 'speaker', 'listener')),
+  status TEXT NOT NULL DEFAULT 'requested' CHECK (status IN ('requested', 'on_stage', 'muted', 'removed')),
+  is_muted BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  UNIQUE (stream_id, speaker_email)
+);
+
+CREATE INDEX IF NOT EXISTS idx_live_podcast_speakers_stream
+  ON public.live_podcast_speakers (stream_id, status, created_at ASC);
+
+CREATE INDEX IF NOT EXISTS idx_live_podcast_speakers_user
+  ON public.live_podcast_speakers (speaker_email);
+
+ALTER TABLE public.live_podcast_speakers ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "live_podcast_speakers_select" ON public.live_podcast_speakers;
+CREATE POLICY "live_podcast_speakers_select"
+  ON public.live_podcast_speakers
+  FOR SELECT
+  TO authenticated
+  USING (true);
+
+DROP POLICY IF EXISTS "live_podcast_speakers_insert" ON public.live_podcast_speakers;
+CREATE POLICY "live_podcast_speakers_insert"
+  ON public.live_podcast_speakers
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    LOWER(speaker_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+    OR EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+        AND u.is_admin = true
+    )
+  );
+
+DROP POLICY IF EXISTS "live_podcast_speakers_update" ON public.live_podcast_speakers;
+CREATE POLICY "live_podcast_speakers_update"
+  ON public.live_podcast_speakers
+  FOR UPDATE
+  TO authenticated
+  USING (
+    LOWER(speaker_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+    OR EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+        AND u.is_admin = true
+    )
+  )
+  WITH CHECK (
+    LOWER(speaker_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+    OR EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+        AND u.is_admin = true
+    )
+  );
+
+DROP POLICY IF EXISTS "live_podcast_speakers_delete" ON public.live_podcast_speakers;
+CREATE POLICY "live_podcast_speakers_delete"
+  ON public.live_podcast_speakers
+  FOR DELETE
+  TO authenticated
+  USING (
+    LOWER(speaker_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+    OR EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+        AND u.is_admin = true
+    )
+  );
