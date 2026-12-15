@@ -84,102 +84,50 @@ ALTER TABLE public.moderation_reports ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.moderation_logs ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "moderation_reports_select" ON public.moderation_reports;
-CREATE POLICY "moderation_reports_select"
-  ON public.moderation_reports
-  FOR SELECT
-  TO authenticated
-  USING (
-    LOWER(reporter_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
-    OR EXISTS (
-      SELECT 1 FROM public.users u
-      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-        AND u.is_admin = true
-    )
-  );
+CREATE POLICY "moderation_reports_select" ON public.moderation_reports FOR SELECT TO authenticated USING (
+  LOWER(reporter_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+);
 
 DROP POLICY IF EXISTS "moderation_reports_insert" ON public.moderation_reports;
-CREATE POLICY "moderation_reports_insert"
-  ON public.moderation_reports
-  FOR INSERT
-  TO authenticated
-  WITH CHECK (
-    LOWER(reporter_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-  );
+CREATE POLICY "moderation_reports_insert" ON public.moderation_reports FOR INSERT TO authenticated WITH CHECK (
+  LOWER(reporter_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+);
 
 DROP POLICY IF EXISTS "moderation_reports_admin_update" ON public.moderation_reports;
-CREATE POLICY "moderation_reports_admin_update"
-  ON public.moderation_reports
-  FOR UPDATE
-  TO authenticated
-  USING (
-    LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
-    OR EXISTS (
-      SELECT 1 FROM public.users u
-      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-        AND u.is_admin = true
-    )
-  )
-  WITH CHECK (
-    LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
-    OR EXISTS (
-      SELECT 1 FROM public.users u
-      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-        AND u.is_admin = true
-    )
-  );
+CREATE POLICY "moderation_reports_admin_update" ON public.moderation_reports FOR UPDATE TO authenticated USING (
+  LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+) WITH CHECK (
+  LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+);
 
 DROP POLICY IF EXISTS "moderation_reports_admin_delete" ON public.moderation_reports;
-CREATE POLICY "moderation_reports_admin_delete"
-  ON public.moderation_reports
-  FOR DELETE
-  TO authenticated
-  USING (
-    LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
-    OR EXISTS (
-      SELECT 1 FROM public.users u
-      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-        AND u.is_admin = true
-    )
-  );
+CREATE POLICY "moderation_reports_admin_delete" ON public.moderation_reports FOR DELETE TO authenticated USING (
+  LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+);
 
 DROP POLICY IF EXISTS "moderation_logs_admin_select" ON public.moderation_logs;
-CREATE POLICY "moderation_logs_admin_select"
-  ON public.moderation_logs
-  FOR SELECT
-  TO authenticated
-  USING (
-    LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
-    OR EXISTS (
-      SELECT 1 FROM public.users u
-      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-        AND u.is_admin = true
-    )
-  );
+CREATE POLICY "moderation_logs_admin_select" ON public.moderation_logs FOR SELECT TO authenticated USING (
+  LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+);
 
 DROP POLICY IF EXISTS "moderation_logs_insert" ON public.moderation_logs;
-CREATE POLICY "moderation_logs_insert"
-  ON public.moderation_logs
-  FOR INSERT
-  TO authenticated
-  WITH CHECK (
-    (
-      action = 'reported'
-      AND LOWER(actor_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    )
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
-    OR EXISTS (
-      SELECT 1 FROM public.users u
-      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-        AND u.is_admin = true
-    )
-  );
+CREATE POLICY "moderation_logs_insert" ON public.moderation_logs FOR INSERT TO authenticated WITH CHECK (
+  (action = 'reported' AND LOWER(actor_email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')))
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+);
 
 -- ============================================================================
 -- Punkt 39: Job- und Praktikumsbörse für Studierende
@@ -225,99 +173,46 @@ ALTER TABLE public.campus_jobs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.campus_job_bookmarks ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "campus_jobs_select" ON public.campus_jobs;
-CREATE POLICY "campus_jobs_select"
-  ON public.campus_jobs
-  FOR SELECT
-  TO authenticated
-  USING (
-    is_active = true
-    OR LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
-    OR EXISTS (
-      SELECT 1 FROM public.users u
-      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-        AND u.is_admin = true
-    )
-  );
+CREATE POLICY "campus_jobs_select" ON public.campus_jobs FOR SELECT TO authenticated USING (
+  is_active = true
+  OR LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+);
 
 DROP POLICY IF EXISTS "campus_jobs_insert" ON public.campus_jobs;
-CREATE POLICY "campus_jobs_insert"
-  ON public.campus_jobs
-  FOR INSERT
-  TO authenticated
-  WITH CHECK (
-    LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-  );
+CREATE POLICY "campus_jobs_insert" ON public.campus_jobs FOR INSERT TO authenticated WITH CHECK (
+  LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+);
 
 DROP POLICY IF EXISTS "campus_jobs_update" ON public.campus_jobs;
-CREATE POLICY "campus_jobs_update"
-  ON public.campus_jobs
-  FOR UPDATE
-  TO authenticated
-  USING (
-    LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
-    OR EXISTS (
-      SELECT 1 FROM public.users u
-      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-        AND u.is_admin = true
-    )
-  )
-  WITH CHECK (
-    LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
-    OR EXISTS (
-      SELECT 1 FROM public.users u
-      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-        AND u.is_admin = true
-    )
-  );
+CREATE POLICY "campus_jobs_update" ON public.campus_jobs FOR UPDATE TO authenticated USING (
+  LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+) WITH CHECK (
+  LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+);
 
 DROP POLICY IF EXISTS "campus_jobs_delete" ON public.campus_jobs;
-CREATE POLICY "campus_jobs_delete"
-  ON public.campus_jobs
-  FOR DELETE
-  TO authenticated
-  USING (
-    LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
-    OR EXISTS (
-      SELECT 1 FROM public.users u
-      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-        AND u.is_admin = true
-    )
-  );
+CREATE POLICY "campus_jobs_delete" ON public.campus_jobs FOR DELETE TO authenticated USING (
+  LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+);
 
 DROP POLICY IF EXISTS "campus_job_bookmarks_select" ON public.campus_job_bookmarks;
-CREATE POLICY "campus_job_bookmarks_select"
-  ON public.campus_job_bookmarks
-  FOR SELECT
-  TO authenticated
-  USING (
-    LOWER(user_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-  );
-
+CREATE POLICY "campus_job_bookmarks_select" ON public.campus_job_bookmarks FOR SELECT TO authenticated USING (LOWER(user_email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')));
 DROP POLICY IF EXISTS "campus_job_bookmarks_insert" ON public.campus_job_bookmarks;
-CREATE POLICY "campus_job_bookmarks_insert"
-  ON public.campus_job_bookmarks
-  FOR INSERT
-  TO authenticated
-  WITH CHECK (
-    LOWER(user_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-  );
-
+CREATE POLICY "campus_job_bookmarks_insert" ON public.campus_job_bookmarks FOR INSERT TO authenticated WITH CHECK (LOWER(user_email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')));
 DROP POLICY IF EXISTS "campus_job_bookmarks_delete" ON public.campus_job_bookmarks;
-CREATE POLICY "campus_job_bookmarks_delete"
-  ON public.campus_job_bookmarks
-  FOR DELETE
-  TO authenticated
-  USING (
-    LOWER(user_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-  );
+CREATE POLICY "campus_job_bookmarks_delete" ON public.campus_job_bookmarks FOR DELETE TO authenticated USING (LOWER(user_email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')));
 
 -- ============================================================================
 -- Punkt 40: Uni-Mensa-Speiseplan-Integration
@@ -355,87 +250,37 @@ ALTER TABLE public.mensa_menus ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.mensa_menu_votes ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "mensa_menus_select" ON public.mensa_menus;
-CREATE POLICY "mensa_menus_select"
-  ON public.mensa_menus
-  FOR SELECT
-  TO authenticated
-  USING (true);
-
+CREATE POLICY "mensa_menus_select" ON public.mensa_menus FOR SELECT TO authenticated USING (true);
 DROP POLICY IF EXISTS "mensa_menus_insert" ON public.mensa_menus;
-CREATE POLICY "mensa_menus_insert"
-  ON public.mensa_menus
-  FOR INSERT
-  TO authenticated
-  WITH CHECK (
-    LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-  );
+CREATE POLICY "mensa_menus_insert" ON public.mensa_menus FOR INSERT TO authenticated WITH CHECK (LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')));
 
 DROP POLICY IF EXISTS "mensa_menus_update" ON public.mensa_menus;
-CREATE POLICY "mensa_menus_update"
-  ON public.mensa_menus
-  FOR UPDATE
-  TO authenticated
-  USING (
-    LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
-    OR EXISTS (
-      SELECT 1 FROM public.users u
-      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-        AND u.is_admin = true
-    )
-  )
-  WITH CHECK (
-    LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
-    OR EXISTS (
-      SELECT 1 FROM public.users u
-      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-        AND u.is_admin = true
-    )
-  );
+CREATE POLICY "mensa_menus_update" ON public.mensa_menus FOR UPDATE TO authenticated USING (
+  LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+) WITH CHECK (
+  LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+);
 
 DROP POLICY IF EXISTS "mensa_menus_delete" ON public.mensa_menus;
-CREATE POLICY "mensa_menus_delete"
-  ON public.mensa_menus
-  FOR DELETE
-  TO authenticated
-  USING (
-    LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
-    OR EXISTS (
-      SELECT 1 FROM public.users u
-      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-        AND u.is_admin = true
-    )
-  );
+CREATE POLICY "mensa_menus_delete" ON public.mensa_menus FOR DELETE TO authenticated USING (
+  LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+);
 
 DROP POLICY IF EXISTS "mensa_menu_votes_select" ON public.mensa_menu_votes;
-CREATE POLICY "mensa_menu_votes_select"
-  ON public.mensa_menu_votes
-  FOR SELECT
-  TO authenticated
-  USING (true);
-
+CREATE POLICY "mensa_menu_votes_select" ON public.mensa_menu_votes FOR SELECT TO authenticated USING (true);
 DROP POLICY IF EXISTS "mensa_menu_votes_insert" ON public.mensa_menu_votes;
-CREATE POLICY "mensa_menu_votes_insert"
-  ON public.mensa_menu_votes
-  FOR INSERT
-  TO authenticated
-  WITH CHECK (
-    LOWER(user_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-  );
-
+CREATE POLICY "mensa_menu_votes_insert" ON public.mensa_menu_votes FOR INSERT TO authenticated WITH CHECK (LOWER(user_email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')));
 DROP POLICY IF EXISTS "mensa_menu_votes_delete" ON public.mensa_menu_votes;
-CREATE POLICY "mensa_menu_votes_delete"
-  ON public.mensa_menu_votes
-  FOR DELETE
-  TO authenticated
-  USING (
-    LOWER(user_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-  );
+CREATE POLICY "mensa_menu_votes_delete" ON public.mensa_menu_votes FOR DELETE TO authenticated USING (LOWER(user_email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')));
 
 -- ============================================================================
 -- Punkt 43: Statistiken-Dashboard für Content Creators (Aufrufe über Zeit)
@@ -450,39 +295,23 @@ CREATE TABLE IF NOT EXISTS public.creator_view_events (
   viewed_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_creator_view_events_author_date
-  ON public.creator_view_events (author_email, viewed_at DESC);
-
-CREATE INDEX IF NOT EXISTS idx_creator_view_events_content
-  ON public.creator_view_events (content_type, content_id);
+CREATE INDEX IF NOT EXISTS idx_creator_view_events_author_date ON public.creator_view_events (author_email, viewed_at DESC);
+CREATE INDEX IF NOT EXISTS idx_creator_view_events_content ON public.creator_view_events (content_type, content_id);
 
 ALTER TABLE public.creator_view_events ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "creator_view_events_select" ON public.creator_view_events;
-CREATE POLICY "creator_view_events_select"
-  ON public.creator_view_events
-  FOR SELECT
-  TO authenticated
-  USING (
-    LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
-    OR EXISTS (
-      SELECT 1 FROM public.users u
-      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-        AND u.is_admin = true
-    )
-  );
+CREATE POLICY "creator_view_events_select" ON public.creator_view_events FOR SELECT TO authenticated USING (
+  LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+);
 
 DROP POLICY IF EXISTS "creator_view_events_insert" ON public.creator_view_events;
-CREATE POLICY "creator_view_events_insert"
-  ON public.creator_view_events
-  FOR INSERT
-  TO authenticated
-  WITH CHECK (
-    viewer_email IS NULL
-    OR LOWER(viewer_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-  );
+CREATE POLICY "creator_view_events_insert" ON public.creator_view_events FOR INSERT TO authenticated WITH CHECK (
+  viewer_email IS NULL OR LOWER(viewer_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+);
 
 -- ============================================================================
 -- Punkt 44: Audio-Only / Podcast-Raum im Live-Bereich
@@ -506,27 +335,17 @@ CREATE TABLE IF NOT EXISTS public.live_streams (
   created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
 
-ALTER TABLE public.live_streams
-  ADD COLUMN IF NOT EXISTS stream_mode TEXT NOT NULL DEFAULT 'video';
-
-ALTER TABLE public.live_streams
-  ADD COLUMN IF NOT EXISTS podcast_topic TEXT;
+ALTER TABLE public.live_streams ADD COLUMN IF NOT EXISTS stream_mode TEXT NOT NULL DEFAULT 'video';
+ALTER TABLE public.live_streams ADD COLUMN IF NOT EXISTS podcast_topic TEXT;
 
 DO $$
 BEGIN
-  IF NOT EXISTS (
-    SELECT 1
-    FROM pg_constraint
-    WHERE conname = 'live_streams_stream_mode_check'
-  ) THEN
-    ALTER TABLE public.live_streams
-      ADD CONSTRAINT live_streams_stream_mode_check
-      CHECK (stream_mode IN ('video', 'audio'));
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'live_streams_stream_mode_check') THEN
+    ALTER TABLE public.live_streams ADD CONSTRAINT live_streams_stream_mode_check CHECK (stream_mode IN ('video', 'audio'));
   END IF;
 END $$;
 
-CREATE INDEX IF NOT EXISTS idx_live_streams_mode_created
-  ON public.live_streams (stream_mode, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_live_streams_mode_created ON public.live_streams (stream_mode, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS public.live_podcast_speakers (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -541,86 +360,57 @@ CREATE TABLE IF NOT EXISTS public.live_podcast_speakers (
   UNIQUE (stream_id, speaker_email)
 );
 
-CREATE INDEX IF NOT EXISTS idx_live_podcast_speakers_stream
-  ON public.live_podcast_speakers (stream_id, status, created_at ASC);
-
-CREATE INDEX IF NOT EXISTS idx_live_podcast_speakers_user
-  ON public.live_podcast_speakers (speaker_email);
+CREATE INDEX IF NOT EXISTS idx_live_podcast_speakers_stream ON public.live_podcast_speakers (stream_id, status, created_at ASC);
+CREATE INDEX IF NOT EXISTS idx_live_podcast_speakers_user ON public.live_podcast_speakers (speaker_email);
 
 ALTER TABLE public.live_podcast_speakers ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "live_podcast_speakers_select" ON public.live_podcast_speakers;
-CREATE POLICY "live_podcast_speakers_select"
-  ON public.live_podcast_speakers
-  FOR SELECT
-  TO authenticated
-  USING (true);
+CREATE POLICY "live_podcast_speakers_select" ON public.live_podcast_speakers FOR SELECT TO authenticated USING (true);
 
 DROP POLICY IF EXISTS "live_podcast_speakers_insert" ON public.live_podcast_speakers;
-CREATE POLICY "live_podcast_speakers_insert"
-  ON public.live_podcast_speakers
-  FOR INSERT
-  TO authenticated
-  WITH CHECK (
-    LOWER(speaker_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
-    OR EXISTS (
-      SELECT 1 FROM public.users u
-      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-        AND u.is_admin = true
-    )
-  );
+CREATE POLICY "live_podcast_speakers_insert" ON public.live_podcast_speakers FOR INSERT TO authenticated WITH CHECK (
+  LOWER(speaker_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+);
 
 DROP POLICY IF EXISTS "live_podcast_speakers_update" ON public.live_podcast_speakers;
-CREATE POLICY "live_podcast_speakers_update"
-  ON public.live_podcast_speakers
-  FOR UPDATE
-  TO authenticated
-  USING (
-    LOWER(speaker_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
-    OR EXISTS (
-      SELECT 1 FROM public.users u
-      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-        AND u.is_admin = true
-    )
-  )
-  WITH CHECK (
-    LOWER(speaker_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
-    OR EXISTS (
-      SELECT 1 FROM public.users u
-      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-        AND u.is_admin = true
-    )
-  );
+CREATE POLICY "live_podcast_speakers_update" ON public.live_podcast_speakers FOR UPDATE TO authenticated USING (
+  LOWER(speaker_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+) WITH CHECK (
+  LOWER(speaker_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+);
 
 DROP POLICY IF EXISTS "live_podcast_speakers_delete" ON public.live_podcast_speakers;
-CREATE POLICY "live_podcast_speakers_delete"
-  ON public.live_podcast_speakers
-  FOR DELETE
-  TO authenticated
-  USING (
-    LOWER(speaker_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
-    OR EXISTS (
-      SELECT 1 FROM public.users u
-      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-        AND u.is_admin = true
-    )
-  );
+CREATE POLICY "live_podcast_speakers_delete" ON public.live_podcast_speakers FOR DELETE TO authenticated USING (
+  LOWER(speaker_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+);
 
 -- ============================================================================
--- Punkt 60: Automatische E-Mail-Benachrichtigung an Streamer nach Moderation
+-- Punkt 60 & 61: Streamer-Mail-Benachrichtigung + durchsuchbare Straf-Datenbank
 -- ============================================================================
+
+DO $$
+BEGIN
+  CREATE EXTENSION IF NOT EXISTS pg_net;
+EXCEPTION WHEN OTHERS THEN
+  NULL;
+END $$;
 
 CREATE TABLE IF NOT EXISTS public.live_stream_moderations (
   id TEXT PRIMARY KEY,
@@ -635,91 +425,80 @@ CREATE TABLE IF NOT EXISTS public.live_stream_moderations (
   is_permanent BOOLEAN NOT NULL DEFAULT false,
   reason TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'active',
+  revoked_by TEXT,
+  revoked_at TIMESTAMP WITH TIME ZONE,
+  revoke_reason TEXT,
   created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
   expires_at TIMESTAMP WITH TIME ZONE
 );
 
-ALTER TABLE public.live_stream_moderations
-  ADD COLUMN IF NOT EXISTS case_number TEXT;
-ALTER TABLE public.live_stream_moderations
-  ADD COLUMN IF NOT EXISTS duration_minutes INT;
-ALTER TABLE public.live_stream_moderations
-  ADD COLUMN IF NOT EXISTS duration_months INT;
-ALTER TABLE public.live_stream_moderations
-  ADD COLUMN IF NOT EXISTS is_permanent BOOLEAN NOT NULL DEFAULT false;
-ALTER TABLE public.live_stream_moderations
-  ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active';
-ALTER TABLE public.live_stream_moderations
-  ADD COLUMN IF NOT EXISTS expires_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE public.live_stream_moderations ADD COLUMN IF NOT EXISTS case_number TEXT;
+ALTER TABLE public.live_stream_moderations ADD COLUMN IF NOT EXISTS duration_minutes INT;
+ALTER TABLE public.live_stream_moderations ADD COLUMN IF NOT EXISTS duration_months INT;
+ALTER TABLE public.live_stream_moderations ADD COLUMN IF NOT EXISTS is_permanent BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE public.live_stream_moderations ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active';
+ALTER TABLE public.live_stream_moderations ADD COLUMN IF NOT EXISTS revoked_by TEXT;
+ALTER TABLE public.live_stream_moderations ADD COLUMN IF NOT EXISTS revoked_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE public.live_stream_moderations ADD COLUMN IF NOT EXISTS revoke_reason TEXT;
+ALTER TABLE public.live_stream_moderations ADD COLUMN IF NOT EXISTS expires_at TIMESTAMP WITH TIME ZONE;
 
 CREATE INDEX IF NOT EXISTS idx_live_mod_host ON public.live_stream_moderations (host_email, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_live_mod_host_type_created ON public.live_stream_moderations (host_email, action_type, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_live_mod_target ON public.live_stream_moderations (target_email, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_live_mod_case ON public.live_stream_moderations (case_number);
 
 ALTER TABLE public.live_stream_moderations ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "live_stream_moderations_select" ON public.live_stream_moderations;
-CREATE POLICY "live_stream_moderations_select"
-  ON public.live_stream_moderations
-  FOR SELECT
-  TO authenticated
-  USING (
-    LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(moderator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(target_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
-    OR EXISTS (
-      SELECT 1 FROM public.users u
-      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-        AND u.is_admin = true
-    )
-  );
+CREATE POLICY "live_stream_moderations_select" ON public.live_stream_moderations FOR SELECT TO authenticated USING (
+  LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(moderator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(target_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+);
 
 DROP POLICY IF EXISTS "live_stream_moderations_insert" ON public.live_stream_moderations;
-CREATE POLICY "live_stream_moderations_insert"
-  ON public.live_stream_moderations
-  FOR INSERT
-  TO authenticated
-  WITH CHECK (
-    LOWER(moderator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
-    OR EXISTS (
-      SELECT 1 FROM public.users u
-      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-        AND u.is_admin = true
-    )
-  );
+CREATE POLICY "live_stream_moderations_insert" ON public.live_stream_moderations FOR INSERT TO authenticated WITH CHECK (
+  LOWER(moderator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+);
 
 DROP POLICY IF EXISTS "live_stream_moderations_update" ON public.live_stream_moderations;
-CREATE POLICY "live_stream_moderations_update"
-  ON public.live_stream_moderations
-  FOR UPDATE
-  TO authenticated
-  USING (
-    LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(moderator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
-    OR EXISTS (
-      SELECT 1 FROM public.users u
-      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-        AND u.is_admin = true
-    )
-  )
-  WITH CHECK (
-    LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(moderator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
-    OR EXISTS (
-      SELECT 1 FROM public.users u
-      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-        AND u.is_admin = true
-    )
-  );
+CREATE POLICY "live_stream_moderations_update" ON public.live_stream_moderations FOR UPDATE TO authenticated USING (
+  LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(moderator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+) WITH CHECK (
+  LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(moderator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+);
+
+-- Geschützte Mail-Konfiguration (RLS aktiv, kein Client-Zugriff – nur SQL-Admin / Trigger)
+CREATE TABLE IF NOT EXISTS public.moderation_mail_settings (
+  id INT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  is_enabled BOOLEAN NOT NULL DEFAULT false,
+  from_email TEXT NOT NULL DEFAULT 'PURE LOGIC Campus <onboarding@resend.dev>',
+  resend_api_key TEXT,
+  webhook_url TEXT,
+  webhook_token TEXT,
+  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO public.moderation_mail_settings (id, is_enabled, from_email)
+VALUES (1, false, 'PURE LOGIC Campus <onboarding@resend.dev>')
+ON CONFLICT (id) DO NOTHING;
+
+ALTER TABLE public.moderation_mail_settings ENABLE ROW LEVEL SECURITY;
 
 CREATE TABLE IF NOT EXISTS public.streamer_moderation_email_notifications (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -745,11 +524,26 @@ CREATE TABLE IF NOT EXISTS public.streamer_moderation_email_notifications (
   UNIQUE (case_number, recipient_email)
 );
 
-CREATE INDEX IF NOT EXISTS idx_streamer_mod_mail_host
-  ON public.streamer_moderation_email_notifications (host_email, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_streamer_mod_mail_host ON public.streamer_moderation_email_notifications (host_email, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_streamer_mod_mail_status ON public.streamer_moderation_email_notifications (delivery_status, created_at DESC);
 
-CREATE INDEX IF NOT EXISTS idx_streamer_mod_mail_status
-  ON public.streamer_moderation_email_notifications (delivery_status, created_at DESC);
+CREATE OR REPLACE FUNCTION public.protect_sent_moderation_mail()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF OLD.delivery_status = 'sent' AND NEW.delivery_status <> 'sent' THEN
+    NEW.delivery_status := OLD.delivery_status;
+    NEW.delivery_provider := COALESCE(OLD.delivery_provider, NEW.delivery_provider);
+    NEW.provider_message_id := COALESCE(OLD.provider_message_id, NEW.provider_message_id);
+    NEW.sent_at := COALESCE(OLD.sent_at, NEW.sent_at);
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_protect_sent_moderation_mail ON public.streamer_moderation_email_notifications;
+CREATE TRIGGER trg_protect_sent_moderation_mail
+  BEFORE UPDATE ON public.streamer_moderation_email_notifications
+  FOR EACH ROW EXECUTE FUNCTION public.protect_sent_moderation_mail();
 
 CREATE OR REPLACE FUNCTION public.enqueue_streamer_moderation_email()
 RETURNS TRIGGER AS $$
@@ -759,52 +553,100 @@ DECLARE
   v_duration_label TEXT;
   v_subject TEXT;
   v_body TEXT;
+  v_html TEXT;
+  v_case_no TEXT;
+  v_settings RECORD;
+  v_has_pg_net BOOLEAN := false;
+  v_req_id BIGINT;
+  v_status TEXT := 'queued';
+  v_provider TEXT := 'sql_queue';
+  v_err TEXT := NULL;
+  v_sent_at TIMESTAMP WITH TIME ZONE := NULL;
 BEGIN
-  SELECT u.email INTO v_recipient
-  FROM public.users u
-  WHERE LOWER(u.email) = LOWER(NEW.host_email)
-  LIMIT 1;
+  SELECT u.email INTO v_recipient FROM public.users u WHERE LOWER(u.email) = LOWER(NEW.host_email) LIMIT 1;
+  v_recipient := LOWER(COALESCE(NULLIF(TRIM(v_recipient), ''), NEW.host_email));
+  v_case_no := COALESCE(NULLIF(TRIM(NEW.case_number), ''), NEW.id);
 
-  v_recipient := COALESCE(NULLIF(TRIM(v_recipient), ''), NEW.host_email);
-
-  v_action_label := CASE NEW.action_type
-    WHEN 'ban' THEN 'Stream-Bann'
-    WHEN 'timeout' THEN 'Stream-Timeout'
-    ELSE 'Chat-Mute'
-  END;
-
+  v_action_label := CASE NEW.action_type WHEN 'ban' THEN 'Stream-Bann' WHEN 'timeout' THEN 'Stream-Timeout' ELSE 'Chat-Mute' END;
   IF NEW.action_type = 'ban' THEN
-    IF COALESCE(NEW.is_permanent, false) THEN
-      v_duration_label := 'Permanent (dauerhaft)';
-    ELSE
-      v_duration_label := COALESCE(NEW.duration_months, 1)::TEXT || CASE WHEN COALESCE(NEW.duration_months, 1) = 1 THEN ' Monat' ELSE ' Monate' END;
+    IF COALESCE(NEW.is_permanent, false) THEN v_duration_label := 'Permanent (dauerhaft)';
+    ELSE v_duration_label := COALESCE(NEW.duration_months, 1)::TEXT || CASE WHEN COALESCE(NEW.duration_months, 1) = 1 THEN ' Monat' ELSE ' Monate' END;
     END IF;
   ELSE
     v_duration_label := COALESCE(NEW.duration_minutes, 10)::TEXT || ' Minuten';
   END IF;
 
-  v_subject := '[PURE LOGIC] Moderationsaktion (' || v_action_label || ') • Fall ' || COALESCE(NEW.case_number, NEW.id);
+  v_subject := '[PURE LOGIC] Moderationsaktion (' || v_action_label || ') • Fall ' || v_case_no;
   v_body :=
     'Hallo,' || E'\n\n' ||
     'in deinem Live-Stream wurde eine Moderations-/Strafaktion durchgeführt:' || E'\n' ||
     '- Aktion: ' || v_action_label || E'\n' ||
     '- Dauer: ' || v_duration_label || E'\n' ||
-    '- Fallnummer: ' || COALESCE(NEW.case_number, NEW.id) || E'\n' ||
+    '- Fallnummer: ' || v_case_no || E'\n' ||
     '- Betroffener Zuschauer: ' || NEW.target_email || E'\n' ||
     '- Ausgeführt von: ' || NEW.moderator_email || E'\n' ||
     '- Begründung: ' || NEW.reason || E'\n' ||
     '- Zeitpunkt: ' || TO_CHAR(COALESCE(NEW.created_at, NOW()) AT TIME ZONE 'Europe/Vienna', 'DD.MM.YYYY HH24:MI') || ' Uhr' || E'\n\n' ||
     'Viele Grüße' || E'\n' || 'Dein PURE LOGIC Campus-Team';
 
+  v_html := '<div style="font-family:Arial,sans-serif;max-width:560px;background:#0f172a;color:#f8fafc;padding:18px;border-radius:12px;">' ||
+    '<h2 style="margin:0 0 10px;">' || v_action_label || ' protokolliert</h2>' ||
+    '<p><strong>Fallnummer:</strong> ' || v_case_no || '<br>' ||
+    '<strong>Dauer:</strong> ' || v_duration_label || '<br>' ||
+    '<strong>Betroffener:</strong> ' || NEW.target_email || '<br>' ||
+    '<strong>Ausgeführt von:</strong> ' || NEW.moderator_email || '<br>' ||
+    '<strong>Grund:</strong> ' || NEW.reason || '</p></div>';
+
+  SELECT EXISTS (
+    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON p.pronamespace = n.oid
+    WHERE n.nspname = 'net' AND p.proname = 'http_post'
+  ) INTO v_has_pg_net;
+
+  SELECT * INTO v_settings FROM public.moderation_mail_settings WHERE id = 1 LIMIT 1;
+
+  IF v_has_pg_net AND COALESCE(v_settings.is_enabled, false) THEN
+    IF NULLIF(TRIM(v_settings.resend_api_key), '') IS NOT NULL THEN
+      BEGIN
+        EXECUTE 'SELECT net.http_post($1, $2, $3, $4, $5)' INTO v_req_id USING
+          'https://api.resend.com/emails',
+          jsonb_build_object('from', v_settings.from_email, 'to', jsonb_build_array(v_recipient), 'subject', v_subject, 'text', v_body, 'html', v_html),
+          '{}'::jsonb,
+          jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || v_settings.resend_api_key),
+          5000;
+        v_status := 'sent'; v_provider := 'pg_net_resend'; v_sent_at := NOW();
+      EXCEPTION WHEN OTHERS THEN
+        v_status := 'queued'; v_provider := 'sql_queue'; v_err := SQLERRM;
+      END;
+    ELSIF NULLIF(TRIM(v_settings.webhook_url), '') IS NOT NULL THEN
+      BEGIN
+        EXECUTE 'SELECT net.http_post($1, $2, $3, $4, $5)' INTO v_req_id USING
+          v_settings.webhook_url,
+          jsonb_build_object('from', v_settings.from_email, 'to', v_recipient, 'subject', v_subject, 'text', v_body, 'html', v_html, 'caseNumber', v_case_no),
+          '{}'::jsonb,
+          CASE WHEN NULLIF(TRIM(v_settings.webhook_token), '') IS NOT NULL
+            THEN jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || v_settings.webhook_token)
+            ELSE jsonb_build_object('Content-Type', 'application/json')
+          END,
+          5000;
+        v_status := 'sent'; v_provider := 'pg_net_webhook'; v_sent_at := NOW();
+      EXCEPTION WHEN OTHERS THEN
+        v_status := 'queued'; v_provider := 'sql_queue'; v_err := SQLERRM;
+      END;
+    END IF;
+  END IF;
+
   INSERT INTO public.streamer_moderation_email_notifications (
     moderation_id, case_number, stream_id, host_email, recipient_email,
     moderator_email, target_email, action_type, duration_label, reason,
-    subject, body_text, delivery_status
+    subject, body_text, body_html, delivery_status, delivery_provider,
+    provider_message_id, error_message, sent_at
   )
   VALUES (
-    NEW.id, COALESCE(NEW.case_number, NEW.id), NEW.stream_id, LOWER(NEW.host_email), LOWER(v_recipient),
+    NEW.id, v_case_no, NEW.stream_id, LOWER(NEW.host_email), v_recipient,
     LOWER(NEW.moderator_email), LOWER(NEW.target_email), NEW.action_type, v_duration_label, NEW.reason,
-    v_subject, v_body, 'pending'
+    v_subject, v_body, v_html, v_status, v_provider,
+    CASE WHEN v_req_id IS NOT NULL THEN 'pgnet_' || v_req_id::TEXT ELSE NULL END,
+    v_err, v_sent_at
   )
   ON CONFLICT (case_number, recipient_email) DO NOTHING;
 
@@ -822,64 +664,35 @@ CREATE TRIGGER trg_enqueue_streamer_moderation_email
 ALTER TABLE public.streamer_moderation_email_notifications ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "streamer_mod_mail_select" ON public.streamer_moderation_email_notifications;
-CREATE POLICY "streamer_mod_mail_select"
-  ON public.streamer_moderation_email_notifications
-  FOR SELECT
-  TO authenticated
-  USING (
-    LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(recipient_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(moderator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
-    OR EXISTS (
-      SELECT 1 FROM public.users u
-      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-        AND u.is_admin = true
-    )
-  );
+CREATE POLICY "streamer_mod_mail_select" ON public.streamer_moderation_email_notifications FOR SELECT TO authenticated USING (
+  LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(recipient_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(moderator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+);
 
 DROP POLICY IF EXISTS "streamer_mod_mail_insert" ON public.streamer_moderation_email_notifications;
-CREATE POLICY "streamer_mod_mail_insert"
-  ON public.streamer_moderation_email_notifications
-  FOR INSERT
-  TO authenticated
-  WITH CHECK (
-    LOWER(moderator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
-    OR EXISTS (
-      SELECT 1 FROM public.users u
-      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-        AND u.is_admin = true
-    )
-  );
+CREATE POLICY "streamer_mod_mail_insert" ON public.streamer_moderation_email_notifications FOR INSERT TO authenticated WITH CHECK (
+  LOWER(moderator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+);
 
 DROP POLICY IF EXISTS "streamer_mod_mail_update" ON public.streamer_moderation_email_notifications;
-CREATE POLICY "streamer_mod_mail_update"
-  ON public.streamer_moderation_email_notifications
-  FOR UPDATE
-  TO authenticated
-  USING (
-    LOWER(moderator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
-    OR EXISTS (
-      SELECT 1 FROM public.users u
-      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-        AND u.is_admin = true
-    )
-  )
-  WITH CHECK (
-    LOWER(moderator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
-    OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
-    OR EXISTS (
-      SELECT 1 FROM public.users u
-      WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
-        AND u.is_admin = true
-    )
-  );
+CREATE POLICY "streamer_mod_mail_update" ON public.streamer_moderation_email_notifications FOR UPDATE TO authenticated USING (
+  LOWER(moderator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+) WITH CHECK (
+  LOWER(moderator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+);

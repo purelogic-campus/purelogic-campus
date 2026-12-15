@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pure-logic-v1.6.10';
+const CACHE_NAME = 'pure-logic-v2.2.0';
 
 // Definition aller statischen Assets inkl. aller 10 Länderflaggen mit relativen Pfaden
 const STATIC_ASSETS = [
@@ -30,6 +30,8 @@ const STATIC_ASSETS = [
   './js/features/live.js?v=6',
   './js/features/live-moderation.js',
   './js/features/live-moderation-mail.js',
+  './js/features/live-moderation-i18n.js',
+  './js/features/live-moderation-history.js',
   './js/features/live-sanctions.js',
   './js/features/podcast-room.js',
   './js/features/podcast-i18n.js',
@@ -63,9 +65,7 @@ self.addEventListener('install', (event) => {
         STATIC_ASSETS.map(async (assetUrl) => {
           try {
             const response = await fetch(assetUrl, { cache: 'no-cache' });
-            if (response && response.ok) {
-              await cache.put(assetUrl, response);
-            }
+            if (response && response.ok) await cache.put(assetUrl, response);
           } catch (err) {
             console.warn('SW Pre-Cache Hinweis für Asset:', assetUrl, err);
           }
@@ -78,13 +78,9 @@ self.addEventListener('install', (event) => {
 // Aktivierung: Alte Caches bereinigen und neue Version übernehmen
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames
-          .filter((name) => name !== CACHE_NAME)
-          .map((name) => caches.delete(name))
-      );
-    }).then(() => self.clients.claim())
+    caches.keys()
+      .then((cacheNames) => Promise.all(cacheNames.filter((name) => name !== CACHE_NAME).map((name) => caches.delete(name))))
+      .then(() => self.clients.claim())
   );
 });
 
@@ -97,13 +93,9 @@ function createOfflineFallbackResponse(request) {
         offline: true,
         error: 'Keine Internetverbindung. Bitte verbinde dich erneut, um Live-Daten abzurufen.'
       }),
-      {
-        status: 503,
-        headers: { 'Content-Type': 'application/json; charset=utf-8' }
-      }
+      { status: 503, headers: { 'Content-Type': 'application/json; charset=utf-8' } }
     );
   }
-
   return new Response('Offline – keine Netzwerkverbindung verfügbar.', {
     status: 503,
     statusText: 'Service Unavailable',
@@ -114,17 +106,10 @@ function createOfflineFallbackResponse(request) {
 // Fetch-Handling: Network-First mit sauberem Cache- & Offline-Fallback
 self.addEventListener('fetch', (event) => {
   const requestUrl = new URL(event.request.url);
+  if (event.request.method !== 'GET') return;
 
-  // Nur GET-Requests verarbeiten
-  if (event.request.method !== 'GET') {
-    return;
-  }
-
-  // Externe Supabase-API-Calls direkt ausführen, bei Netzwerkausfall kontrollierten Fallback liefern
   if (requestUrl.hostname.includes('supabase.co')) {
-    event.respondWith(
-      fetch(event.request).catch(() => createOfflineFallbackResponse(event.request))
-    );
+    event.respondWith(fetch(event.request).catch(() => createOfflineFallbackResponse(event.request)));
     return;
   }
 
@@ -133,22 +118,16 @@ self.addEventListener('fetch', (event) => {
       .then((networkResponse) => {
         if (networkResponse && networkResponse.status === 200 && requestUrl.origin === location.origin) {
           const responseClone = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseClone);
-          });
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseClone));
         }
         return networkResponse;
       })
       .catch(async () => {
         const cachedResponse = await caches.match(event.request);
-        if (cachedResponse) {
-          return cachedResponse;
-        }
+        if (cachedResponse) return cachedResponse;
         if (event.request.mode === 'navigate') {
           const indexFallback = await caches.match('./index.html');
-          if (indexFallback) {
-            return indexFallback;
-          }
+          if (indexFallback) return indexFallback;
         }
         return createOfflineFallbackResponse(event.request);
       })

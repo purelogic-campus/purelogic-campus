@@ -1,10 +1,12 @@
-// js/features/live.js • PURE LOGIC Live-Stream (WebRTC + Canvas-Fallback, Audio-Only/Podcast Punkt 44, Mobile-Overlay, Inaktivität, Studio & Cheers, Monatsranking, Host/Mod-Controls, Auto-Redirect, Sanktionen via live-sanctions.js, E-Mail-Benachrichtigung Punkt 60, Geschenke/Sounds, Rubber-Stamp, PC-Chat, Offline-Schutz & Folgen-Button Punkt 47)
+// js/features/live.js • PURE LOGIC Live-Stream (WebRTC + Canvas-Fallback, Audio-Only/Podcast Punkt 44, Mobile-Overlay, Inaktivität, Studio & Cheers, Monatsranking, Host/Mod-Controls, Auto-Redirect, Sanktionen via live-sanctions.js, E-Mail-Benachrichtigung Punkt 60, Straf-Datenbank Punkt 61, Geschenke/Sounds, Rubber-Stamp, PC-Chat, Offline-Schutz & Folgen-Button Punkt 47)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
 import { renderOfflineBanner, isNetworkError } from '../network.js';
 import { loadStreamModerators, isStreamModerator, canModerateStream, setLiveModerationContext, clearStreamModerators, subscribeToStreamModerators, unsubscribeFromStreamModerators, syncModeratorsFromBroadcast, openModeratorManagerModal, closeModeratorManagerModal } from './live-moderation.js';
 import { flushPendingModerationEmails } from './live-moderation-mail.js';
+import { openStreamerModerationDbModal, closeStreamerModerationDbModal } from './live-moderation-history.js';
+import { getModDbLabel } from './live-moderation-i18n.js';
 import { openCreatorStudioModal, closeCreatorStudioModal, openCheerTipModal, closeCheerTipModal } from './creator-rewards.js';
 import { isPodcastStream, initPodcastRoomStage, cleanupPodcastRoom, handlePodcastSignal, setPodcastHostMicState, setPodcastRemoteStream, syncPodcastMuteForAllElements, updatePodcastModerationPermission } from './podcast-room.js';
 import {
@@ -273,6 +275,16 @@ async function awardHostLogicPoints(hostEmail, pointsToAdd) {
 function ensureLiveRankingButtonInLiveTab() {
   const startBtn = document.getElementById('start-stream-btn');
   if (!startBtn || !startBtn.parentElement) return;
+  if (!document.getElementById('open-streamer-mod-db-btn')) {
+    const dbBtn = document.createElement('button');
+    dbBtn.id = 'open-streamer-mod-db-btn'; dbBtn.type = 'button'; dbBtn.className = 'btn btn-secondary';
+    dbBtn.setAttribute('data-i18n', 'modDbBtn');
+    dbBtn.textContent = getModDbLabel('modDbBtn', '📋 Straf-DB');
+    dbBtn.title = getModDbLabel('modDbHubTitle', 'Durchsuchbare Datenbank für Mutes & Bans öffnen');
+    dbBtn.style.cssText = 'width:auto;margin:0 6px 0 0;padding:6px 10px;font-size:11px;flex-shrink:0;';
+    dbBtn.onclick = () => openStreamerModerationDbModal();
+    startBtn.parentElement.insertBefore(dbBtn, startBtn);
+  }
   if (!document.getElementById('open-creator-studio-btn')) {
     const sBtn = document.createElement('button'); sBtn.id = 'open-creator-studio-btn'; sBtn.type = 'button'; sBtn.className = 'btn btn-secondary'; sBtn.textContent = '💎 Studio';
     sBtn.title = 'Creator-Studio, Partner-Level & Prämien öffnen'; sBtn.style.cssText = 'width:auto;margin:0 6px 0 0;padding:6px 10px;font-size:11px;flex-shrink:0;';
@@ -1089,7 +1101,7 @@ export async function openLiveFullscreen(streamId, category, location, streamTit
   }
   if (chatInputContainer) {
     if (finalIsHost) {
-      chatInputContainer.innerHTML = `<div style="display:flex;gap:6px;width:100%;margin-bottom:4px;flex-wrap:wrap;"><button type="button" class="btn" style="background:#ef4444;color:#fff;font-weight:900;font-size:11px;padding:8px;border-radius:8px;flex:1;min-width:95px;margin:0;border:none;cursor:pointer;box-shadow:0 4px 12px rgba(239,68,68,0.4);" onclick="terminateActiveStream()">🛑 Beenden</button><button type="button" class="btn" style="background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;font-weight:900;font-size:11px;padding:8px 9px;border-radius:8px;width:auto;margin:0;border:none;cursor:pointer;" onclick="openCreatorStudioModal()">💎 Studio</button><button type="button" class="btn" style="background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-weight:900;font-size:11px;padding:8px 9px;border-radius:8px;width:auto;margin:0;border:none;cursor:pointer;box-shadow:0 4px 12px rgba(16,185,129,0.35);" onclick="openLiveModeratorManager()">🛡️ Mods</button><button type="button" class="btn" style="background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;font-weight:900;font-size:11px;padding:8px 9px;border-radius:8px;width:auto;margin:0;border:none;cursor:pointer;box-shadow:0 4px 12px rgba(99,102,241,0.35);" onclick="openMuteModal()">🔇 Mute</button><button type="button" class="btn" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;font-weight:900;font-size:11px;padding:8px 9px;border-radius:8px;width:auto;margin:0;border:none;cursor:pointer;box-shadow:0 4px 12px rgba(245,158,11,0.35);" onclick="openTimeoutModal()">⏳ Timeout</button><button type="button" class="btn" style="background:linear-gradient(135deg,#dc2626,#991b1b);color:#fff;font-weight:900;font-size:11px;padding:8px 9px;border-radius:8px;width:auto;margin:0;border:none;cursor:pointer;box-shadow:0 4px 12px rgba(220,38,38,0.35);" onclick="openBanModal()">🚫 Bannen</button></div><div style="display:flex;gap:4px;width:100%;"><input type="text" id="live-chat-input" placeholder="Als Host schreiben..." style="margin:0;font-size:11px;padding:8px 10px;flex:1;" onkeydown="if(event.key==='Enter') sendLiveChatMessage()"><button type="button" id="live-chat-send-btn" class="btn" style="width:auto;margin:0;padding:0 12px;font-size:11px;font-weight:800;" onclick="sendLiveChatMessage()">Senden</button></div>`;
+      chatInputContainer.innerHTML = `<div style="display:flex;gap:6px;width:100%;margin-bottom:4px;flex-wrap:wrap;"><button type="button" class="btn" style="background:#ef4444;color:#fff;font-weight:900;font-size:11px;padding:8px;border-radius:8px;flex:1;min-width:95px;margin:0;border:none;cursor:pointer;box-shadow:0 4px 12px rgba(239,68,68,0.4);" onclick="terminateActiveStream()">🛑 Beenden</button><button type="button" class="btn" style="background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;font-weight:900;font-size:11px;padding:8px 9px;border-radius:8px;width:auto;margin:0;border:none;cursor:pointer;" onclick="openCreatorStudioModal()">💎 Studio</button><button type="button" class="btn" style="background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-weight:900;font-size:11px;padding:8px 9px;border-radius:8px;width:auto;margin:0;border:none;cursor:pointer;box-shadow:0 4px 12px rgba(16,185,129,0.35);" onclick="openLiveModeratorManager()">🛡️ Mods</button><button type="button" class="btn" style="background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;font-weight:900;font-size:11px;padding:8px 9px;border-radius:8px;width:auto;margin:0;border:none;cursor:pointer;box-shadow:0 4px 12px rgba(99,102,241,0.35);" onclick="openMuteModal()">🔇 Mute</button><button type="button" class="btn" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;font-weight:900;font-size:11px;padding:8px 9px;border-radius:8px;width:auto;margin:0;border:none;cursor:pointer;box-shadow:0 4px 12px rgba(245,158,11,0.35);" onclick="openTimeoutModal()">⏳ Timeout</button><button type="button" class="btn" style="background:linear-gradient(135deg,#dc2626,#991b1b);color:#fff;font-weight:900;font-size:11px;padding:8px 9px;border-radius:8px;width:auto;margin:0;border:none;cursor:pointer;box-shadow:0 4px 12px rgba(220,38,38,0.35);" onclick="openBanModal()">🚫 Bannen</button><button type="button" class="btn btn-secondary" style="font-weight:900;font-size:11px;padding:8px 9px;border-radius:8px;width:auto;margin:0;cursor:pointer;" onclick="openStreamerModerationDbModal()" title="Durchsuchbare Straf-Datenbank öffnen">📋 DB</button></div><div style="display:flex;gap:4px;width:100%;"><input type="text" id="live-chat-input" placeholder="Als Host schreiben..." style="margin:0;font-size:11px;padding:8px 10px;flex:1;" onkeydown="if(event.key==='Enter') sendLiveChatMessage()"><button type="button" id="live-chat-send-btn" class="btn" style="width:auto;margin:0;padding:0 12px;font-size:11px;font-weight:800;" onclick="sendLiveChatMessage()">Senden</button></div>`;
     } else renderViewerChatInputBar(hostEmail);
   }
   if (!finalIsHost && state.currentUserEmail) { const initialMute = await checkActiveChatMute(streamId, hostEmail, state.currentUserEmail); if (initialMute) applyViewerChatMuteUi(initialMute); else clearViewerChatMuteUi(); }
@@ -1301,7 +1313,7 @@ export async function closeLiveFullscreen() {
   if (redirectToastTimer) { clearTimeout(redirectToastTimer); redirectToastTimer = null; }
   stopLiveInactivityWatch();
   resetLiveSanctionsContext();
-  closeModeratorManagerModal(); closeCheerTipModal(); closeCreatorStudioModal();
+  closeModeratorManagerModal(); closeStreamerModerationDbModal(); closeCheerTipModal(); closeCreatorStudioModal();
   if (chatChannel) { try { _supabase.removeChannel(chatChannel); } catch (_e) {} chatChannel = null; }
   if (streamStatusChannel) { try { _supabase.removeChannel(streamStatusChannel); } catch (_e) {} streamStatusChannel = null; }
   clearStreamModerators(); cleanupPodcastRoom(); cleanupAllWebRtcConnections(true);

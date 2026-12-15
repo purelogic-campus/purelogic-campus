@@ -787,318 +787,111 @@ body.theme-light .creator-stats-modal-overlay, body.light-mode .creator-stats-mo
 .podcast-control-btn.is-leave { background: rgba(100, 116, 139, 0.28); border-color: rgba(148, 163, 184, 0.5); }
 .podcast-stage-count { font-size: 11px; font-weight: 800; color: #cbd5e1; background: rgba(255, 255, 255, 0.08); padding: 6px 12px; border-radius: 999px; }
 
-/* ============================================================================
- * Punkt 36: Moderations-Log für gemeldete Beiträge & Kommentare (4 Themes & A11y)
- * ========================================================================== */
+/* Punkt 36: Moderations-Log für gemeldete Beiträge & Kommentare */
+.mod-report-post-btn { cursor: pointer; background: rgba(239, 68, 68, 0.22); border: 1px solid rgba(239, 68, 68, 0.5); color: #fca5a5; padding: 3px 9px; border-radius: 16px; backdrop-filter: blur(6px); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); font-size: 11px; font-weight: 700; transition: background 0.15s ease, transform 0.12s ease; }
+.mod-report-post-btn:hover { background: rgba(239, 68, 68, 0.38); transform: translateY(-1px); }
+.mod-report-inline-btn, .mod-report-comment-btn { background: rgba(239, 68, 68, 0.16); border: 1px solid rgba(239, 68, 68, 0.4); color: var(--danger); border-radius: 8px; padding: 2px 6px; font-size: 10px; line-height: 1.2; cursor: pointer; transition: background 0.15s ease; }
+.mod-report-inline-btn:hover, .mod-report-comment-btn:hover { background: rgba(239, 68, 68, 0.3); }
+.mod-report-modal-card { border: 1px solid rgba(239, 68, 68, 0.45); box-shadow: var(--shadow-auth); }
+.mod-report-preview-box { background: var(--surface-subtle); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+.admin-mod-panel { display: flex; flex-direction: column; gap: 10px; }
+body.theme-light .admin-mod-panel, body.light-mode .admin-mod-panel { background: rgba(239, 68, 68, 0.05) !important; border-color: rgba(185, 28, 28, 0.3) !important; }
+.mod-admin-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+.mod-subtabs-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--surface-subtle); border: 1px solid var(--border); padding: 4px; border-radius: 12px; }
+.mod-subtab-btn { border: none; background: transparent; color: var(--text-muted); font-size: 11px; font-weight: 800; padding: 7px 10px; border-radius: 9px; cursor: pointer; transition: background 0.15s ease, color 0.15s ease; }
+.mod-subtab-btn.active { background: var(--primary); color: #ffffff; }
+.mod-filter-controls { display: flex; flex-direction: column; gap: 6px; }
+.mod-filter-controls input, .mod-filter-controls select { margin-bottom: 0; padding: 8px 10px; font-size: 11px; }
+.mod-filter-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+@media (max-width: 520px) { .mod-filter-row { grid-template-columns: 1fr; } }
+.mod-cards-stack { display: flex; flex-direction: column; gap: 10px; max-height: 460px; overflow-y: auto; padding-right: 2px; }
+.mod-empty-hint { font-size: 12px; color: var(--text-muted); text-align: center; padding: 18px 10px; margin: 0; }
+.mod-report-card, .mod-log-entry { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.mod-report-top, .mod-log-entry-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+.mod-report-badges { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.mod-timestamp { font-size: 10px; color: var(--text-muted); white-space: nowrap; }
+.mod-status-pill { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; white-space: nowrap; }
+.mod-status-pill--open { background: rgba(239, 68, 68, 0.16); border: 1px solid rgba(239, 68, 68, 0.45); color: var(--danger); }
+.mod-status-pill--review { background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.45); color: var(--admin); }
+.mod-status-pill--resolved { background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(16, 185, 129, 0.45); color: var(--success); }
+.mod-status-pill--dismissed { background: var(--surface-subtle); border: 1px solid var(--border); color: var(--text-muted); }
+.mod-report-parties { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--text); }
+.mod-user-link { background: transparent; border: none; padding: 0 2px; color: var(--primary-text); font-size: 11px; font-weight: 700; cursor: pointer; word-break: break-all; }
+.mod-user-link:hover { text-decoration: underline; }
+.mod-snapshot-box { background: var(--surface-subtle); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+.mod-snapshot-label { font-size: 10px; font-weight: 700; color: var(--text-muted); margin-bottom: 3px; }
+.mod-snapshot-text { font-size: 12px; color: var(--text); line-height: 1.4; word-break: break-word; }
+.mod-media-preview-row { display: flex; align-items: center; }
+.mod-media-link { font-size: 11px; font-weight: 700; color: var(--primary-text); text-decoration: none; }
+.mod-media-link:hover { text-decoration: underline; }
+.mod-details-box, .mod-review-meta { font-size: 11px; color: var(--text-muted); line-height: 1.4; word-break: break-word; }
+.mod-note-row { display: flex; gap: 6px; align-items: center; }
+.mod-note-row input { flex: 1; margin-bottom: 0; padding: 7px 10px; font-size: 11px; }
+.mod-actions-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.mod-log-entry-meta { font-size: 11px; color: var(--text-muted); word-break: break-word; }
+.mod-log-entry-note { font-size: 11px; color: var(--text); line-height: 1.4; word-break: break-word; }
+.mod-log-entry-snapshot { font-size: 11px; color: var(--text-muted); font-style: italic; word-break: break-word; }
 
-.mod-report-post-btn {
-  cursor: pointer;
-  background: rgba(239, 68, 68, 0.22);
-  border: 1px solid rgba(239, 68, 68, 0.5);
-  color: #fca5a5;
-  padding: 3px 9px;
-  border-radius: 16px;
-  backdrop-filter: blur(6px);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-  font-size: 11px;
-  font-weight: 700;
-  transition: background 0.15s ease, transform 0.12s ease;
-}
-
-.mod-report-post-btn:hover {
-  background: rgba(239, 68, 68, 0.38);
-  transform: translateY(-1px);
-}
-
-.mod-report-inline-btn,
-.mod-report-comment-btn {
-  background: rgba(239, 68, 68, 0.16);
-  border: 1px solid rgba(239, 68, 68, 0.4);
-  color: var(--danger);
-  border-radius: 8px;
-  padding: 2px 6px;
-  font-size: 10px;
-  line-height: 1.2;
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-
-.mod-report-inline-btn:hover,
-.mod-report-comment-btn:hover {
-  background: rgba(239, 68, 68, 0.3);
-}
-
-.mod-report-modal-card {
-  border: 1px solid rgba(239, 68, 68, 0.45);
-  box-shadow: var(--shadow-auth);
-}
-
-.mod-report-preview-box {
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 10px 12px;
-}
-
-.admin-mod-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-body.theme-light .admin-mod-panel,
-body.light-mode .admin-mod-panel {
-  background: rgba(239, 68, 68, 0.05) !important;
-  border-color: rgba(185, 28, 28, 0.3) !important;
-}
-
-.mod-admin-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.mod-subtabs-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
-  padding: 4px;
-  border-radius: 12px;
-}
-
-.mod-subtab-btn {
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 11px;
-  font-weight: 800;
-  padding: 7px 10px;
-  border-radius: 9px;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.mod-subtab-btn.active {
-  background: var(--primary);
-  color: #ffffff;
-}
-
-.mod-filter-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.mod-filter-controls input,
-.mod-filter-controls select {
-  margin-bottom: 0;
-  padding: 8px 10px;
-  font-size: 11px;
-}
-
-.mod-filter-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-}
-
-@media (max-width: 520px) {
-  .mod-filter-row {
-    grid-template-columns: 1fr;
-  }
-}
-
-.mod-cards-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  max-height: 460px;
-  overflow-y: auto;
-  padding-right: 2px;
-}
-
-.mod-empty-hint {
-  font-size: 12px;
-  color: var(--text-muted);
-  text-align: center;
-  padding: 18px 10px;
-  margin: 0;
-}
-
-.mod-report-card,
-.mod-log-entry {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.mod-report-top,
-.mod-log-entry-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.mod-report-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  align-items: center;
-}
-
-.mod-timestamp {
-  font-size: 10px;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
-.mod-status-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 10px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-.mod-status-pill--open {
-  background: rgba(239, 68, 68, 0.16);
-  border: 1px solid rgba(239, 68, 68, 0.45);
-  color: var(--danger);
-}
-
-.mod-status-pill--review {
-  background: rgba(245, 158, 11, 0.16);
-  border: 1px solid rgba(245, 158, 11, 0.45);
-  color: var(--admin);
-}
-
-.mod-status-pill--resolved {
-  background: rgba(16, 185, 129, 0.16);
-  border: 1px solid rgba(16, 185, 129, 0.45);
-  color: var(--success);
-}
-
-.mod-status-pill--dismissed {
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-}
-
-.mod-report-parties {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-size: 11px;
-  color: var(--text);
-}
-
-.mod-user-link {
-  background: transparent;
-  border: none;
-  padding: 0 2px;
-  color: var(--primary-text);
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-  word-break: break-all;
-}
-
-.mod-user-link:hover {
-  text-decoration: underline;
-}
-
-.mod-snapshot-box {
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 8px 10px;
-}
-
-.mod-snapshot-label {
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--text-muted);
-  margin-bottom: 3px;
-}
-
-.mod-snapshot-text {
-  font-size: 12px;
-  color: var(--text);
-  line-height: 1.4;
-  word-break: break-word;
-}
-
-.mod-media-preview-row {
-  display: flex;
-  align-items: center;
-}
-
-.mod-media-link {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--primary-text);
-  text-decoration: none;
-}
-
-.mod-media-link:hover {
-  text-decoration: underline;
-}
-
-.mod-details-box,
-.mod-review-meta {
-  font-size: 11px;
-  color: var(--text-muted);
-  line-height: 1.4;
-  word-break: break-word;
-}
-
-.mod-note-row {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-
-.mod-note-row input {
-  flex: 1;
-  margin-bottom: 0;
-  padding: 7px 10px;
-  font-size: 11px;
-}
-
-.mod-actions-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.mod-log-entry-meta {
-  font-size: 11px;
-  color: var(--text-muted);
-  word-break: break-word;
-}
-
-.mod-log-entry-note {
-  font-size: 11px;
-  color: var(--text);
-  line-height: 1.4;
-  word-break: break-word;
-}
-
-.mod-log-entry-snapshot {
-  font-size: 11px;
-  color: var(--text-muted);
-  font-style: italic;
-  word-break: break-word;
+/* Punkt 61: Durchsuchbare Streamer-Moderationsdatenbank (4 Themes & A11y) */
+.moddb-modal-overlay { position: fixed; inset: 0; z-index: 30050; background: rgba(9, 13, 22, 0.88); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 14px; }
+body.theme-light .moddb-modal-overlay, body.light-mode .moddb-modal-overlay { background: rgba(15, 23, 42, 0.68); }
+.moddb-modal-shell { width: 100%; max-width: 680px; height: min(92dvh, 820px); display: flex; flex-direction: column; gap: 10px; overflow: hidden; border: 1px solid var(--border); box-shadow: var(--shadow-auth); }
+.moddb-modal-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-shrink: 0; flex-wrap: wrap; }
+.moddb-modal-title { font-size: 17px; font-weight: 900; color: var(--primary-text); margin: 0 0 2px 0; }
+.moddb-modal-subtitle { font-size: 11px; color: var(--text-muted); margin: 0; line-height: 1.35; }
+.moddb-header-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; flex-wrap: wrap; }
+.moddb-close-btn { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface-subtle); color: var(--text); font-size: 14px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.moddb-close-btn:hover { background: var(--card-hover); }
+.moddb-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; flex-shrink: 0; }
+.moddb-kpi-card { background: var(--surface-subtle); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.moddb-kpi-label { font-size: 10px; font-weight: 700; color: var(--text-muted); }
+.moddb-kpi-value { font-size: 17px; font-weight: 900; color: var(--text); line-height: 1.15; }
+.moddb-kpi-value.is-danger { color: var(--danger); }
+.moddb-kpi-value.is-warn { color: var(--admin); }
+.moddb-kpi-value.is-success { color: var(--success); }
+.moddb-controls-bar { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
+.moddb-controls-bar input[type="search"] { margin-bottom: 0; padding: 9px 12px; font-size: 12px; }
+.moddb-filter-row { display: flex; flex-direction: column; gap: 6px; }
+.moddb-type-pills { margin-bottom: 0; padding-bottom: 2px; }
+.moddb-select-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.moddb-select-pair select { margin-bottom: 0; padding: 8px 10px; font-size: 11px; }
+.moddb-offline-note { background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.45); color: var(--admin); border-radius: 10px; padding: 7px 10px; font-size: 11px; font-weight: 700; flex-shrink: 0; }
+.moddb-list-container { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 2px; }
+.moddb-empty-state { text-align: center; font-size: 12px; color: var(--text-muted); padding: 28px 14px; }
+.moddb-card { background: var(--surface-subtle); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; transition: border-color 0.15s ease; }
+.moddb-card:hover { border-color: var(--primary); }
+.moddb-card.is-inactive { opacity: 0.78; }
+.moddb-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.moddb-card-badges { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.moddb-date-label { font-size: 10px; color: var(--text-muted); white-space: nowrap; }
+.moddb-action-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 10px; font-weight: 900; }
+.moddb-action-badge.is-ban { background: rgba(239, 68, 68, 0.18); border: 1px solid rgba(239, 68, 68, 0.48); color: var(--danger); }
+.moddb-action-badge.is-timeout { background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(245, 158, 11, 0.48); color: var(--admin); }
+.moddb-action-badge.is-mute { background: rgba(99, 102, 241, 0.18); border: 1px solid rgba(99, 102, 241, 0.48); color: var(--primary-text); }
+.moddb-status-pill { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; }
+.moddb-status-pill.is-active { background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(16, 185, 129, 0.45); color: var(--success); }
+.moddb-status-pill.is-revoked { background: rgba(99, 102, 241, 0.15); border: 1px solid rgba(99, 102, 241, 0.4); color: var(--primary-text); }
+.moddb-status-pill.is-expired { background: var(--card); border: 1px solid var(--border); color: var(--text-muted); }
+.moddb-card-parties { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--text); }
+.moddb-target-row, .moddb-mod-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.moddb-meta-label { color: var(--text-muted); font-weight: 700; }
+.moddb-user-btn { background: transparent; border: none; padding: 1px 4px; border-radius: 6px; color: var(--primary-text); font-size: 12px; font-weight: 800; cursor: pointer; text-align: left; word-break: break-all; }
+.moddb-user-btn:hover { text-decoration: underline; }
+.moddb-email-sub { font-size: 10px; font-weight: 600; color: var(--text-muted); }
+.moddb-reason-box { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+.moddb-reason-label { font-size: 10px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; margin-bottom: 3px; }
+.moddb-reason-text { font-size: 12px; color: var(--text); line-height: 1.45; word-break: break-word; }
+.moddb-highlight { background: rgba(245, 158, 11, 0.35); color: var(--text); padding: 0 2px; border-radius: 4px; }
+body.theme-light .moddb-highlight, body.light-mode .moddb-highlight { background: rgba(250, 204, 21, 0.55); color: #0f172a; }
+.moddb-revoke-info { font-size: 11px; color: var(--primary-text); background: rgba(99, 102, 241, 0.1); border: 1px solid rgba(99, 102, 241, 0.3); border-radius: 8px; padding: 6px 10px; line-height: 1.35; word-break: break-word; }
+.moddb-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid var(--border); }
+.moddb-footer-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 10px; color: var(--text-muted); }
+.moddb-case-btn { background: var(--card); border: 1px solid var(--border); color: var(--primary-text); border-radius: 8px; padding: 3px 8px; font-size: 10px; font-weight: 800; font-family: monospace; cursor: pointer; }
+.moddb-case-btn:hover { border-color: var(--primary); }
+.moddb-revoke-btn { font-weight: 800; }
+@media (max-width: 640px) {
+  .moddb-modal-overlay { padding: 8px; }
+  .moddb-modal-shell { height: 95dvh; padding: 12px; }
+  .moddb-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .moddb-select-pair { grid-template-columns: 1fr; }
 }
