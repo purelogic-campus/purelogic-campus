@@ -1,4 +1,4 @@
-// js/features/live-moderation-history.js • Durchsuchbare Streamer-Datenbank für Mutes, Timeouts & Bans (Punkt 61)
+// js/features/live-moderation-history.js • Durchsuchbare Streamer-Datenbank für Mutes, Timeouts, Bans & Entbannungsanträge (Punkt 61 & 62)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { renderOfflineBanner, isNetworkError } from '../network.js';
@@ -12,14 +12,18 @@ import {
 } from './live-sanctions.js';
 import { getStreamerModerationEmailLogs } from './live-moderation-mail.js';
 import { getModDbLabel } from './live-moderation-i18n.js';
+import { fetchStreamerUnbanAppeals, decideStreamerUnbanAppeal } from './live-unban-appeals.js';
 
 const LOCAL_MOD_DB_CACHE_KEY = 'pure_logic_streamer_mod_db_v1';
 const LOCAL_TIMEOUTS_KEY = 'pure_logic_stream_timeouts_v1';
 
 let dbEntries = [];
+let appealEntries = [];
 let mailStatusByCase = new Map();
+let activeDbTab = 'sanctions';
 let currentTypeFilter = 'all';
 let currentStatusFilter = 'all';
+let currentAppealStatusFilter = 'all';
 let currentSortOrder = 'newest';
 let currentSearchQuery = '';
 let lastFocusedBeforeDbModal = null;
@@ -29,10 +33,7 @@ function canUseNetwork() {
 }
 
 function escapeHtml(str) {
-  return String(str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+  return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function escapeAttr(str) {
@@ -130,6 +131,30 @@ function getFilteredEntries() {
   return list;
 }
 
+function getFilteredAppeals() {
+  const q = currentSearchQuery.trim().toLowerCase();
+  const list = appealEntries.filter((appeal) => {
+    if (currentAppealStatusFilter !== 'all' && appeal.status !== currentAppealStatusFilter) return false;
+    if (!q) return true;
+    const haystack = [
+      appeal.appellant_email,
+      appeal.appellant_email ? `@${String(appeal.appellant_email).split('@')[0]}` : '',
+      appeal.case_number,
+      appeal.message,
+      appeal.decision_note,
+      appeal.status
+    ].join(' ').toLowerCase();
+    return haystack.includes(q);
+  });
+
+  list.sort((a, b) => {
+    if (currentSortOrder === 'oldest') return new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime();
+    if (currentSortOrder === 'user_asc') return String(a.appellant_email || '').localeCompare(String(b.appellant_email || ''), 'de');
+    return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+  });
+  return list;
+}
+
 function ensureModerationDbModalInDom() {
   let overlay = document.getElementById('streamer-moderation-db-modal');
   if (overlay) return overlay;
@@ -154,6 +179,11 @@ function ensureModerationDbModalInDom() {
         </div>
       </div>
 
+      <div id="moddb-main-tabs" class="moddb-main-tabs" role="tablist">
+        <button type="button" role="tab" class="cat-pill active" data-moddb-tab="sanctions" onclick="setStreamerModDbTab('sanctions')">${escapeHtml(getModDbLabel('unbanAppealTabSanctions', '🛡️ Strafen'))}</button>
+        <button type="button" role="tab" class="cat-pill" data-moddb-tab="appeals" onclick="setStreamerModDbTab('appeals')">${escapeHtml(getModDbLabel('unbanAppealTabAppeals', '🙏 Entbannungsanträge'))}</button>
+      </div>
+
       <div id="moddb-kpi-grid" class="moddb-kpi-grid"></div>
 
       <div class="moddb-controls-bar">
@@ -164,6 +194,12 @@ function ensureModerationDbModalInDom() {
             <button type="button" class="cat-pill" data-moddb-type="ban" onclick="setStreamerModDbTypeFilter('ban')">${escapeHtml(getModDbLabel('modDbFilterBans', '🚫 Bans'))}</button>
             <button type="button" class="cat-pill" data-moddb-type="mute" onclick="setStreamerModDbTypeFilter('mute')">${escapeHtml(getModDbLabel('modDbFilterMutes', '🔇 Mutes'))}</button>
             <button type="button" class="cat-pill" data-moddb-type="timeout" onclick="setStreamerModDbTypeFilter('timeout')">${escapeHtml(getModDbLabel('modDbFilterTimeouts', '⏳ Timeouts'))}</button>
+          </div>
+          <div id="moddb-appeal-pills" class="category-group moddb-type-pills hidden">
+            <button type="button" class="cat-pill active" data-appeal-status="all" onclick="setStreamerAppealStatusFilter('all')">${escapeHtml(getModDbLabel('modDbFilterAll', 'Alle'))}</button>
+            <button type="button" class="cat-pill" data-appeal-status="pending" onclick="setStreamerAppealStatusFilter('pending')">${escapeHtml(getModDbLabel('unbanAppealStatusPending', '⏳ Offen'))}</button>
+            <button type="button" class="cat-pill" data-appeal-status="approved" onclick="setStreamerAppealStatusFilter('approved')">${escapeHtml(getModDbLabel('unbanAppealStatusApproved', '✅ Genehmigt'))}</button>
+            <button type="button" class="cat-pill" data-appeal-status="rejected" onclick="setStreamerAppealStatusFilter('rejected')">${escapeHtml(getModDbLabel('unbanAppealStatusRejected', '❌ Abgelehnt'))}</button>
           </div>
           <div class="moddb-select-pair">
             <select id="moddb-status-select" aria-label="Status filtern" onchange="setStreamerModDbStatusFilter(this.value)">
@@ -185,10 +221,7 @@ function ensureModerationDbModalInDom() {
     </div>
   `;
 
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) closeStreamerModerationDbModal();
-  });
-
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) closeStreamerModerationDbModal(); });
   document.body.appendChild(overlay);
   return overlay;
 }
@@ -201,17 +234,39 @@ function renderModDbKpis() {
   const activeBans = dbEntries.filter((e) => e.action_type === 'ban' && getEffectiveEntryState(e, nowMs) === 'active').length;
   const activeMutesTimeouts = dbEntries.filter((e) => (e.action_type === 'mute' || e.action_type === 'timeout') && getEffectiveEntryState(e, nowMs) === 'active').length;
   const sentMails = dbEntries.filter((e) => mailStatusByCase.get(String(e.case_number || ''))?.delivery_status === 'sent').length;
+  const pendingAppeals = appealEntries.filter((a) => a.status === 'pending').length;
 
   kpiEl.innerHTML = `
     <div class="moddb-kpi-card"><span class="moddb-kpi-label">Einträge gesamt</span><strong class="moddb-kpi-value">${total}</strong></div>
     <div class="moddb-kpi-card"><span class="moddb-kpi-label">Aktive Bans</span><strong class="moddb-kpi-value is-danger">${activeBans}</strong></div>
     <div class="moddb-kpi-card"><span class="moddb-kpi-label">Aktive Mutes / Timeouts</span><strong class="moddb-kpi-value is-warn">${activeMutesTimeouts}</strong></div>
     <div class="moddb-kpi-card"><span class="moddb-kpi-label">E-Mails zugestellt</span><strong class="moddb-kpi-value is-success">${sentMails}</strong></div>
+    <div class="moddb-kpi-card moddb-kpi-clickable" onclick="setStreamerModDbTab('appeals')"><span class="moddb-kpi-label">Offene Anträge</span><strong class="moddb-kpi-value is-appeal">${pendingAppeals}</strong></div>
   `;
 }
 
+function updateMainTabsAndControls() {
+  const pendingAppeals = appealEntries.filter((a) => a.status === 'pending').length;
+  document.querySelectorAll('#moddb-main-tabs button[data-moddb-tab]').forEach((btn) => {
+    const tab = btn.getAttribute('data-moddb-tab');
+    const isAct = tab === activeDbTab;
+    btn.classList.toggle('active', isAct);
+    btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+    if (tab === 'sanctions') {
+      btn.textContent = `${getModDbLabel('unbanAppealTabSanctions', '🛡️ Strafen')} (${dbEntries.length})`;
+    } else {
+      const base = getModDbLabel('unbanAppealTabAppeals', '🙏 Entbannungsanträge');
+      btn.innerHTML = `${escapeHtml(base)} (${appealEntries.length})${pendingAppeals > 0 ? ` <span class="moddb-pending-dot">${pendingAppeals}</span>` : ''}`;
+    }
+  });
+
+  const isAppeals = activeDbTab === 'appeals';
+  document.getElementById('moddb-type-pills')?.classList.toggle('hidden', isAppeals);
+  document.getElementById('moddb-appeal-pills')?.classList.toggle('hidden', !isAppeals);
+  document.getElementById('moddb-status-select')?.classList.toggle('hidden', isAppeals);
+}
+
 function updateTypeFilterButtons() {
-  const nowMs = Date.now();
   const counts = {
     all: dbEntries.length,
     ban: dbEntries.filter((e) => e.action_type === 'ban').length,
@@ -229,14 +284,105 @@ function updateTypeFilterButtons() {
     btn.classList.toggle('active', t === currentTypeFilter);
     btn.textContent = labelMap[t] || t;
   });
-  void nowMs;
+
+  const appCounts = {
+    all: appealEntries.length,
+    pending: appealEntries.filter((a) => a.status === 'pending').length,
+    approved: appealEntries.filter((a) => a.status === 'approved').length,
+    rejected: appealEntries.filter((a) => a.status === 'rejected').length
+  };
+  const appLabelMap = {
+    all: `${getModDbLabel('modDbFilterAll', 'Alle')} (${appCounts.all})`,
+    pending: `${getModDbLabel('unbanAppealStatusPending', '⏳ Offen')} (${appCounts.pending})`,
+    approved: `${getModDbLabel('unbanAppealStatusApproved', '✅ Genehmigt')} (${appCounts.approved})`,
+    rejected: `${getModDbLabel('unbanAppealStatusRejected', '❌ Abgelehnt')} (${appCounts.rejected})`
+  };
+  document.querySelectorAll('#moddb-appeal-pills button[data-appeal-status]').forEach((btn) => {
+    const s = btn.getAttribute('data-appeal-status') || 'all';
+    btn.classList.toggle('active', s === currentAppealStatusFilter);
+    btn.textContent = appLabelMap[s] || s;
+  });
+}
+
+function renderAppealsList(container) {
+  const filtered = getFilteredAppeals();
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="moddb-empty-state">${escapeHtml(getModDbLabel('unbanAppealEmpty', 'Keine Entbannungsanträge vorhanden.'))}</div>`;
+    return;
+  }
+
+  container.innerHTML = '';
+  filtered.forEach((appeal) => {
+    const appEmail = String(appeal.appellant_email || '').trim();
+    const appShort = appEmail.includes('@') ? `@${appEmail.split('@')[0]}` : appEmail || 'Unbekannt';
+    const caseNo = String(appeal.case_number || '-');
+    const linkedSanction = dbEntries.find((e) =>
+      (appeal.sanction_id && String(e.id || '') === String(appeal.sanction_id)) ||
+      String(e.case_number || '').toUpperCase() === caseNo.toUpperCase()
+    );
+
+    const statusBadge = appeal.status === 'approved'
+      ? `<span class="moddb-status-pill is-revoked">${escapeHtml(getModDbLabel('unbanAppealStatusApproved', '✅ Genehmigt'))}</span>`
+      : appeal.status === 'rejected'
+        ? `<span class="moddb-status-pill is-rejected">${escapeHtml(getModDbLabel('unbanAppealStatusRejected', '❌ Abgelehnt'))}</span>`
+        : `<span class="moddb-status-pill is-pending">${escapeHtml(getModDbLabel('unbanAppealStatusPending', '⏳ Offen'))}</span>`;
+
+    const card = document.createElement('article');
+    card.className = `moddb-card ${appeal.status !== 'pending' ? 'is-inactive' : ''}`;
+    card.innerHTML = `
+      <div class="moddb-card-top">
+        <div class="moddb-card-badges">
+          <span class="moddb-action-badge is-appeal">🙏 Entbannungsantrag</span>
+          ${statusBadge}
+        </div>
+        <span class="moddb-date-label">${escapeHtml(formatDateTime(appeal.created_at))}</span>
+      </div>
+
+      <div class="moddb-card-parties">
+        <div class="moddb-target-row">
+          <span class="moddb-meta-label">Antragsteller:</span>
+          <button type="button" class="moddb-user-btn" onclick="if(window.openPublicProfile) window.openPublicProfile('${escapeAttr(appEmail)}');">${highlightMatch(appShort, currentSearchQuery)} <span class="moddb-email-sub">(${highlightMatch(appEmail, currentSearchQuery)})</span></button>
+        </div>
+        <div class="moddb-mod-row">
+          <button type="button" class="moddb-case-btn" onclick="copyModDbCaseNumber('${escapeAttr(caseNo)}', this)" title="Fallnummer kopieren">📋 ${highlightMatch(caseNo, currentSearchQuery)}</button>
+        </div>
+      </div>
+
+      ${linkedSanction ? `<div class="appeal-ban-context">Ursprünglicher Banngrund: <strong>${highlightMatch(linkedSanction.reason || '-', currentSearchQuery)}</strong> (${escapeHtml(formatSanctionDurationText(linkedSanction))})</div>` : ''}
+
+      <div class="moddb-reason-box">
+        <div class="moddb-reason-label">Nachricht des Zuschauers</div>
+        <div class="moddb-reason-text">${highlightMatch(appeal.message || '', currentSearchQuery)}</div>
+      </div>
+
+      ${appeal.decision_note || appeal.reviewed_at ? `
+        <div class="moddb-revoke-info">
+          ${appeal.status === 'approved' ? '✅ Genehmigt' : '❌ Abgelehnt'} am ${escapeHtml(formatDateTime(appeal.reviewed_at))}${appeal.decision_note ? ` • Notiz: ${highlightMatch(appeal.decision_note, currentSearchQuery)}` : ''}
+        </div>
+      ` : ''}
+
+      ${appeal.status === 'pending' ? `
+        <div class="moddb-card-footer appeal-decision-footer">
+          <button type="button" class="btn btn-sm moddb-approve-btn" onclick="handleStreamerAppealDecision('${escapeAttr(String(appeal.id))}','approved')">${escapeHtml(getModDbLabel('unbanAppealApproveBtn', '✅ Annehmen & Entbannen'))}</button>
+          <button type="button" class="btn btn-secondary btn-sm moddb-reject-btn" onclick="handleStreamerAppealDecision('${escapeAttr(String(appeal.id))}','rejected')">${escapeHtml(getModDbLabel('unbanAppealRejectBtn', '❌ Ablehnen'))}</button>
+        </div>
+      ` : ''}
+    `;
+    container.appendChild(card);
+  });
 }
 
 function renderModerationDbList() {
   const container = document.getElementById('moddb-list-container');
   if (!container) return;
   renderModDbKpis();
+  updateMainTabsAndControls();
   updateTypeFilterButtons();
+
+  if (activeDbTab === 'appeals') {
+    renderAppealsList(container);
+    return;
+  }
 
   const filtered = getFilteredEntries();
   if (filtered.length === 0) {
@@ -326,7 +472,7 @@ export async function refreshStreamerModerationDb() {
   const hostEmail = String(state.currentUserEmail || '').trim().toLowerCase();
   if (!hostEmail) return;
 
-  if (container && dbEntries.length === 0) {
+  if (container && dbEntries.length === 0 && appealEntries.length === 0) {
     container.innerHTML = '<div class="moddb-empty-state">Lade Moderations-Datenbank... ⏳</div>';
   }
 
@@ -336,12 +482,16 @@ export async function refreshStreamerModerationDb() {
   if (!canUseNetwork()) {
     renderOfflineBanner(true);
     if (offlineNote) {
-      offlineNote.textContent = '📡 Offline-Modus: Es werden lokal zwischengespeicherte Mutes, Timeouts & Bans angezeigt.';
+      offlineNote.textContent = '📡 Offline-Modus: Es werden lokal zwischengespeicherte Strafen & Entbannungsanträge angezeigt.';
       offlineNote.classList.remove('hidden');
     }
-    const localMails = await getStreamerModerationEmailLogs(hostEmail, 200);
+    const [localMails, cachedAppeals] = await Promise.all([
+      getStreamerModerationEmailLogs(hostEmail, 200),
+      fetchStreamerUnbanAppeals(hostEmail)
+    ]);
     mailStatusByCase = new Map();
     localMails.forEach((m) => { if (m?.case_number) mailStatusByCase.set(String(m.case_number), m); });
+    appealEntries = cachedAppeals || [];
     renderModerationDbList();
     return;
   }
@@ -349,20 +499,15 @@ export async function refreshStreamerModerationDb() {
   if (offlineNote) offlineNote.classList.add('hidden');
 
   try {
-    const [{ data, error }, mailLogs] = await Promise.all([
-      _supabase
-        .from('live_stream_moderations')
-        .select('*')
-        .ilike('host_email', hostEmail)
-        .order('created_at', { ascending: false })
-        .limit(500),
-      getStreamerModerationEmailLogs(hostEmail, 300)
+    const [{ data, error }, mailLogs, appeals] = await Promise.all([
+      _supabase.from('live_stream_moderations').select('*').ilike('host_email', hostEmail).order('created_at', { ascending: false }).limit(500),
+      getStreamerModerationEmailLogs(hostEmail, 300),
+      fetchStreamerUnbanAppeals(hostEmail)
     ]);
 
     mailStatusByCase = new Map();
-    (mailLogs || []).forEach((m) => {
-      if (m?.case_number) mailStatusByCase.set(String(m.case_number), m);
-    });
+    (mailLogs || []).forEach((m) => { if (m?.case_number) mailStatusByCase.set(String(m.case_number), m); });
+    appealEntries = Array.isArray(appeals) ? appeals : [];
 
     if (error) {
       if (isNetworkError(error)) renderOfflineBanner(true);
@@ -371,12 +516,8 @@ export async function refreshStreamerModerationDb() {
     }
 
     const merged = new Map();
-    cachedEntries.forEach((c) => {
-      if (c?.id || c?.case_number) merged.set(String(c.id || c.case_number), c);
-    });
-    (data || []).forEach((row) => {
-      if (row?.id || row?.case_number) merged.set(String(row.id || row.case_number), row);
-    });
+    cachedEntries.forEach((c) => { if (c?.id || c?.case_number) merged.set(String(c.id || c.case_number), c); });
+    (data || []).forEach((row) => { if (row?.id || row?.case_number) merged.set(String(row.id || row.case_number), row); });
 
     dbEntries = Array.from(merged.values());
     writeLocalModDbCache(hostEmail, dbEntries);
@@ -387,11 +528,12 @@ export async function refreshStreamerModerationDb() {
   }
 }
 
-export async function openStreamerModerationDbModal() {
+export async function openStreamerModerationDbModal(initialTab = 'sanctions') {
   if (!state.currentUserEmail) {
     alert('Bitte logge dich zuerst ein, um deine Streamer-Moderationsdatenbank zu öffnen.');
     return;
   }
+  activeDbTab = initialTab === 'appeals' ? 'appeals' : 'sanctions';
   const modal = ensureModerationDbModalInDom();
   lastFocusedBeforeDbModal = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   modal.classList.remove('hidden');
@@ -404,10 +546,13 @@ export async function openStreamerModerationDbModal() {
 
 export function closeStreamerModerationDbModal() {
   document.getElementById('streamer-moderation-db-modal')?.classList.add('hidden');
-  if (lastFocusedBeforeDbModal && lastFocusedBeforeDbModal.isConnected) {
-    lastFocusedBeforeDbModal.focus();
-  }
+  if (lastFocusedBeforeDbModal && lastFocusedBeforeDbModal.isConnected) lastFocusedBeforeDbModal.focus();
   lastFocusedBeforeDbModal = null;
+}
+
+export function setStreamerModDbTab(tab) {
+  activeDbTab = tab === 'appeals' ? 'appeals' : 'sanctions';
+  renderModerationDbList();
 }
 
 export function setStreamerModDbSearch(query) {
@@ -422,6 +567,11 @@ export function setStreamerModDbTypeFilter(type) {
 
 export function setStreamerModDbStatusFilter(status) {
   currentStatusFilter = ['all', 'active', 'ended'].includes(status) ? status : 'all';
+  renderModerationDbList();
+}
+
+export function setStreamerAppealStatusFilter(status) {
+  currentAppealStatusFilter = ['all', 'pending', 'approved', 'rejected'].includes(status) ? status : 'all';
   renderModerationDbList();
 }
 
@@ -442,6 +592,18 @@ export async function copyModDbCaseNumber(caseNumber, btnEl = null) {
       }
     }
   } catch (_e) {}
+}
+
+export async function handleStreamerAppealDecision(appealId, decision) {
+  const appeal = appealEntries.find((a) => String(a.id) === String(appealId));
+  if (!appeal) return;
+  const label = decision === 'approved'
+    ? `Entbannungsantrag (${appeal.case_number}) annehmen und Zuschauer entbannen?\nOptionale Antwort an den Zuschauer:`
+    : `Entbannungsantrag (${appeal.case_number}) ablehnen?\nOptionale Begründung für den Zuschauer:`;
+  const note = prompt(label, decision === 'approved' ? 'Bann aufgehoben – bitte halte dich an die Regeln.' : '');
+  if (note === null) return;
+  const ok = await decideStreamerUnbanAppeal(appeal, decision, note);
+  if (ok) await refreshStreamerModerationDb();
 }
 
 export async function revokeStreamerSanction(entryId, caseNumber) {
@@ -488,12 +650,27 @@ export async function revokeStreamerSanction(entryId, caseNumber) {
 }
 
 export function exportStreamerModerationCsv() {
-  const rows = getFilteredEntries();
-  if (rows.length === 0) {
-    alert('Keine Einträge zum Exportieren vorhanden.');
+  const csvCell = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+  if (activeDbTab === 'appeals') {
+    const appeals = getFilteredAppeals();
+    if (!appeals.length) { alert('Keine Entbannungsanträge zum Exportieren vorhanden.'); return; }
+    const headers = ['Fallnummer', 'Status', 'Antragsteller', 'Nachricht', 'Eingereicht am', 'Geprüft am', 'Entscheidungsnotiz'];
+    const lines = [headers.map(csvCell).join(';')];
+    appeals.forEach((a) => lines.push([a.case_number || '', a.status || '', a.appellant_email || '', a.message || '', formatDateTime(a.created_at), formatDateTime(a.reviewed_at), a.decision_note || ''].map(csvCell).join(';')));
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const aEl = document.createElement('a');
+    aEl.href = url;
+    aEl.download = `pure-logic-entbannungsantraege-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(aEl);
+    aEl.click();
+    aEl.remove();
+    URL.revokeObjectURL(url);
     return;
   }
-  const csvCell = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+
+  const rows = getFilteredEntries();
+  if (rows.length === 0) { alert('Keine Einträge zum Exportieren vorhanden.'); return; }
   const headers = ['Fallnummer', 'Aktion', 'Status', 'Zuschauer', 'Moderator', 'Grund', 'Dauer', 'Erstellt am', 'Ablauf', 'Aufgehoben von', 'Aufhebungsgrund', 'E-Mail Status'];
   const nowMs = Date.now();
   const lines = [headers.map(csvCell).join(';')];
@@ -503,18 +680,9 @@ export function exportStreamerModerationCsv() {
     const statusText = effState === 'active' ? 'Aktiv' : effState === 'revoked' ? 'Aufgehoben' : 'Abgelaufen';
     const mailLog = mailStatusByCase.get(String(e.case_number || ''));
     lines.push([
-      e.case_number || e.id || '',
-      getActionMeta(e.action_type).label,
-      statusText,
-      e.target_email || '',
-      e.moderator_email || '',
-      e.reason || '',
-      formatSanctionDurationText(e),
-      formatDateTime(e.created_at),
-      formatSanctionExpiryDate(e),
-      e.revoked_by || '',
-      e.revoke_reason || '',
-      mailLog?.delivery_status || '-'
+      e.case_number || e.id || '', getActionMeta(e.action_type).label, statusText, e.target_email || '',
+      e.moderator_email || '', e.reason || '', formatSanctionDurationText(e), formatDateTime(e.created_at),
+      formatSanctionExpiryDate(e), e.revoked_by || '', e.revoke_reason || '', mailLog?.delivery_status || '-'
     ].map(csvCell).join(';'));
   });
 
@@ -532,10 +700,13 @@ export function exportStreamerModerationCsv() {
 window.openStreamerModerationDbModal = openStreamerModerationDbModal;
 window.closeStreamerModerationDbModal = closeStreamerModerationDbModal;
 window.refreshStreamerModerationDb = refreshStreamerModerationDb;
+window.setStreamerModDbTab = setStreamerModDbTab;
 window.setStreamerModDbSearch = setStreamerModDbSearch;
 window.setStreamerModDbTypeFilter = setStreamerModDbTypeFilter;
 window.setStreamerModDbStatusFilter = setStreamerModDbStatusFilter;
+window.setStreamerAppealStatusFilter = setStreamerAppealStatusFilter;
 window.setStreamerModDbSort = setStreamerModDbSort;
 window.copyModDbCaseNumber = copyModDbCaseNumber;
+window.handleStreamerAppealDecision = handleStreamerAppealDecision;
 window.revokeStreamerSanction = revokeStreamerSanction;
 window.exportStreamerModerationCsv = exportStreamerModerationCsv;

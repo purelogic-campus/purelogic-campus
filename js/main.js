@@ -1,4 +1,4 @@
-// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34/35/36/38/39/40/43/48/61)
+// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34/35/36/38/39/40/43/48/61/62)
 import { _supabase } from './config.js';
 import { state } from './state.js';
 import { checkPasswordRecoveryFlow } from './auth.js';
@@ -21,6 +21,7 @@ import { openCampusJobsModal, closeCampusJobsModal, loadCampusJobs } from './fea
 import { openCampusMensaModal, closeCampusMensaModal, loadCampusMensaMenus } from './features/mensa.js';
 import { openCreatorAnalyticsModal, closeCreatorAnalyticsModal, refreshCreatorAnalytics } from './features/creator-analytics.js';
 import { openStreamerModerationDbModal, closeStreamerModerationDbModal, refreshStreamerModerationDb } from './features/live-moderation-history.js';
+import { openUnbanAppealModal, closeUnbanAppealModal, flushPendingUnbanAppeals } from './features/live-unban-appeals.js';
 import { changeLanguage } from './i18n.js';
 
 const AVATAR_BUCKET = 'avatars';
@@ -66,6 +67,7 @@ function closeManagedModalById(id) {
   else if (id === 'public-profile-modal' && typeof window.closePublicProfileModal === 'function') window.closePublicProfileModal();
   else if (id === 'content-report-modal' && typeof window.closeContentReportModal === 'function') window.closeContentReportModal();
   else if (id === 'streamer-moderation-db-modal') closeStreamerModerationDbModal();
+  else if (id === 'unban-appeal-modal') closeUnbanAppealModal();
   else closeAccessibleModalById(id);
 }
 
@@ -81,6 +83,7 @@ function initGlobalModalEscapeAndBackdropA11y() {
     'report-modal',
     'content-report-modal',
     'streamer-moderation-db-modal',
+    'unban-appeal-modal',
     'comments-modal',
     'dynamic-info-modal'
   ];
@@ -133,6 +136,8 @@ window.retryNetworkSync = async function() {
       () => _supabase.from('users').select('*').eq('email', state.currentUserEmail).maybeSingle(),
       { silent: true, onError: () => {} }
     );
+
+    await flushPendingUnbanAppeals().catch(() => {});
 
     loadCampusFeed(state.currentReelFilter || 'foryou');
     loadLiveStreams();
@@ -530,6 +535,7 @@ async function initMainAppSession() {
   bindProfileAvatarClick();
   updatePushStatusUi();
   initRealtimePushListeners(state.currentUserEmail);
+  flushPendingUnbanAppeals().catch(() => {});
 
   let isMasterAdmin = state.currentUserEmail?.toLowerCase() === 'office@pure-logic.at' || state.currentUserEmail?.toLowerCase().includes('admin');
 
@@ -796,5 +802,7 @@ function setupGlobalWindowHandlers() {
   window.openStreamerModerationDbModal = openStreamerModerationDbModal;
   window.closeStreamerModerationDbModal = closeStreamerModerationDbModal;
   window.refreshStreamerModerationDb = refreshStreamerModerationDb;
+  window.openUnbanAppealModal = openUnbanAppealModal;
+  window.closeUnbanAppealModal = closeUnbanAppealModal;
   window.changeLanguage = changeLanguage;
 }

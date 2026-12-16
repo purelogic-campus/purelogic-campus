@@ -832,7 +832,7 @@ body.theme-light .admin-mod-panel, body.light-mode .admin-mod-panel { background
 .mod-log-entry-note { font-size: 11px; color: var(--text); line-height: 1.4; word-break: break-word; }
 .mod-log-entry-snapshot { font-size: 11px; color: var(--text-muted); font-style: italic; word-break: break-word; }
 
-/* Punkt 61: Durchsuchbare Streamer-Moderationsdatenbank (4 Themes & A11y) */
+/* Punkt 61 & 62: Streamer-Moderationsdatenbank & Entbannungsanträge (4 Themes & A11y) */
 .moddb-modal-overlay { position: fixed; inset: 0; z-index: 30050; background: rgba(9, 13, 22, 0.88); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 14px; }
 body.theme-light .moddb-modal-overlay, body.light-mode .moddb-modal-overlay { background: rgba(15, 23, 42, 0.68); }
 .moddb-modal-shell { width: 100%; max-width: 680px; height: min(92dvh, 820px); display: flex; flex-direction: column; gap: 10px; overflow: hidden; border: 1px solid var(--border); box-shadow: var(--shadow-auth); }
@@ -842,13 +842,18 @@ body.theme-light .moddb-modal-overlay, body.light-mode .moddb-modal-overlay { ba
 .moddb-header-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; flex-wrap: wrap; }
 .moddb-close-btn { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface-subtle); color: var(--text); font-size: 14px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .moddb-close-btn:hover { background: var(--card-hover); }
-.moddb-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; flex-shrink: 0; }
+.moddb-main-tabs { display: flex; gap: 6px; flex-shrink: 0; flex-wrap: wrap; }
+.moddb-pending-dot { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--danger); color: #ffffff; font-size: 10px; font-weight: 900; margin-left: 4px; }
+.moddb-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 8px; flex-shrink: 0; }
 .moddb-kpi-card { background: var(--surface-subtle); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.moddb-kpi-card.moddb-kpi-clickable { cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease; }
+.moddb-kpi-card.moddb-kpi-clickable:hover { border-color: var(--primary); background: var(--card-hover); }
 .moddb-kpi-label { font-size: 10px; font-weight: 700; color: var(--text-muted); }
 .moddb-kpi-value { font-size: 17px; font-weight: 900; color: var(--text); line-height: 1.15; }
 .moddb-kpi-value.is-danger { color: var(--danger); }
 .moddb-kpi-value.is-warn { color: var(--admin); }
 .moddb-kpi-value.is-success { color: var(--success); }
+.moddb-kpi-value.is-appeal { color: var(--primary-text); }
 .moddb-controls-bar { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
 .moddb-controls-bar input[type="search"] { margin-bottom: 0; padding: 9px 12px; font-size: 12px; }
 .moddb-filter-row { display: flex; flex-direction: column; gap: 6px; }
@@ -868,9 +873,12 @@ body.theme-light .moddb-modal-overlay, body.light-mode .moddb-modal-overlay { ba
 .moddb-action-badge.is-ban { background: rgba(239, 68, 68, 0.18); border: 1px solid rgba(239, 68, 68, 0.48); color: var(--danger); }
 .moddb-action-badge.is-timeout { background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(245, 158, 11, 0.48); color: var(--admin); }
 .moddb-action-badge.is-mute { background: rgba(99, 102, 241, 0.18); border: 1px solid rgba(99, 102, 241, 0.48); color: var(--primary-text); }
+.moddb-action-badge.is-appeal { background: rgba(99, 102, 241, 0.2); border: 1px solid rgba(99, 102, 241, 0.5); color: var(--primary-text); }
 .moddb-status-pill { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; }
 .moddb-status-pill.is-active { background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(16, 185, 129, 0.45); color: var(--success); }
 .moddb-status-pill.is-revoked { background: rgba(99, 102, 241, 0.15); border: 1px solid rgba(99, 102, 241, 0.4); color: var(--primary-text); }
+.moddb-status-pill.is-pending { background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.45); color: var(--admin); }
+.moddb-status-pill.is-rejected { background: rgba(239, 68, 68, 0.16); border: 1px solid rgba(239, 68, 68, 0.45); color: var(--danger); }
 .moddb-status-pill.is-expired { background: var(--card); border: 1px solid var(--border); color: var(--text-muted); }
 .moddb-card-parties { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--text); }
 .moddb-target-row, .moddb-mod-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -889,6 +897,31 @@ body.theme-light .moddb-highlight, body.light-mode .moddb-highlight { background
 .moddb-case-btn { background: var(--card); border: 1px solid var(--border); color: var(--primary-text); border-radius: 8px; padding: 3px 8px; font-size: 10px; font-weight: 800; font-family: monospace; cursor: pointer; }
 .moddb-case-btn:hover { border-color: var(--primary); }
 .moddb-revoke-btn { font-weight: 800; }
+.appeal-ban-context { font-size: 11px; color: var(--text-muted); background: var(--card); border: 1px dashed var(--border); border-radius: 8px; padding: 6px 10px; line-height: 1.35; word-break: break-word; }
+.appeal-decision-footer { justify-content: flex-end; gap: 8px; }
+.moddb-approve-btn { background: linear-gradient(135deg, #10b981, #059669); color: #ffffff; border: none; font-weight: 800; }
+.moddb-reject-btn { border-color: rgba(239, 68, 68, 0.5); color: var(--danger); font-weight: 800; }
+.appeal-modal-shell { max-width: 520px; height: auto; max-height: min(92dvh, 780px); overflow-y: auto; }
+.appeal-active-bans { background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+.appeal-chips-label { font-size: 11px; font-weight: 800; color: var(--danger); }
+.appeal-chips-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.appeal-ban-chip { background: var(--card); border: 1px solid rgba(239, 68, 68, 0.45); color: var(--text); border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 700; cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease; }
+.appeal-ban-chip:hover { border-color: var(--primary); background: var(--card-hover); }
+.appeal-form-group { display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; }
+.appeal-form-group input, .appeal-form-group textarea { margin-bottom: 0; }
+.appeal-label { font-size: 11px; font-weight: 700; color: var(--text-muted); }
+.appeal-error-box { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.45); color: var(--danger); border-radius: 10px; padding: 8px 10px; font-size: 11px; font-weight: 700; flex-shrink: 0; }
+.appeal-actions-row { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
+.appeal-actions-row .btn { margin-top: 0; }
+.appeal-history-section { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--border); padding-top: 10px; min-height: 0; }
+.appeal-history-title { font-size: 13px; font-weight: 800; color: var(--text); margin: 0; }
+.appeal-history-list { display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow-y: auto; padding-right: 2px; }
+.appeal-item-card { background: var(--surface-subtle); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.appeal-item-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.appeal-item-meta { font-size: 11px; color: var(--text-muted); }
+.appeal-item-msg { font-size: 12px; color: var(--text); line-height: 1.4; word-break: break-word; }
+.appeal-decision-note { font-size: 11px; color: var(--primary-text); background: rgba(99, 102, 241, 0.1); border: 1px solid rgba(99, 102, 241, 0.3); border-radius: 8px; padding: 6px 8px; word-break: break-word; }
+.appeal-item-actions { display: flex; justify-content: flex-end; }
 @media (max-width: 640px) {
   .moddb-modal-overlay { padding: 8px; }
   .moddb-modal-shell { height: 95dvh; padding: 12px; }

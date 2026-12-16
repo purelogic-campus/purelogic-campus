@@ -696,3 +696,65 @@ CREATE POLICY "streamer_mod_mail_update" ON public.streamer_moderation_email_not
   OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
   OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
 );
+
+-- ============================================================================
+-- Punkt 62: Entbannungsanträge für gebannte Zuschauer (Nachricht + Fallnummer)
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.live_stream_unban_appeals (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  sanction_id TEXT,
+  case_number TEXT NOT NULL,
+  stream_id TEXT,
+  host_email TEXT NOT NULL,
+  appellant_email TEXT NOT NULL,
+  message TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+  decision_note TEXT,
+  reviewed_by TEXT,
+  reviewed_at TIMESTAMP WITH TIME ZONE,
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_unban_appeals_host_status ON public.live_stream_unban_appeals (host_email, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_unban_appeals_appellant ON public.live_stream_unban_appeals (appellant_email, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_unban_appeals_case ON public.live_stream_unban_appeals (case_number);
+CREATE UNIQUE INDEX IF NOT EXISTS uniq_pending_unban_appeal_per_case ON public.live_stream_unban_appeals (LOWER(case_number), LOWER(appellant_email)) WHERE status = 'pending';
+
+ALTER TABLE public.live_stream_unban_appeals ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "live_stream_unban_appeals_select" ON public.live_stream_unban_appeals;
+CREATE POLICY "live_stream_unban_appeals_select" ON public.live_stream_unban_appeals FOR SELECT TO authenticated USING (
+  LOWER(appellant_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+);
+
+DROP POLICY IF EXISTS "live_stream_unban_appeals_insert" ON public.live_stream_unban_appeals;
+CREATE POLICY "live_stream_unban_appeals_insert" ON public.live_stream_unban_appeals FOR INSERT TO authenticated WITH CHECK (
+  LOWER(appellant_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+);
+
+DROP POLICY IF EXISTS "live_stream_unban_appeals_update" ON public.live_stream_unban_appeals;
+CREATE POLICY "live_stream_unban_appeals_update" ON public.live_stream_unban_appeals FOR UPDATE TO authenticated USING (
+  LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+) WITH CHECK (
+  LOWER(host_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+);
+
+DROP POLICY IF EXISTS "live_stream_unban_appeals_delete" ON public.live_stream_unban_appeals;
+CREATE POLICY "live_stream_unban_appeals_delete" ON public.live_stream_unban_appeals FOR DELETE TO authenticated USING (
+  (LOWER(appellant_email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND status = 'pending')
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+);

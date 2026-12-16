@@ -1,10 +1,11 @@
-// js/features/live-sanctions.js • Timeout-, Mute- & Bann-Modals, Fallnummern, Sanktions-Checks & Chat-Mute-UI (aus live.js ausgelagert)
+// js/features/live-sanctions.js • Timeout-, Mute- & Bann-Modals, Fallnummern, Sanktions-Checks & Chat-Mute-UI (inkl. Punkt 62)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
 import { renderOfflineBanner, isNetworkError } from '../network.js';
 import { isStreamModerator, canModerateStream } from './live-moderation.js';
 import { notifyStreamerOfModerationAction } from './live-moderation-mail.js';
+import { getModDbLabel } from './live-moderation-i18n.js';
 
 const LOCAL_TIMEOUTS_KEY = 'pure_logic_stream_timeouts_v1';
 const ALLOWED_TIMEOUT_DURATIONS = [10, 30, 60];
@@ -141,6 +142,23 @@ export function writeLocalStreamTimeout(record) {
   } catch (_e) {}
 }
 
+function removeLocalStreamTimeout(targetEntry) {
+  if (!targetEntry) return;
+  try {
+    const raw = localStorage.getItem(LOCAL_TIMEOUTS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) return;
+    const idStr = String(targetEntry.id || '');
+    const caseStr = String(targetEntry.case_number || '');
+    const filtered = parsed.filter((item) => {
+      const sameId = idStr && String(item.id || '') === idStr;
+      const sameCase = caseStr && String(item.case_number || '') === caseStr;
+      return !sameId && !sameCase;
+    });
+    localStorage.setItem(LOCAL_TIMEOUTS_KEY, JSON.stringify(filtered));
+  } catch (_e) {}
+}
+
 export function formatRemainingTimeoutLabel(expiresAtIso) {
   const diffMs = Math.max(0, new Date(expiresAtIso).getTime() - Date.now());
   if (diffMs <= 0) return 'Abgelaufen';
@@ -201,6 +219,7 @@ export function showStreamSanctionConfirmModal(record) {
   const borderColor = isBan ? 'rgba(239,68,68,0.7)' : 'rgba(245,158,11,0.7)';
   const headerGradient = isBan ? 'linear-gradient(135deg,rgba(220,38,38,0.28),rgba(127,29,29,0.35))' : 'linear-gradient(135deg,rgba(245,158,11,0.26),rgba(239,68,68,0.22))';
   const buttonGradient = isBan ? 'linear-gradient(135deg,#ef4444,#b91c1c)' : 'linear-gradient(135deg,#f59e0b,#ea580c)';
+  const appealBtnLabel = getModDbLabel('unbanAppealBtn', '🙏 Entbannungsantrag stellen');
 
   const modal = document.createElement('div');
   modal.id = 'stream-sanction-confirm-modal';
@@ -209,7 +228,7 @@ export function showStreamSanctionConfirmModal(record) {
   modal.setAttribute('aria-labelledby', 'sanction-modal-title');
   modal.setAttribute('aria-describedby', 'sanction-modal-desc');
   modal.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(5,8,16,0.94);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;overflow-y:auto;';
-  modal.innerHTML = `<div style="width:100%;max-width:480px;background:#0f172a;border:2px solid ${borderColor};border-radius:22px;overflow:hidden;box-shadow:0 28px 70px rgba(0,0,0,0.9);color:#f8fafc;box-sizing:border-box;"><div style="padding:22px 22px 18px;background:${headerGradient};border-bottom:1px solid ${borderColor};text-align:center;"><div style="font-size:46px;line-height:1;margin-bottom:10px;">${isBan ? '🚫' : '⏳'}</div><h2 id="sanction-modal-title" style="margin:0 0 6px;font-size:20px;font-weight:900;color:#fff;letter-spacing:-0.3px;">${isBan ? 'Aus diesem Stream gebannt' : 'Stream-Timeout erhalten'}</h2><p id="sanction-modal-desc" style="margin:0;font-size:13px;color:#e2e8f0;line-height:1.45;">Du wurdest von <strong>${escapeHtml(hostName)}</strong> ${isBan ? 'aus diesem Live-Stream gebannt' : 'vorübergehend aus diesem Live-Stream ausgeschlossen'}.</p></div><div style="padding:18px 20px;display:flex;flex-direction:column;gap:12px;"><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;"><div style="background:rgba(255,255,255,0.04);border:1px solid rgba(148,163,184,0.2);border-radius:12px;padding:10px 12px;"><div style="font-size:10px;font-weight:800;color:#94a3b8;text-transform:uppercase;">Dauer</div><div style="font-size:13px;font-weight:900;color:${accentColor};margin-top:3px;">${escapeHtml(durationText)}</div></div><div style="background:rgba(255,255,255,0.04);border:1px solid rgba(148,163,184,0.2);border-radius:12px;padding:10px 12px;"><div style="font-size:10px;font-weight:800;color:#94a3b8;text-transform:uppercase;">${isPermanent ? 'Status' : 'Verbleibende Zeit'}</div><div id="sanction-remaining-countdown" style="font-size:13px;font-weight:900;color:#fff;margin-top:3px;">${isPermanent ? 'Dauerhaft gesperrt' : escapeHtml(formatRemainingTimeoutLabel(record.expires_at))}</div></div></div>${!isPermanent ? `<div style="font-size:11px;color:#cbd5e1;text-align:center;">Ablaufzeitpunkt: <strong>${escapeHtml(expiryDateText)}</strong></div>` : ''}<div style="background:rgba(239,68,68,0.08);border:1px solid ${borderColor};border-radius:14px;padding:12px 14px;"><div style="font-size:10px;font-weight:900;color:${accentColor};text-transform:uppercase;letter-spacing:0.4px;margin-bottom:4px;">Begründung</div><div style="font-size:13px;color:#f8fafc;line-height:1.5;word-break:break-word;">${escapeHtml(reasonText)}</div></div><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:rgba(255,255,255,0.04);border:1px solid rgba(148,163,184,0.22);border-radius:12px;padding:9px 12px;"><div style="min-width:0;"><div style="font-size:10px;font-weight:700;color:#94a3b8;">Fallnummer</div><div style="font-size:13px;font-weight:900;color:#a5b4fc;font-family:monospace;">${escapeHtml(caseNumber)}</div></div><button type="button" id="sanction-copy-case-btn" style="background:rgba(99,102,241,0.2);border:1px solid rgba(129,140,248,0.45);color:#e0e7ff;border-radius:8px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;">📋 Kopieren</button></div>${isBan ? `<div style="font-size:11px;color:#94a3b8;line-height:1.4;text-align:center;">Du kannst mithilfe deiner Fallnummer <strong>${escapeHtml(caseNumber)}</strong> später einen Entbannungsantrag an den Streamer stellen.</div>` : ''}<button type="button" id="sanction-confirm-ok-btn" style="width:100%;margin-top:4px;padding:15px 18px;border-radius:14px;border:none;background:${buttonGradient};color:#fff;font-size:15px;font-weight:900;letter-spacing:0.3px;cursor:pointer;box-shadow:0 10px 26px rgba(0,0,0,0.45);">OK, verstanden ✓</button></div></div>`;
+  modal.innerHTML = `<div style="width:100%;max-width:480px;background:#0f172a;border:2px solid ${borderColor};border-radius:22px;overflow:hidden;box-shadow:0 28px 70px rgba(0,0,0,0.9);color:#f8fafc;box-sizing:border-box;"><div style="padding:22px 22px 18px;background:${headerGradient};border-bottom:1px solid ${borderColor};text-align:center;"><div style="font-size:46px;line-height:1;margin-bottom:10px;">${isBan ? '🚫' : '⏳'}</div><h2 id="sanction-modal-title" style="margin:0 0 6px;font-size:20px;font-weight:900;color:#fff;letter-spacing:-0.3px;">${isBan ? 'Aus diesem Stream gebannt' : 'Stream-Timeout erhalten'}</h2><p id="sanction-modal-desc" style="margin:0;font-size:13px;color:#e2e8f0;line-height:1.45;">Du wurdest von <strong>${escapeHtml(hostName)}</strong> ${isBan ? 'aus diesem Live-Stream gebannt' : 'vorübergehend aus diesem Live-Stream ausgeschlossen'}.</p></div><div style="padding:18px 20px;display:flex;flex-direction:column;gap:12px;"><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;"><div style="background:rgba(255,255,255,0.04);border:1px solid rgba(148,163,184,0.2);border-radius:12px;padding:10px 12px;"><div style="font-size:10px;font-weight:800;color:#94a3b8;text-transform:uppercase;">Dauer</div><div style="font-size:13px;font-weight:900;color:${accentColor};margin-top:3px;">${escapeHtml(durationText)}</div></div><div style="background:rgba(255,255,255,0.04);border:1px solid rgba(148,163,184,0.2);border-radius:12px;padding:10px 12px;"><div style="font-size:10px;font-weight:800;color:#94a3b8;text-transform:uppercase;">${isPermanent ? 'Status' : 'Verbleibende Zeit'}</div><div id="sanction-remaining-countdown" style="font-size:13px;font-weight:900;color:#fff;margin-top:3px;">${isPermanent ? 'Dauerhaft gesperrt' : escapeHtml(formatRemainingTimeoutLabel(record.expires_at))}</div></div></div>${!isPermanent ? `<div style="font-size:11px;color:#cbd5e1;text-align:center;">Ablaufzeitpunkt: <strong>${escapeHtml(expiryDateText)}</strong></div>` : ''}<div style="background:rgba(239,68,68,0.08);border:1px solid ${borderColor};border-radius:14px;padding:12px 14px;"><div style="font-size:10px;font-weight:900;color:${accentColor};text-transform:uppercase;letter-spacing:0.4px;margin-bottom:4px;">Begründung</div><div style="font-size:13px;color:#f8fafc;line-height:1.5;word-break:break-word;">${escapeHtml(reasonText)}</div></div><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:rgba(255,255,255,0.04);border:1px solid rgba(148,163,184,0.22);border-radius:12px;padding:9px 12px;"><div style="min-width:0;"><div style="font-size:10px;font-weight:700;color:#94a3b8;">Fallnummer</div><div style="font-size:13px;font-weight:900;color:#a5b4fc;font-family:monospace;">${escapeHtml(caseNumber)}</div></div><button type="button" id="sanction-copy-case-btn" style="background:rgba(99,102,241,0.2);border:1px solid rgba(129,140,248,0.45);color:#e0e7ff;border-radius:8px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;">📋 Kopieren</button></div>${isBan ? `<div style="font-size:11px;color:#94a3b8;line-height:1.4;text-align:center;">Du kannst mithilfe deiner Fallnummer <strong>${escapeHtml(caseNumber)}</strong> direkt einen Entbannungsantrag an den Streamer stellen.</div><button type="button" id="sanction-appeal-ban-btn" style="width:100%;padding:12px 16px;border-radius:12px;border:1px solid rgba(129,140,248,0.6);background:rgba(99,102,241,0.22);color:#e0e7ff;font-size:13px;font-weight:800;cursor:pointer;">${escapeHtml(appealBtnLabel)}</button>` : ''}<button type="button" id="sanction-confirm-ok-btn" style="width:100%;margin-top:4px;padding:15px 18px;border-radius:14px;border:none;background:${buttonGradient};color:#fff;font-size:15px;font-weight:900;letter-spacing:0.3px;cursor:pointer;box-shadow:0 10px 26px rgba(0,0,0,0.45);">OK, verstanden ✓</button></div></div>`;
   modal.addEventListener('click', (e) => { if (e.target === modal) { e.stopPropagation(); document.getElementById('sanction-confirm-ok-btn')?.focus(); } });
   document.body.appendChild(modal);
 
@@ -222,6 +241,10 @@ export function showStreamSanctionConfirmModal(record) {
         setTimeout(() => { copyBtn.textContent = '📋 Kopieren'; }, 1800);
       }
     } catch (_e) {}
+  };
+  const appealBtn = document.getElementById('sanction-appeal-ban-btn');
+  if (appealBtn) appealBtn.onclick = () => {
+    if (typeof window.openUnbanAppealModal === 'function') window.openUnbanAppealModal(caseNumber);
   };
   const okBtn = document.getElementById('sanction-confirm-ok-btn');
   if (okBtn) {
@@ -257,45 +280,62 @@ async function resolveTargetUserEmail(rawIdentifier) {
   return handle;
 }
 
+function sortSanctionsBySeverity(list) {
+  return [...list].sort((a, b) => (a.action_type !== b.action_type ? (a.action_type === 'ban' ? -1 : 1) : new Date(b.expires_at || 0).getTime() - new Date(a.expires_at || 0).getTime()));
+}
+
 export async function checkActiveStreamSanction(streamId, hostEmail, userEmail) {
   const normalizedUser = String(userEmail || '').trim().toLowerCase();
   const normalizedHost = String(hostEmail || '').trim().toLowerCase();
   const normalizedStreamId = String(streamId || '').trim();
   if (!normalizedUser) return null;
   const nowMs = Date.now();
+
+  const matchesTargetScope = (entry) =>
+    (normalizedStreamId && String(entry.stream_id || '') === normalizedStreamId) ||
+    (normalizedHost && String(entry.host_email || '').toLowerCase() === normalizedHost);
+
   const localMatches = readLocalStreamTimeouts().filter((entry) =>
     (entry.action_type === 'timeout' || entry.action_type === 'ban') &&
     String(entry.target_email || '').toLowerCase() === normalizedUser &&
     isSanctionCurrentlyActive(entry, nowMs) &&
-    ((normalizedStreamId && String(entry.stream_id || '') === normalizedStreamId) ||
-     (normalizedHost && String(entry.host_email || '').toLowerCase() === normalizedHost))
+    matchesTargetScope(entry)
   );
-  if (localMatches.length > 0) {
-    localMatches.sort((a, b) => (a.action_type !== b.action_type ? (a.action_type === 'ban' ? -1 : 1) : new Date(b.expires_at || 0).getTime() - new Date(a.expires_at || 0).getTime()));
-    return localMatches[0];
+
+  if (canPollNetwork()) {
+    try {
+      const { data, error } = await _supabase
+        .from('live_stream_moderations')
+        .select('*')
+        .ilike('target_email', normalizedUser)
+        .in('action_type', ['timeout', 'ban'])
+        .order('created_at', { ascending: false })
+        .limit(25);
+      if (!error && Array.isArray(data)) {
+        const inactiveIds = new Set();
+        const inactiveCases = new Set();
+        data.forEach((row) => {
+          if (!isSanctionCurrentlyActive(row, nowMs)) {
+            if (row.id) inactiveIds.add(String(row.id));
+            if (row.case_number) inactiveCases.add(String(row.case_number));
+            removeLocalStreamTimeout(row);
+          }
+        });
+        const activeMatches = data.filter((row) => isSanctionCurrentlyActive(row, nowMs) && matchesTargetScope(row));
+        if (activeMatches.length > 0) {
+          const sorted = sortSanctionsBySeverity(activeMatches);
+          writeLocalStreamTimeout(sorted[0]);
+          return sorted[0];
+        }
+        const remainingLocal = localMatches.filter((loc) =>
+          !inactiveIds.has(String(loc.id || '')) && !inactiveCases.has(String(loc.case_number || ''))
+        );
+        return remainingLocal.length > 0 ? sortSanctionsBySeverity(remainingLocal)[0] : null;
+      }
+    } catch (_e) {}
   }
-  if (!canPollNetwork()) return null;
-  try {
-    const { data, error } = await _supabase
-      .from('live_stream_moderations')
-      .select('*')
-      .eq('target_email', normalizedUser)
-      .in('action_type', ['timeout', 'ban'])
-      .order('created_at', { ascending: false })
-      .limit(20);
-    if (error || !Array.isArray(data)) return null;
-    const activeMatches = data.filter((row) =>
-      isSanctionCurrentlyActive(row, nowMs) &&
-      ((normalizedStreamId && String(row.stream_id || '') === normalizedStreamId) ||
-       (normalizedHost && String(row.host_email || '').toLowerCase() === normalizedHost))
-    );
-    if (activeMatches.length > 0) {
-      activeMatches.sort((a, b) => (a.action_type !== b.action_type ? (a.action_type === 'ban' ? -1 : 1) : new Date(b.expires_at || 0).getTime() - new Date(a.expires_at || 0).getTime()));
-      writeLocalStreamTimeout(activeMatches[0]);
-      return activeMatches[0];
-    }
-  } catch (_e) {}
-  return null;
+
+  return localMatches.length > 0 ? sortSanctionsBySeverity(localMatches)[0] : null;
 }
 
 export async function checkActiveStreamTimeout(streamId, hostEmail, userEmail) {
@@ -308,38 +348,55 @@ export async function checkActiveChatMute(streamId, hostEmail, userEmail) {
   const normalizedStreamId = String(streamId || '').trim();
   if (!normalizedUser) return null;
   const nowMs = Date.now();
+
+  const matchesTargetScope = (entry) =>
+    (normalizedStreamId && String(entry.stream_id || '') === normalizedStreamId) ||
+    (normalizedHost && String(entry.host_email || '').toLowerCase() === normalizedHost);
+
   const localMatches = readLocalStreamTimeouts().filter((entry) =>
     entry.action_type === 'mute' &&
     String(entry.target_email || '').toLowerCase() === normalizedUser &&
     isSanctionCurrentlyActive(entry, nowMs) &&
-    ((normalizedStreamId && String(entry.stream_id || '') === normalizedStreamId) ||
-     (normalizedHost && String(entry.host_email || '').toLowerCase() === normalizedHost))
+    matchesTargetScope(entry)
   );
+
+  if (canPollNetwork()) {
+    try {
+      const { data, error } = await _supabase
+        .from('live_stream_moderations')
+        .select('*')
+        .ilike('target_email', normalizedUser)
+        .eq('action_type', 'mute')
+        .order('created_at', { ascending: false })
+        .limit(15);
+      if (!error && Array.isArray(data)) {
+        const inactiveIds = new Set();
+        const inactiveCases = new Set();
+        data.forEach((row) => {
+          if (!isSanctionCurrentlyActive(row, nowMs)) {
+            if (row.id) inactiveIds.add(String(row.id));
+            if (row.case_number) inactiveCases.add(String(row.case_number));
+            removeLocalStreamTimeout(row);
+          }
+        });
+        const activeMatches = data.filter((row) => isSanctionCurrentlyActive(row, nowMs) && matchesTargetScope(row));
+        if (activeMatches.length > 0) {
+          activeMatches.sort((a, b) => new Date(b.expires_at || 0).getTime() - new Date(a.expires_at || 0).getTime());
+          writeLocalStreamTimeout(activeMatches[0]);
+          return activeMatches[0];
+        }
+        const remainingLocal = localMatches.filter((loc) =>
+          !inactiveIds.has(String(loc.id || '')) && !inactiveCases.has(String(loc.case_number || ''))
+        );
+        return remainingLocal.length > 0 ? remainingLocal[0] : null;
+      }
+    } catch (_e) {}
+  }
+
   if (localMatches.length > 0) {
     localMatches.sort((a, b) => new Date(b.expires_at || 0).getTime() - new Date(a.expires_at || 0).getTime());
     return localMatches[0];
   }
-  if (!canPollNetwork()) return null;
-  try {
-    const { data, error } = await _supabase
-      .from('live_stream_moderations')
-      .select('*')
-      .eq('target_email', normalizedUser)
-      .eq('action_type', 'mute')
-      .order('created_at', { ascending: false })
-      .limit(10);
-    if (error || !Array.isArray(data)) return null;
-    const activeMatches = data.filter((row) =>
-      isSanctionCurrentlyActive(row, nowMs) &&
-      ((normalizedStreamId && String(row.stream_id || '') === normalizedStreamId) ||
-       (normalizedHost && String(row.host_email || '').toLowerCase() === normalizedHost))
-    );
-    if (activeMatches.length > 0) {
-      activeMatches.sort((a, b) => new Date(b.expires_at || 0).getTime() - new Date(a.expires_at || 0).getTime());
-      writeLocalStreamTimeout(activeMatches[0]);
-      return activeMatches[0];
-    }
-  } catch (_e) {}
   return null;
 }
 
@@ -453,6 +510,14 @@ export function subscribeToStreamModerations(streamId, hostEmail) {
         if ((sameStream || sameHost) && isSanctionCurrentlyActive(row, Date.now())) {
           if (row.action_type === 'mute') applyViewerChatMuteUi(row);
           else await handleViewerSanctioned(row);
+        }
+      })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'live_stream_moderations' }, (payload) => {
+        const row = payload?.new;
+        if (!row || String(row.target_email || '').toLowerCase() !== myEmail) return;
+        if (row.status === 'revoked' || !isSanctionCurrentlyActive(row, Date.now())) {
+          removeLocalStreamTimeout(row);
+          if (row.action_type === 'mute') clearViewerChatMuteUi();
         }
       })
       .subscribe();

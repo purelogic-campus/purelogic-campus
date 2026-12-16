@@ -1,4 +1,4 @@
-// js/features/live.js • PURE LOGIC Live-Stream (WebRTC + Canvas-Fallback, Audio-Only/Podcast Punkt 44, Mobile-Overlay, Inaktivität, Studio & Cheers, Monatsranking, Host/Mod-Controls, Auto-Redirect, Sanktionen via live-sanctions.js, E-Mail-Benachrichtigung Punkt 60, Straf-Datenbank Punkt 61, Geschenke/Sounds, Rubber-Stamp, PC-Chat, Offline-Schutz & Folgen-Button Punkt 47)
+// js/features/live.js • PURE LOGIC Live-Stream (WebRTC + Canvas-Fallback, Audio-Only/Podcast Punkt 44, Mobile-Overlay, Inaktivität, Studio & Cheers, Monatsranking, Host/Mod-Controls, Auto-Redirect, Sanktionen via live-sanctions.js, E-Mail-Benachrichtigung Punkt 60, Straf-Datenbank Punkt 61, Entbannungsantrag Punkt 62, Geschenke/Sounds, Rubber-Stamp, PC-Chat, Offline-Schutz & Folgen-Button Punkt 47)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
@@ -7,6 +7,7 @@ import { loadStreamModerators, isStreamModerator, canModerateStream, setLiveMode
 import { flushPendingModerationEmails } from './live-moderation-mail.js';
 import { openStreamerModerationDbModal, closeStreamerModerationDbModal } from './live-moderation-history.js';
 import { getModDbLabel } from './live-moderation-i18n.js';
+import { openUnbanAppealModal } from './live-unban-appeals.js';
 import { openCreatorStudioModal, closeCreatorStudioModal, openCheerTipModal, closeCheerTipModal } from './creator-rewards.js';
 import { isPodcastStream, initPodcastRoomStage, cleanupPodcastRoom, handlePodcastSignal, setPodcastHostMicState, setPodcastRemoteStream, syncPodcastMuteForAllElements, updatePodcastModerationPermission } from './podcast-room.js';
 import {
@@ -275,6 +276,16 @@ async function awardHostLogicPoints(hostEmail, pointsToAdd) {
 function ensureLiveRankingButtonInLiveTab() {
   const startBtn = document.getElementById('start-stream-btn');
   if (!startBtn || !startBtn.parentElement) return;
+  if (!document.getElementById('open-unban-appeal-btn')) {
+    const appealBtn = document.createElement('button');
+    appealBtn.id = 'open-unban-appeal-btn'; appealBtn.type = 'button'; appealBtn.className = 'btn btn-secondary';
+    appealBtn.setAttribute('data-i18n', 'unbanAppealBtn');
+    appealBtn.textContent = getModDbLabel('unbanAppealBtn', '🙏 Entbannungsantrag');
+    appealBtn.title = getModDbLabel('unbanAppealModalTitle', 'Entbannungsantrag mit Fallnummer stellen');
+    appealBtn.style.cssText = 'width:auto;margin:0 6px 0 0;padding:6px 10px;font-size:11px;flex-shrink:0;';
+    appealBtn.onclick = () => openUnbanAppealModal();
+    startBtn.parentElement.insertBefore(appealBtn, startBtn);
+  }
   if (!document.getElementById('open-streamer-mod-db-btn')) {
     const dbBtn = document.createElement('button');
     dbBtn.id = 'open-streamer-mod-db-btn'; dbBtn.type = 'button'; dbBtn.className = 'btn btn-secondary';
