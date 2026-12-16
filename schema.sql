@@ -283,6 +283,93 @@ DROP POLICY IF EXISTS "mensa_menu_votes_delete" ON public.mensa_menu_votes;
 CREATE POLICY "mensa_menu_votes_delete" ON public.mensa_menu_votes FOR DELETE TO authenticated USING (LOWER(user_email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')));
 
 -- ============================================================================
+-- Punkt 41: Lernpartner-Matching-Modul (Study Buddy Finder)
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.study_buddy_profiles (
+  user_email TEXT PRIMARY KEY,
+  university TEXT NOT NULL DEFAULT 'Universität Wien',
+  study_program TEXT NOT NULL,
+  semester INT,
+  subjects TEXT NOT NULL DEFAULT '',
+  learning_style TEXT NOT NULL DEFAULT 'mixed' CHECK (learning_style IN ('pomodoro', 'quiet_bib', 'discussion', 'online_call', 'mixed')),
+  availability TEXT NOT NULL DEFAULT 'flexible' CHECK (availability IN ('mornings', 'afternoons', 'evenings', 'weekends', 'flexible')),
+  preferred_location TEXT,
+  goal_note TEXT,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_study_buddy_profiles_active_uni ON public.study_buddy_profiles (is_active, university, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.study_buddy_matches (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  requester_email TEXT NOT NULL,
+  target_email TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'declined')),
+  intro_message TEXT,
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  UNIQUE (requester_email, target_email)
+);
+
+CREATE INDEX IF NOT EXISTS idx_study_buddy_matches_requester ON public.study_buddy_matches (requester_email, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_study_buddy_matches_target ON public.study_buddy_matches (target_email, status, created_at DESC);
+
+ALTER TABLE public.study_buddy_profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.study_buddy_matches ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "study_buddy_profiles_select" ON public.study_buddy_profiles;
+CREATE POLICY "study_buddy_profiles_select" ON public.study_buddy_profiles FOR SELECT TO authenticated USING (
+  is_active = true
+  OR LOWER(user_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+);
+
+DROP POLICY IF EXISTS "study_buddy_profiles_insert" ON public.study_buddy_profiles;
+CREATE POLICY "study_buddy_profiles_insert" ON public.study_buddy_profiles FOR INSERT TO authenticated WITH CHECK (
+  LOWER(user_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+);
+
+DROP POLICY IF EXISTS "study_buddy_profiles_update" ON public.study_buddy_profiles;
+CREATE POLICY "study_buddy_profiles_update" ON public.study_buddy_profiles FOR UPDATE TO authenticated USING (
+  LOWER(user_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+) WITH CHECK (
+  LOWER(user_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+);
+
+DROP POLICY IF EXISTS "study_buddy_profiles_delete" ON public.study_buddy_profiles;
+CREATE POLICY "study_buddy_profiles_delete" ON public.study_buddy_profiles FOR DELETE TO authenticated USING (
+  LOWER(user_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+);
+
+DROP POLICY IF EXISTS "study_buddy_matches_select" ON public.study_buddy_matches;
+CREATE POLICY "study_buddy_matches_select" ON public.study_buddy_matches FOR SELECT TO authenticated USING (
+  LOWER(requester_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(target_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+);
+
+DROP POLICY IF EXISTS "study_buddy_matches_insert" ON public.study_buddy_matches;
+CREATE POLICY "study_buddy_matches_insert" ON public.study_buddy_matches FOR INSERT TO authenticated WITH CHECK (
+  LOWER(requester_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+);
+
+DROP POLICY IF EXISTS "study_buddy_matches_update" ON public.study_buddy_matches;
+CREATE POLICY "study_buddy_matches_update" ON public.study_buddy_matches FOR UPDATE TO authenticated USING (
+  LOWER(requester_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(target_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+) WITH CHECK (
+  LOWER(requester_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(target_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+);
+
+DROP POLICY IF EXISTS "study_buddy_matches_delete" ON public.study_buddy_matches;
+CREATE POLICY "study_buddy_matches_delete" ON public.study_buddy_matches FOR DELETE TO authenticated USING (
+  LOWER(requester_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(target_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+);
+
+-- ============================================================================
 -- Punkt 43: Statistiken-Dashboard für Content Creators (Aufrufe über Zeit)
 -- ============================================================================
 

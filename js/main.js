@@ -1,4 +1,4 @@
-// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34/35/36/38/39/40/43/48/61/62)
+// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34/35/36/38/39/40/41/43/48/61/62)
 import { _supabase } from './config.js';
 import { state } from './state.js';
 import { checkPasswordRecoveryFlow } from './auth.js';
@@ -22,6 +22,7 @@ import { openCampusMensaModal, closeCampusMensaModal, loadCampusMensaMenus } fro
 import { openCreatorAnalyticsModal, closeCreatorAnalyticsModal, refreshCreatorAnalytics } from './features/creator-analytics.js';
 import { openStreamerModerationDbModal, closeStreamerModerationDbModal, refreshStreamerModerationDb } from './features/live-moderation-history.js';
 import { openUnbanAppealModal, closeUnbanAppealModal, flushPendingUnbanAppeals } from './features/live-unban-appeals.js';
+import { openStudyBuddyModal, closeStudyBuddyModal, refreshStudyBuddyData } from './features/study-buddy.js';
 import { changeLanguage } from './i18n.js';
 
 const AVATAR_BUCKET = 'avatars';
@@ -68,6 +69,7 @@ function closeManagedModalById(id) {
   else if (id === 'content-report-modal' && typeof window.closeContentReportModal === 'function') window.closeContentReportModal();
   else if (id === 'streamer-moderation-db-modal') closeStreamerModerationDbModal();
   else if (id === 'unban-appeal-modal') closeUnbanAppealModal();
+  else if (id === 'study-buddy-modal') closeStudyBuddyModal();
   else closeAccessibleModalById(id);
 }
 
@@ -84,6 +86,7 @@ function initGlobalModalEscapeAndBackdropA11y() {
     'content-report-modal',
     'streamer-moderation-db-modal',
     'unban-appeal-modal',
+    'study-buddy-modal',
     'comments-modal',
     'dynamic-info-modal'
   ];
@@ -158,6 +161,9 @@ window.retryNetworkSync = async function() {
 
     const modDbModal = document.getElementById('streamer-moderation-db-modal');
     if (modDbModal && !modDbModal.classList.contains('hidden')) refreshStreamerModerationDb();
+
+    const sbModal = document.getElementById('study-buddy-modal');
+    if (sbModal && !sbModal.classList.contains('hidden')) refreshStudyBuddyData(true);
 
     const rankingTab = document.getElementById('tab-ranking');
     if (rankingTab && !rankingTab.classList.contains('hidden') && typeof window.loadRankingData === 'function') {
@@ -804,5 +810,7 @@ function setupGlobalWindowHandlers() {
   window.refreshStreamerModerationDb = refreshStreamerModerationDb;
   window.openUnbanAppealModal = openUnbanAppealModal;
   window.closeUnbanAppealModal = closeUnbanAppealModal;
+  window.openStudyBuddyModal = openStudyBuddyModal;
+  window.closeStudyBuddyModal = closeStudyBuddyModal;
   window.changeLanguage = changeLanguage;
 }

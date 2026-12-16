@@ -223,6 +223,7 @@
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px; gap: 6px; flex-wrap: wrap;">
             <h3 style="font-size: 16px; font-weight: 800;">Spontane Treffen</h3>
             <div style="display:flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+              <button type="button" class="btn btn-secondary" style="width:auto; margin-top:0; padding: 6px 10px; font-size: 11px;" onclick="openStudyBuddyModal()" aria-label="Study Buddy Finder öffnen">🤝 Study Buddy</button>
               <button type="button" class="btn btn-secondary" style="width:auto; margin-top:0; padding: 6px 10px; font-size: 11px;" onclick="openCampusMensaModal()" aria-label="Uni-Mensa Speiseplan öffnen">🍽️ Mensa</button>
               <button type="button" class="btn btn-secondary" style="width:auto; margin-top:0; padding: 6px 10px; font-size: 11px;" onclick="openCampusJobsModal()" aria-label="Job- und Praktikumsbörse öffnen">💼 Jobs</button>
               <button type="button" class="btn btn-secondary" style="width:auto; margin-top:0; padding: 6px 10px; font-size: 11px;" onclick="openCampusCalendar()">📅 Kalender</button>
@@ -336,6 +337,10 @@
           <section class="container-box points-hub-section" aria-labelledby="points-hub-actions-heading">
             <h3 id="points-hub-actions-heading" class="points-hub-section-title" data-i18n="pointsHubActionsTitle">🧭 Campus-Funktionen & Services</h3>
             <div class="points-hub-actions-grid">
+              <button type="button" class="points-hub-tile" onclick="openStudyBuddyModal()">
+                <span class="points-hub-tile-title" data-i18n="studyBuddyMenuBtn">🤝 Study Buddy Finder</span>
+                <span class="points-hub-tile-desc" data-i18n="studyBuddyMenuDesc">Passende Lernpartner nach Fach, Uni & Lernstil finden</span>
+              </button>
               <button type="button" class="points-hub-tile" onclick="openCampusCalendar()">
                 <span class="points-hub-tile-title">📅 Campus-Event-Kalender</span>
                 <span class="points-hub-tile-desc">Events entdecken, zusagen & als .ics exportieren</span>
@@ -631,6 +636,10 @@
           <div style="font-weight: 800; font-size: 13px; color: var(--success); margin-bottom: 2px;">📌 Schwarzes Brett (Marktplatz)</div>
           <div style="font-size: 11px; color: var(--text-muted);">Finde WG-Zimmer, Lernpartner und Skripten.</div>
         </button>
+        <button type="button" onclick="closeMorePointsModal(); openStudyBuddyModal();" style="text-align: left; width: 100%; background: rgba(99,102,241,0.12); border: 1px solid rgba(99,102,241,0.35); padding: 12px; border-radius: 12px; cursor: pointer;">
+          <div style="font-weight: 800; font-size: 13px; color: var(--primary-text); margin-bottom: 2px;" data-i18n="studyBuddyMenuBtn">🤝 Study Buddy Finder</div>
+          <div style="font-size: 11px; color: var(--text-muted);" data-i18n="studyBuddyMenuDesc">Passende Lernpartner nach Fach, Uni & Lernstil finden</div>
+        </button>
         <button type="button" onclick="closeMorePointsModal(); openCampusJobsModal();" style="text-align: left; width: 100%; background: rgba(56,189,248,0.15); border: 1px solid rgba(56,189,248,0.3); padding: 12px; border-radius: 12px; cursor: pointer;">
           <div style="font-weight: 800; font-size: 13px; color: var(--primary-text); margin-bottom: 2px;" data-i18n="jobsMenuBtn">💼 Job- & Praktikumsbörse</div>
           <div style="font-size: 11px; color: var(--text-muted);">Finde Werkstudentenjobs, Praktika & HiWi-Stellen.</div>
@@ -914,6 +923,7 @@
 <script type="module" src="js/features/jobs.js?v=6"></script>
 <script type="module" src="js/features/mensa.js?v=6"></script>
 <script type="module" src="js/features/creator-analytics.js?v=6"></script>
+<script type="module" src="js/features/study-buddy.js"></script>
 
 <script type="module">
   import { _supabase } from './js/config.js?v=6';
