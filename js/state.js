@@ -29,6 +29,7 @@ export const state = {
   currentUserEmail: null,
   accountType: 'student',
   isVerifiedStudent: false,
+  allowNonStudentContact: true,
   currentLanguage: 'de',
   currentReelFilter: 'foryou',
   currentFilter: 'Alle',

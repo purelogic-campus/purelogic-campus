@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS users (
   university TEXT NOT NULL DEFAULT 'Universität Wien',
   account_type TEXT NOT NULL DEFAULT 'student',
   is_verified_student BOOLEAN NOT NULL DEFAULT false,
+  allow_non_student_contact BOOLEAN NOT NULL DEFAULT true,
   logic_score INT DEFAULT 0,
   is_admin BOOLEAN DEFAULT false,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
@@ -20,6 +21,7 @@ ALTER TABLE public.users ADD COLUMN IF NOT EXISTS avatar_url TEXT;
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS bio TEXT;
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS account_type TEXT NOT NULL DEFAULT 'student';
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS is_verified_student BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS allow_non_student_contact BOOLEAN NOT NULL DEFAULT true;
 
 DO $$
 BEGIN
@@ -29,6 +31,54 @@ BEGIN
 END $$;
 
 CREATE INDEX IF NOT EXISTS idx_users_account_type ON public.users (account_type, is_verified_student);
+
+-- ============================================================================
+-- Punkt 50: Schutz-Trigger für Kontaktaufnahme durch Nicht-Studierende in DMs
+-- ============================================================================
+
+CREATE OR REPLACE FUNCTION public.enforce_non_student_dm_privacy()
+RETURNS TRIGGER AS $$
+DECLARE
+  v_sender RECORD;
+  v_recipient RECORD;
+  v_sender_is_student BOOLEAN := false;
+  v_recipient_is_student BOOLEAN := false;
+BEGIN
+  SELECT account_type, is_verified_student INTO v_sender
+  FROM public.users
+  WHERE LOWER(email) = LOWER(NEW.sender_email)
+  LIMIT 1;
+
+  IF FOUND THEN
+    v_sender_is_student := (COALESCE(v_sender.is_verified_student, false) AND COALESCE(v_sender.account_type, 'student') <> 'non_student');
+  ELSE
+    v_sender_is_student := (LOWER(COALESCE(NEW.sender_email, '')) LIKE '%.ac.at');
+  END IF;
+
+  SELECT account_type, is_verified_student, allow_non_student_contact INTO v_recipient
+  FROM public.users
+  WHERE LOWER(email) = LOWER(NEW.recipient_email)
+  LIMIT 1;
+
+  IF FOUND THEN
+    v_recipient_is_student := (COALESCE(v_recipient.is_verified_student, false) AND COALESCE(v_recipient.account_type, 'student') <> 'non_student');
+    IF NOT v_sender_is_student AND v_recipient_is_student AND COALESCE(v_recipient.allow_non_student_contact, true) = false THEN
+      RAISE EXCEPTION 'Kontaktaufnahme blockiert: Dieser studierende Nutzer erlaubt keine Direktnachrichten von Nicht-Studierenden.'
+        USING ERRCODE = '42501';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+DO $$
+BEGIN
+  IF to_regclass('public.direct_messages') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS trg_enforce_non_student_dm_privacy ON public.direct_messages';
+    EXECUTE 'CREATE TRIGGER trg_enforce_non_student_dm_privacy BEFORE INSERT ON public.direct_messages FOR EACH ROW EXECUTE FUNCTION public.enforce_non_student_dm_privacy()';
+  END IF;
+END $$;
 
 -- Tabelle für Follow-Beziehungen (Studierende dürfen auch Nicht-Studierenden folgen)
 CREATE TABLE IF NOT EXISTS public.follows (

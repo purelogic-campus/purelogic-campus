@@ -1,4 +1,4 @@
-// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34/35/36/38/39/40/41/42/43/45/48/49/61/62)
+// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34/35/36/38/39/40/41/42/43/45/48/49/50/61/62)
 import { _supabase } from './config.js';
 import { state } from './state.js';
 import { checkPasswordRecoveryFlow } from './auth.js';
@@ -26,6 +26,7 @@ import { openUnbanAppealModal, closeUnbanAppealModal, flushPendingUnbanAppeals }
 import { openStudyBuddyModal, closeStudyBuddyModal, refreshStudyBuddyData } from './features/study-buddy.js';
 import { openGdprExportModal, closeGdprExportModal } from './features/gdpr-export.js';
 import { getAccountTypeLabel } from './features/account-type-i18n.js';
+import { loadMyPrivacySettings } from './features/privacy-settings.js';
 import { changeLanguage } from './i18n.js';
 
 const AVATAR_BUCKET = 'avatars';
@@ -155,6 +156,7 @@ window.retryNetworkSync = async function() {
     loadMyProfilePosts();
     loadMyStoryHighlights();
     loadMyStaffBadgeStatus(refreshedUser || null);
+    loadMyPrivacySettings(refreshedUser || null);
     loadCampusEvents(true);
     syncPointsPageSummary(refreshedUser?.logic_score);
 
@@ -418,6 +420,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     state.currentUserEmail = null;
     state.accountType = 'student';
     state.isVerifiedStudent = false;
+    state.allowNonStudentContact = true;
     localStorage.clear();
     sessionStorage.clear();
     window.location.href = window.location.pathname;
@@ -627,6 +630,7 @@ async function initMainAppSession() {
     const isStudent = Boolean(userData.is_verified_student && userData.account_type !== 'non_student');
     state.isVerifiedStudent = isStudent;
     state.accountType = isStudent ? 'student' : 'non_student';
+    state.allowNonStudentContact = userData.allow_non_student_contact !== false;
     if (isMasterAdmin || userData.is_admin || userData.role === 'admin') isMasterAdmin = true;
 
     const userHandleInput = document.getElementById('profile-username');
@@ -661,6 +665,7 @@ async function initMainAppSession() {
     }
   }
 
+  await loadMyPrivacySettings(userData || null);
   await loadMyStaffBadgeStatus(userData || null);
   bindProfileAvatarClick();
 
@@ -739,6 +744,7 @@ function setupGlobalWindowHandlers() {
       bindProfileAvatarClick();
       loadMyStoryHighlights();
       loadMyStaffBadgeStatus();
+      loadMyPrivacySettings();
     } else if (tabName === 'admin') {
       initAdminMap();
       loadStaffVerificationAdminPanel();
