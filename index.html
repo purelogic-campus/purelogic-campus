@@ -119,18 +119,40 @@
     </div>
   </div>
 
-  <!-- Registrierungs-Modal -->
+  <!-- Registrierungs-Modal (Punkt 49: Studierende .ac.at & Nicht-Studierende mit normaler E-Mail) -->
   <div id="register-modal" class="hidden tab-content" role="dialog" aria-modal="true" aria-labelledby="register-modal-title" style="align-items: center; justify-content: center; position: absolute; top:0; left:0; width:100%; height:100%; background: rgba(9, 13, 22, 0.92); z-index: 250; padding: 20px;">
-    <div class="container-box" style="width: 100%; max-width: 440px; padding: 24px; border: 1px solid rgba(99, 102, 241, 0.4); box-shadow: 0 15px 35px rgba(0,0,0,0.8);">
+    <div class="container-box" style="width: 100%; max-width: 440px; max-height: 92vh; overflow-y: auto; padding: 24px; border: 1px solid rgba(99, 102, 241, 0.4); box-shadow: 0 15px 35px rgba(0,0,0,0.8);">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
         <h3 id="register-modal-title" style="font-size: 18px; font-weight: 900; color: var(--primary-text);">🎓 PURE LOGIC • Registrierung</h3>
         <button type="button" onclick="closeRegisterModal()" aria-label="Registrierung schließen" style="background: transparent; border: none; color: var(--text-muted); font-size: 16px; cursor: pointer;">✕</button>
       </div>
-      <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 14px;">Erstelle deinen verifizierten Studenten-Account mit deiner offiziellen Uni-Adresse.</p>
+      <p data-i18n="regSubtitleMulti" style="font-size: 11px; color: var(--text-muted); margin-bottom: 12px; line-height: 1.4;">Wähle deinen Konto-Typ: Verifizierter Studenten-Account (.ac.at) oder regulärer Community-Account mit normaler E-Mail-Adresse.</p>
+
+      <input type="hidden" id="reg-account-type" value="student">
+      <div style="font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;" data-i18n="regAccountTypeLabel">Konto-Typ wählen:</div>
+      <div class="reg-account-type-switch" role="group" aria-label="Konto-Typ wählen">
+        <button type="button" id="reg-type-student-btn" class="reg-type-btn active" data-account-type="student" aria-pressed="true" onclick="if(window.setRegistrationAccountType) window.setRegistrationAccountType('student')" data-i18n="regTypeStudentBtn">🎓 Studierende:r (.ac.at)</button>
+        <button type="button" id="reg-type-non-student-btn" class="reg-type-btn" data-account-type="non_student" aria-pressed="false" onclick="if(window.setRegistrationAccountType) window.setRegistrationAccountType('non_student')" data-i18n="regTypeNonStudentBtn">👤 Nicht-Studierende:r</button>
+      </div>
+      <div id="reg-non-student-hint" class="reg-non-student-hint hidden" data-i18n="regNonStudentHint">Du registrierst dich als Nicht-Studierende:r mit normaler E-Mail-Adresse. Studierende können dir jederzeit folgen.</div>
+
       <div id="reg-msg" class="msg-box hidden" role="status" aria-live="polite" style="margin-bottom: 10px;"></div>
       <label for="reg-fullname" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Dein Name:</label>
       <input type="text" id="reg-fullname" placeholder="Max Mustermann" autocomplete="name" style="margin-bottom: 10px;">
-      <label for="reg-email" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Offizielle Uni-E-Mail-Adresse (.ac.at):</label>
+
+      <div id="reg-university-wrap" style="margin-bottom: 10px;">
+        <label for="reg-university" style="font-size: 11px; font-weight: 600; color: var(--text-muted);" data-i18n="regUniversityLabel">Deine Hochschule:</label>
+        <select id="reg-university" style="margin-bottom: 0;">
+          <option value="Universität Wien">Universität Wien</option>
+          <option value="TU Wien">TU Wien</option>
+          <option value="Wirtschaftsuniversität Wien (WU)">WU Wien</option>
+          <option value="MedUni Wien">MedUni Wien</option>
+          <option value="boku">BOKU Wien</option>
+          <option value="FH Wien">FH Wien</option>
+        </select>
+      </div>
+
+      <label for="reg-email" id="reg-email-label" data-i18n="regEmailStudentLabel" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Offizielle Uni-E-Mail-Adresse (.ac.at):</label>
       <input type="email" id="reg-email" placeholder="name@uni.ac.at" autocomplete="email" style="margin-bottom: 10px;">
       <label for="reg-password" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Passwort (min. 8 Zeichen, 1 Zahl, 1 Sonderzeichen):</label>
       <div class="password-container" style="margin-bottom: 4px;">
@@ -307,7 +329,7 @@
         </div>
       </div>
 
-      <!-- Punkt 48: Direkte Seite für Punkte & Campus-Hub (ersetzt #points-dropdown-menu) -->
+      <!-- Punkt 48: Direkte Seite für Punkte & Campus-Hub -->
       <div id="tab-points" class="tab-content hidden" aria-label="Punkte und Campus-Hub">
         <div class="points-hub-shell">
           <div class="page-topbar container-box">
@@ -419,7 +441,7 @@
         </div>
       </div>
 
-      <!-- Punkt 48: Direkte Profil-Seite (ohne Header-Dropdown, mit direkter Navigation) -->
+      <!-- Punkt 48: Direkte Profil-Seite -->
       <div id="tab-profile" class="tab-content hidden">
         <div style="overflow-y: auto; flex: 1; padding: 4px; min-height: 0; height: 100%;">
           <div class="page-topbar container-box" style="margin-bottom: 12px; max-width: 600px;">
@@ -487,7 +509,7 @@
             <label for="profile-fullname" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Anzeigename:</label>
             <input type="text" id="profile-fullname" placeholder="z. B. John Doe">
 
-            <label for="profile-university" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Deine Universität:</label>
+            <label for="profile-university" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Deine Universität / Status:</label>
             <select id="profile-university">
               <option value="Universität Wien">Universität Wien</option>
               <option value="TU Wien">TU Wien</option>
@@ -495,6 +517,7 @@
               <option value="MedUni Wien">MedUni Wien</option>
               <option value="boku">BOKU Wien</option>
               <option value="FH Wien">FH Wien</option>
+              <option value="Community / Nicht-Studierend" data-i18n="uniCommunityLabel">Community / Nicht-Studierend</option>
             </select>
 
             <label for="profile-bio" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Bio / Über mich:</label>
@@ -902,6 +925,7 @@
 <script type="module" src="js/config.js?v=6"></script>
 <script type="module" src="js/state.js?v=6"></script>
 <script type="module" src="js/i18n.js?v=6"></script>
+<script type="module" src="js/features/account-type-i18n.js"></script>
 <script type="module" src="js/auth.js?v=6"></script>
 <script type="module" src="js/features/notifications.js?v=6"></script>
 <script type="module" src="js/features/staff-verification.js?v=6"></script>
@@ -996,6 +1020,7 @@
 
     if (typeof window.refreshFeedFeedbackLanguage === 'function') window.refreshFeedFeedbackLanguage();
     if (typeof window.refreshGdprExportLanguage === 'function') window.refreshGdprExportLanguage();
+    if (typeof window.refreshRegistrationAccountTypeUi === 'function') window.refreshRegistrationAccountTypeUi();
   };
 
   window.handleLanguageChange = function(lang) {

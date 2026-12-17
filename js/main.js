@@ -1,4 +1,4 @@
-// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34/35/36/38/39/40/41/42/43/45/48/61/62)
+// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34/35/36/38/39/40/41/42/43/45/48/49/61/62)
 import { _supabase } from './config.js';
 import { state } from './state.js';
 import { checkPasswordRecoveryFlow } from './auth.js';
@@ -25,6 +25,7 @@ import { openStreamerModerationDbModal, closeStreamerModerationDbModal, refreshS
 import { openUnbanAppealModal, closeUnbanAppealModal, flushPendingUnbanAppeals } from './features/live-unban-appeals.js';
 import { openStudyBuddyModal, closeStudyBuddyModal, refreshStudyBuddyData } from './features/study-buddy.js';
 import { openGdprExportModal, closeGdprExportModal } from './features/gdpr-export.js';
+import { getAccountTypeLabel } from './features/account-type-i18n.js';
 import { changeLanguage } from './i18n.js';
 
 const AVATAR_BUCKET = 'avatars';
@@ -196,7 +197,7 @@ window.runTestProfileIntegrityCheck = async function() {
   }
 
   const { data: users, error } = await safeAsyncAction(
-    () => _supabase.from('users').select('id, email, username, full_name, university, avatar_url, logic_score, is_verified_student'),
+    () => _supabase.from('users').select('id, email, username, full_name, university, avatar_url, logic_score, account_type, is_verified_student'),
     { fallbackValue: [], errorPrefix: 'Abfrage auf users fehlgeschlagen' }
   );
 
@@ -231,7 +232,7 @@ window.runTestProfileIntegrityCheck = async function() {
     else seenUsernames.add(userNorm);
 
     if (!u.full_name || !u.full_name.trim()) issues.push(`${label}: Vollständiger Name fehlt`);
-    if (!u.university || !u.university.trim()) issues.push(`${label}: Universität fehlt`);
+    if (!u.university || !u.university.trim()) issues.push(`${label}: Universität / Status fehlt`);
     if (typeof u.logic_score !== 'number' || Number.isNaN(u.logic_score)) issues.push(`${label}: logic_score ist ungültig oder leer`);
   }
 
@@ -410,10 +411,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   checkPasswordRecoveryFlow();
   bindProfileAvatarClick();
   initGlobalModalEscapeAndBackdropA11y();
+  window.refreshRegistrationAccountTypeUi?.();
 
   window.resetUser = async function() {
     await safeAsyncAction(() => _supabase.auth.signOut(), { silent: true });
     state.currentUserEmail = null;
+    state.accountType = 'student';
+    state.isVerifiedStudent = false;
     localStorage.clear();
     sessionStorage.clear();
     window.location.href = window.location.pathname;
@@ -446,7 +450,41 @@ document.addEventListener('DOMContentLoaded', async () => {
   }, 500);
 });
 
-window.openRegisterModal = function() { openAccessibleModalById('register-modal'); };
+window.setRegistrationAccountType = function(type) {
+  const isStudent = type !== 'non_student';
+  const hiddenInput = document.getElementById('reg-account-type');
+  const studentBtn = document.getElementById('reg-type-student-btn');
+  const nonStudentBtn = document.getElementById('reg-type-non-student-btn');
+  const hintEl = document.getElementById('reg-non-student-hint');
+  const uniWrap = document.getElementById('reg-university-wrap');
+  const emailLabel = document.getElementById('reg-email-label');
+  const emailInput = document.getElementById('reg-email');
+
+  if (hiddenInput) hiddenInput.value = isStudent ? 'student' : 'non_student';
+
+  if (studentBtn) {
+    studentBtn.classList.toggle('active', isStudent);
+    studentBtn.setAttribute('aria-pressed', String(isStudent));
+  }
+  if (nonStudentBtn) {
+    nonStudentBtn.classList.toggle('active', !isStudent);
+    nonStudentBtn.setAttribute('aria-pressed', String(!isStudent));
+  }
+  if (hintEl) hintEl.classList.toggle('hidden', isStudent);
+  if (uniWrap) uniWrap.classList.toggle('hidden', !isStudent);
+  if (emailLabel) emailLabel.textContent = getAccountTypeLabel(isStudent ? 'regEmailStudentLabel' : 'regEmailNonStudentLabel');
+  if (emailInput) emailInput.placeholder = isStudent ? 'name@uni.ac.at' : 'name@beispiel.at';
+};
+
+window.refreshRegistrationAccountTypeUi = function() {
+  const current = document.getElementById('reg-account-type')?.value || 'student';
+  window.setRegistrationAccountType(current);
+};
+
+window.openRegisterModal = function() {
+  window.refreshRegistrationAccountTypeUi();
+  openAccessibleModalById('register-modal');
+};
 window.closeRegisterModal = function() { closeAccessibleModalById('register-modal'); };
 
 window.toggleRegisterPasswordVisibility = function() {
@@ -461,14 +499,24 @@ window.submitRegistration = async function() {
   const fullNameInput = document.getElementById('reg-fullname');
   const emailInput = document.getElementById('reg-email');
   const passwordInput = document.getElementById('reg-password');
+  const accountTypeInput = document.getElementById('reg-account-type');
+  const universitySelect = document.getElementById('reg-university');
   if (!fullNameInput || !emailInput || !passwordInput) return;
 
   const fullName = fullNameInput.value.trim();
   const email = emailInput.value.trim();
   const password = passwordInput.value.trim();
+  const accountType = accountTypeInput?.value === 'non_student' ? 'non_student' : 'student';
+  const university = accountType === 'student'
+    ? (universitySelect?.value || 'Universität Wien')
+    : 'Community / Nicht-Studierend';
 
   if (!fullName || !email || !password) { showRegMsg('Bitte alle Felder ausfüllen.', 'error'); return; }
-  if (!email.toLowerCase().endsWith('.ac.at')) { showRegMsg('Registrierung nur mit offizieller Universitäts-E-Mail-Adresse (.ac.at) möglich!', 'error'); return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showRegMsg('Bitte gib eine gültige E-Mail-Adresse ein.', 'error'); return; }
+  if (accountType === 'student' && !email.toLowerCase().endsWith('.ac.at')) {
+    showRegMsg('Für einen Studenten-Account ist eine offizielle Universitäts-E-Mail-Adresse (.ac.at) erforderlich!', 'error');
+    return;
+  }
 
   const missingCriteria = [];
   if (password.length < 8) missingCriteria.push('mindestens 8 Zeichen');
@@ -483,9 +531,22 @@ window.submitRegistration = async function() {
   }
 
   try {
-    const { error } = await _supabase.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
+    const { error } = await _supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          full_name: fullName,
+          account_type: accountType,
+          university
+        }
+      }
+    });
     if (error) throw error;
-    showRegMsg('Registrierung erfolgreich! Bitte bestätige deine E-Mail-Adresse im Postfach.', 'success');
+    const msg = accountType === 'student'
+      ? 'Studenten-Account erstellt! Bitte bestätige deine .ac.at-E-Mail-Adresse im Postfach.'
+      : 'Community-Account erstellt! Bitte bestätige deine E-Mail-Adresse im Postfach.';
+    showRegMsg(msg, 'success');
     setTimeout(() => closeRegisterModal(), 3000);
   } catch (err) {
     showRegMsg('Registrierungs-Fehler: ' + err.message, 'error');
@@ -562,7 +623,10 @@ async function initMainAppSession() {
     const scoreBadge = document.getElementById('score');
     if (scoreBadge) scoreBadge.textContent = `${userData.logic_score || 0} P`;
     syncPointsPageSummary(userData.logic_score || 0);
-    state.isVerifiedStudent = userData.is_verified_student || false;
+
+    const isStudent = Boolean(userData.is_verified_student && userData.account_type !== 'non_student');
+    state.isVerifiedStudent = isStudent;
+    state.accountType = isStudent ? 'student' : 'non_student';
     if (isMasterAdmin || userData.is_admin || userData.role === 'admin') isMasterAdmin = true;
 
     const userHandleInput = document.getElementById('profile-username');
@@ -583,13 +647,17 @@ async function initMainAppSession() {
     if (headerAvatarPreview && userData.avatar_url) headerAvatarPreview.src = userData.avatar_url;
     if (displayNameDisplay) displayNameDisplay.textContent = userData.full_name || 'Dein Name';
     if (handleDisplay) handleDisplay.textContent = '@' + (userData.username || 'benutzername');
-    if (uniSelect && userData.university) uniSelect.value = userData.university;
+    if (uniSelect) {
+      uniSelect.value = userData.university || (isStudent ? 'Universität Wien' : 'Community / Nicht-Studierend');
+    }
 
     const badgeContainer = document.getElementById('verified-student-badge-container');
     if (badgeContainer) {
-      badgeContainer.innerHTML = userData.is_verified_student
-        ? `<span style="display: inline-block; background: rgba(16, 185, 129, 0.2); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.4); padding: 2px 8px; border-radius: 20px; font-size: 10px; font-weight: 800; margin-top: 2px;">🎓 Verified Student (.ac.at)</span>`
-        : '';
+      badgeContainer.innerHTML = '';
+      const badgeEl = document.createElement('span');
+      badgeEl.className = `account-type-badge ${isStudent ? 'account-type-badge--student' : 'account-type-badge--community'}`;
+      badgeEl.textContent = getAccountTypeLabel(isStudent ? 'badgeVerifiedStudent' : 'badgeNonStudent');
+      badgeContainer.appendChild(badgeEl);
     }
   }
 

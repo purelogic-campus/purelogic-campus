@@ -1033,3 +1033,15 @@ body.theme-light .gdpr-modal-overlay, body.light-mode .gdpr-modal-overlay { back
 .gdpr-download-btn { margin-top: 0; padding: 10px 12px; font-size: 12px; }
 .gdpr-privacy-note { font-size: 10px; color: var(--text-muted); line-height: 1.4; margin: 0; }
 @media (max-width: 520px) { .gdpr-download-actions { grid-template-columns: 1fr; } .gdpr-modal-overlay { padding: 8px; } .gdpr-modal-shell { padding: 12px; } }
+
+/* Punkt 49: Registrierung für Nicht-Studierende & Konto-Typ-Badges */
+.reg-account-type-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--surface-subtle); border: 1px solid var(--border); padding: 4px; border-radius: 12px; margin-bottom: 10px; }
+.reg-type-btn { border: none; background: transparent; color: var(--text-muted); font-size: 11px; font-weight: 800; padding: 8px 10px; border-radius: 9px; cursor: pointer; transition: background 0.15s ease, color 0.15s ease; text-align: center; }
+.reg-type-btn:hover { color: var(--text); }
+.reg-type-btn.active { background: var(--primary); color: #ffffff; }
+.reg-non-student-hint { background: rgba(99, 102, 241, 0.12); border: 1px solid rgba(99, 102, 241, 0.35); color: var(--text); border-radius: 10px; padding: 8px 10px; font-size: 11px; line-height: 1.4; margin-bottom: 10px; }
+.account-type-badge { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; font-size: 10px; font-weight: 800; padding: 2px 8px; line-height: 1.25; white-space: nowrap; margin-top: 2px; }
+.account-type-badge--compact { padding: 2px 7px; font-size: 9.5px; margin-top: 0; }
+.account-type-badge--student { background: rgba(16, 185, 129, 0.18); border: 1px solid rgba(16, 185, 129, 0.45); color: var(--success); }
+.account-type-badge--community { background: rgba(99, 102, 241, 0.18); border: 1px solid rgba(99, 102, 241, 0.45); color: var(--primary-text); }
+.account-type-badge--community-overlay { background: rgba(99, 102, 241, 0.38); border: 1px solid rgba(165, 180, 252, 0.7); color: #e0e7ff; backdrop-filter: blur(6px); }

@@ -1,4 +1,4 @@
-// js/features/feed.js - Vollständiges Campus-Feed & Medien Modul mit Engagement-Scoring, Hashtag-Suche, Offline-Fallback, Tastatur-A11y, Staff-Badge (Punkt 35), Inhalts-Meldung (Punkt 36), QR-Visitenkarte (Punkt 38), View-Tracking (Punkt 43), Feed-Feedback-Widget (Punkt 45) & direktem Folgen-Button (Punkt 47)
+// js/features/feed.js - Vollständiges Campus-Feed & Medien Modul mit Engagement-Scoring, Hashtag-Suche, Offline-Fallback, Tastatur-A11y, Staff-Badge (Punkt 35), Inhalts-Meldung (Punkt 36), QR-Visitenkarte (Punkt 38), View-Tracking (Punkt 43), Feed-Feedback-Widget (Punkt 45), direktem Folgen-Button (Punkt 47) & Nicht-Studierenden-Status (Punkt 49)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
@@ -7,6 +7,7 @@ import { sendInteractionPush } from './notifications.js';
 import { renderOfflineBanner, isNetworkError } from '../network.js';
 import { loadPublicStoryHighlights } from './story-highlights.js';
 import { appendFeedFeedbackWidget } from './feed-feedback.js';
+import { getAccountTypeLabel } from './account-type-i18n.js';
 import {
   prefetchStaffBadges,
   renderStaffBadgeHtml,
@@ -83,7 +84,7 @@ export async function fetchMyFollowingSet() {
     const { data: follows, error } = await _supabase
       .from('follows')
       .select('following_email')
-      .eq('follower_email', state.currentUserEmail);
+      .ilike('follower_email', state.currentUserEmail);
 
     if (!error && Array.isArray(follows)) {
       follows.forEach((f) => {
@@ -132,11 +133,11 @@ export async function refreshMyFollowerStats() {
       _supabase
         .from('follows')
         .select('*', { count: 'exact', head: true })
-        .eq('following_email', state.currentUserEmail),
+        .ilike('following_email', state.currentUserEmail),
       _supabase
         .from('follows')
         .select('*', { count: 'exact', head: true })
-        .eq('follower_email', state.currentUserEmail)
+        .ilike('follower_email', state.currentUserEmail)
     ]);
 
     statsEl.textContent = `${followersCount || 0} Follower • ${followingCount || 0} Gefolgt`;
@@ -1056,18 +1057,20 @@ async function renderFeedPostsList(feedContainer, postsList, options = {}) {
 
     let authorName = authorEmail.split('@')[0];
     let authorAvatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
+    let isAuthorNonStudent = !normalizedAuthorEmail.endsWith('.ac.at');
 
     if (!isOfflineFallback && isDeviceOnline()) {
       try {
         const { data: userData } = await _supabase
           .from('users')
-          .select('full_name, avatar_url')
+          .select('full_name, avatar_url, account_type, is_verified_student')
           .eq('email', authorEmail)
           .single();
 
         if (userData) {
           if (userData.full_name) authorName = userData.full_name;
           if (userData.avatar_url) authorAvatar = userData.avatar_url;
+          isAuthorNonStudent = !(userData.is_verified_student && userData.account_type !== 'non_student');
         }
       } catch (_e) {}
     }
@@ -1075,6 +1078,10 @@ async function renderFeedPostsList(feedContainer, postsList, options = {}) {
     const safeAuthorName = escapeHtmlText(authorName);
     const safeAuthorNameAttr = escapeHtmlAttr(authorName);
     const staffBadgeHtml = renderStaffBadgeHtml(authorEmail, { compact: true, clickable: true });
+    const communityBadgeHtml = isAuthorNonStudent
+      ? `<span class="account-type-badge account-type-badge--compact account-type-badge--community-overlay">${escapeHtmlText(getAccountTypeLabel('badgeNonStudent'))}</span>`
+      : '';
+
     const isOwnPost = Boolean(
       state.currentUserEmail &&
       state.currentUserEmail.trim().toLowerCase() === normalizedAuthorEmail
@@ -1102,6 +1109,7 @@ async function renderFeedPostsList(feedContainer, postsList, options = {}) {
             <img src="${authorAvatar}" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--primary); display: block;" alt="Avatar von ${safeAuthorName}">
             <span style="font-size: 13px; font-weight: 800; color: #fff;">@${safeAuthorName}</span>
           </button>
+          ${communityBadgeHtml}
           ${staffBadgeHtml}
           ${followBtnHtml}
         </div>
@@ -1192,14 +1200,14 @@ export async function loadCampusFeed(filter = 'foryou') {
       const { data: follows, error: followErr } = await _supabase
         .from('follows')
         .select('following_email')
-        .eq('follower_email', state.currentUserEmail);
+        .ilike('follower_email', state.currentUserEmail);
 
       if (followErr) throw followErr;
 
-      const followingEmails = follows ? follows.map(f => f.following_email) : [];
+      const followingEmails = follows ? follows.map(f => f.following_email).filter(Boolean) : [];
       followingEmails.push(state.currentUserEmail);
 
-      query = query.in('author_email', followingEmails);
+      query = query.in('author_email', followingEmails).order('created_at', { ascending: false }).limit(50);
     } else if (filter === 'discover') {
       query = query.order('created_at', { ascending: false }).limit(20);
     } else {
@@ -1372,7 +1380,7 @@ function renderPublicQrCardButton(parentNode, targetEmail) {
 }
 
 /**
- * Öffnet ein öffentliches Nutzerprofil
+ * Öffnet ein öffentliches Nutzerprofil (unterstützt Studierende & Nicht-Studierende inkl. Follow-Recht)
  */
 window.openPublicProfile = async function(email) {
   if (!email) return;
@@ -1433,8 +1441,8 @@ window.openPublicProfile = async function(email) {
         const { data: existingFollow } = await _supabase
           .from('follows')
           .select('id')
-          .eq('follower_email', state.currentUserEmail)
-          .eq('following_email', email)
+          .ilike('follower_email', state.currentUserEmail)
+          .ilike('following_email', email)
           .maybeSingle();
         isFollowing = !!existingFollow;
       }
@@ -1456,10 +1464,12 @@ window.openPublicProfile = async function(email) {
 
     if (userData) {
       cacheStaffMeta(email, userData);
+      const isStudent = Boolean(userData.is_verified_student && userData.account_type !== 'non_student');
+
       if (avatar) avatar.src = userData.avatar_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
       if (fullname) fullname.textContent = userData.full_name || email.split('@')[0];
       if (handle) handle.textContent = '@' + (userData.username || email.split('@')[0]);
-      if (uni) uni.textContent = userData.university || 'Universität Wien';
+      if (uni) uni.textContent = isStudent ? (userData.university || 'Universität Wien') : (userData.university || getAccountTypeLabel('uniCommunityLabel'));
       if (score) score.textContent = `${userData.logic_score || 0} P`;
       if (bio) bio.textContent = userData.bio || 'Keine Bio hinterlegt.';
 
@@ -1469,9 +1479,9 @@ window.openPublicProfile = async function(email) {
       }
 
       if (badgeContainer) {
-        badgeContainer.innerHTML = userData.is_verified_student
-          ? '<span style="display: inline-block; background: rgba(16, 185, 129, 0.2); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.4); padding: 2px 8px; border-radius: 20px; font-size: 10px; font-weight: 800; margin-top: 2px;">🎓 Verified Student (.ac.at)</span>'
-          : '';
+        badgeContainer.innerHTML = isStudent
+          ? `<span class="account-type-badge account-type-badge--student">${escapeHtmlText(getAccountTypeLabel('badgeVerifiedStudent'))}</span>`
+          : `<span class="account-type-badge account-type-badge--community">${escapeHtmlText(getAccountTypeLabel('badgeNonStudent'))}</span>`;
       }
 
       if (pubStaffContainer) {
@@ -1525,7 +1535,7 @@ window.openPublicProfile = async function(email) {
 };
 
 /**
- * Direkter Inline-Follow-Toggle für Beiträge, Live-Streams & Profile (ohne Suchen & ohne Seiten-Sprung)
+ * Direkter Inline-Follow-Toggle für Beiträge, Live-Streams & Profile (Studierende dürfen auch Nicht-Studierenden folgen)
  */
 window.handleInlineFollowToggle = async function(targetEmail, triggerButton = null, options = {}) {
   const cleanTarget = String(targetEmail || '').trim();
@@ -1555,7 +1565,7 @@ window.handleInlineFollowToggle = async function(targetEmail, triggerButton = nu
     const { data: existing, error: selErr } = await _supabase
       .from('follows')
       .select('id')
-      .eq('follower_email', state.currentUserEmail)
+      .ilike('follower_email', state.currentUserEmail)
       .ilike('following_email', cleanTarget)
       .maybeSingle();
 
@@ -1567,7 +1577,7 @@ window.handleInlineFollowToggle = async function(targetEmail, triggerButton = nu
       const { error: delErr } = await _supabase
         .from('follows')
         .delete()
-        .eq('follower_email', state.currentUserEmail)
+        .ilike('follower_email', state.currentUserEmail)
         .ilike('following_email', cleanTarget);
 
       if (delErr) throw delErr;

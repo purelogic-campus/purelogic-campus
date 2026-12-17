@@ -1,11 +1,60 @@
--- Tabelle für verifizierte Campus-Nutzer
+-- Tabelle für verifizierte Campus-Nutzer & Community-Mitglieder (Nicht-Studierende)
 CREATE TABLE IF NOT EXISTS users (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   email TEXT UNIQUE NOT NULL,
-  university TEXT NOT NULL,
+  username TEXT,
+  full_name TEXT,
+  avatar_url TEXT,
+  bio TEXT,
+  university TEXT NOT NULL DEFAULT 'Universität Wien',
+  account_type TEXT NOT NULL DEFAULT 'student',
+  is_verified_student BOOLEAN NOT NULL DEFAULT false,
   logic_score INT DEFAULT 0,
   is_admin BOOLEAN DEFAULT false,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS username TEXT;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS full_name TEXT;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS avatar_url TEXT;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS bio TEXT;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS account_type TEXT NOT NULL DEFAULT 'student';
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS is_verified_student BOOLEAN NOT NULL DEFAULT false;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'users_account_type_check') THEN
+    ALTER TABLE public.users ADD CONSTRAINT users_account_type_check CHECK (account_type IN ('student', 'non_student'));
+  END IF;
+END $$;
+
+CREATE INDEX IF NOT EXISTS idx_users_account_type ON public.users (account_type, is_verified_student);
+
+-- Tabelle für Follow-Beziehungen (Studierende dürfen auch Nicht-Studierenden folgen)
+CREATE TABLE IF NOT EXISTS public.follows (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  follower_email TEXT NOT NULL,
+  following_email TEXT NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  UNIQUE (follower_email, following_email)
+);
+
+CREATE INDEX IF NOT EXISTS idx_follows_follower ON public.follows (LOWER(follower_email));
+CREATE INDEX IF NOT EXISTS idx_follows_following ON public.follows (LOWER(following_email));
+
+ALTER TABLE public.follows ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "follows_select" ON public.follows;
+CREATE POLICY "follows_select" ON public.follows FOR SELECT TO authenticated USING (true);
+
+DROP POLICY IF EXISTS "follows_insert" ON public.follows;
+CREATE POLICY "follows_insert" ON public.follows FOR INSERT TO authenticated WITH CHECK (
+  LOWER(follower_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+);
+
+DROP POLICY IF EXISTS "follows_delete" ON public.follows;
+CREATE POLICY "follows_delete" ON public.follows FOR DELETE TO authenticated USING (
+  LOWER(follower_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
 );
 
 -- Tabelle für Live-Treffen (Auto-Cleanup nach max 3 Std)
@@ -18,13 +67,36 @@ CREATE TABLE IF NOT EXISTS live_events (
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
--- Automatischer Trigger, der bei Registrierung einen User-Datensatz anlegt
+-- Automatischer Trigger, der bei Registrierung einen User-Datensatz anlegt (Studierende .ac.at & Nicht-Studierende)
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
+DECLARE
+  v_is_ac_at BOOLEAN;
+  v_meta_type TEXT;
+  v_is_student BOOLEAN;
+  v_account_type TEXT;
+  v_uni TEXT;
+  v_full_name TEXT;
+  v_username TEXT;
 BEGIN
-  INSERT INTO public.users (email, university)
-  VALUES (NEW.email, 'Universität Wien')
-  ON CONFLICT (email) DO NOTHING;
+  v_is_ac_at := LOWER(COALESCE(NEW.email, '')) LIKE '%.ac.at';
+  v_meta_type := LOWER(COALESCE(NEW.raw_user_meta_data ->> 'account_type', ''));
+  v_is_student := (v_is_ac_at AND v_meta_type <> 'non_student');
+  v_account_type := CASE WHEN v_is_student THEN 'student' ELSE 'non_student' END;
+  v_uni := CASE
+    WHEN v_is_student THEN COALESCE(NULLIF(TRIM(NEW.raw_user_meta_data ->> 'university'), ''), 'Universität Wien')
+    ELSE 'Community / Nicht-Studierend'
+  END;
+  v_full_name := COALESCE(NULLIF(TRIM(NEW.raw_user_meta_data ->> 'full_name'), ''), split_part(NEW.email, '@', 1));
+  v_username := COALESCE(NULLIF(TRIM(NEW.raw_user_meta_data ->> 'username'), ''), split_part(NEW.email, '@', 1));
+
+  INSERT INTO public.users (email, username, full_name, university, account_type, is_verified_student)
+  VALUES (NEW.email, v_username, v_full_name, v_uni, v_account_type, v_is_student)
+  ON CONFLICT (email) DO UPDATE SET
+    full_name = COALESCE(NULLIF(public.users.full_name, ''), EXCLUDED.full_name),
+    account_type = EXCLUDED.account_type,
+    is_verified_student = EXCLUDED.is_verified_student;
+
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
