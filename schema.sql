@@ -845,3 +845,36 @@ CREATE POLICY "live_stream_unban_appeals_delete" ON public.live_stream_unban_app
   OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
   OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
 );
+
+-- ============================================================================
+-- Punkt 45: Feedback-Widget am Ende des Feeds
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.feed_feedback (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_email TEXT NOT NULL,
+  feed_filter TEXT NOT NULL DEFAULT 'foryou',
+  rating INT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  topics TEXT[] NOT NULL DEFAULT '{}'::TEXT[],
+  comment TEXT NOT NULL DEFAULT '',
+  search_query TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_feed_feedback_user_email ON public.feed_feedback (LOWER(user_email), created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_feed_feedback_created_at ON public.feed_feedback (created_at DESC);
+
+ALTER TABLE public.feed_feedback ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "feed_feedback_insert" ON public.feed_feedback;
+CREATE POLICY "feed_feedback_insert" ON public.feed_feedback FOR INSERT TO authenticated WITH CHECK (
+  LOWER(user_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+);
+
+DROP POLICY IF EXISTS "feed_feedback_select" ON public.feed_feedback;
+CREATE POLICY "feed_feedback_select" ON public.feed_feedback FOR SELECT TO authenticated USING (
+  LOWER(user_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) = 'office@pure-logic.at'
+  OR LOWER(COALESCE(auth.jwt() ->> 'email', '')) LIKE '%admin%'
+  OR EXISTS (SELECT 1 FROM public.users u WHERE LOWER(u.email) = LOWER(COALESCE(auth.jwt() ->> 'email', '')) AND u.is_admin = true)
+);

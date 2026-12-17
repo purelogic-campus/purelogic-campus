@@ -1,8 +1,8 @@
 # 🗺️ PROJEKT_MAP.md — PURE LOGIC • GenZ Campus
 
-**Stand:** Vollständiger Abgleich mit der aktuellen Codebasis & Master-To-Do-Liste (**PURE LOGIC v2.2** • Map-Stand 3.1)  
+**Stand:** Vollständiger Abgleich mit der aktuellen Codebasis & Master-To-Do-Liste (**PURE LOGIC v2.2** • Map-Stand 3.2)  
 **Plattform:** Progressive Web App (PWA) • Vanilla ES-Module (HTML5 / CSS3 / JavaScript) + Supabase (Auth, PostgreSQL, Storage, Realtime, Edge Functions / `pg_net`) + WebRTC  
-**Gesamtstatus To-Do-Liste:** **58 / 63 Punkte erledigt (✅)** • **5 Punkte offen (❌)**
+**Gesamtstatus To-Do-Liste:** **59 / 63 Punkte erledigt (✅)** • **4 Punkte offen (❌)**
 
 ---
 
@@ -12,9 +12,9 @@
 
 ### Technische Hauptkomponenten
 - **App-Shell & Styling:** `index.html`, `style.css` (4 Themes: `dark`, `light-dark`, `soft-light`, `light`)
-- **PWA & Offline-Layer:** `manifest.json`, `sw.js` (Cache `pure-logic-v2.2.2`), `js/network.js`
+- **PWA & Offline-Layer:** `manifest.json`, `sw.js` (Cache `pure-logic-v2.2.3`), `js/network.js`
 - **Core-Logik (`js/`):** `config.js`, `state.js`, `i18n.js`, `auth.js`, `network.js`, `main.js`
-- **Feature-Module (`js/features/`):** 37 spezialisierte ES-Module für Feed, Creator-Statistiken, Story-Highlights, QR-Visitenkarte, Job- & Praktikumsbörse, Uni-Mensa-Speisepläne, Lernpartner-Matching (Study Buddy Finder), Hochschul-Mitarbeiter-Verifizierung, Moderations-Log & Melde-System, Live-Streaming, Audio-Only / Podcast-Räume, Live-Moderation, Live-Sanktionen (Timeout/Mute/Ban), durchsuchbare Streamer-Moderationsdatenbank, Entbannungsanträge mit Fallnummer, automatische Streamer-Mail-Benachrichtigung, Creator-Vergütung, Chats, Gruppen, Umfragen, Kalender, Profil, Gamification und Campus-Tools
+- **Feature-Module (`js/features/`):** 39 spezialisierte ES-Module für Feed, Feed-Feedback-Widget (inkl. 10-Sprachen-i18n), Creator-Statistiken, Story-Highlights, QR-Visitenkarte, Job- & Praktikumsbörse, Uni-Mensa-Speisepläne, Lernpartner-Matching (Study Buddy Finder), Hochschul-Mitarbeiter-Verifizierung, Moderations-Log & Melde-System, Live-Streaming, Audio-Only / Podcast-Räume, Live-Moderation, Live-Sanktionen (Timeout/Mute/Ban), durchsuchbare Streamer-Moderationsdatenbank, Entbannungsanträge mit Fallnummer, automatische Streamer-Mail-Benachrichtigung, Creator-Vergütung, Chats, Gruppen, Umfragen, Kalender, Profil, Gamification und Campus-Tools
 - **Datenbank, Edge Functions & Tooling:** `schema.sql`, `supabase/functions/send-moderation-email/index.ts` (optionales Edge-Function-Relay), `setup-test-accounts.js`
 - **Assets (`icons/`):** 2 PWA-App-Icons (`icon-192.png`, `icon-512.png`) und 10 Länderflaggen (`bks`, `de`, `en`, `es`, `fr`, `hu`, `it`, `pl`, `tr`, `uk`)
 - **Externe Bibliotheken (CDN in `index.html`):**
@@ -28,11 +28,11 @@
 
 ```text
 /
-├── index.html                      # App-Shell, Header, Auth-Gate, Tabs (inkl. #tab-live 🎙️ Podcast, #tab-points & #tab-profile), Modals (inkl. #content-report-modal), Admin (#admin-moderation-log-section) & Bug-Report-Flow
-├── style.css                       # Globales Design-System, 4 Themes, Responsive-Grid, #tab-points/.page-topbar, .inline-follow-btn, .creator-stats-*, .podcast-*, .mod-*/.admin-mod-panel, .moddb-*, .appeal-*, .study-buddy-*/.sb-* & A11y
+├── index.html                      # App-Shell, Header, Auth-Gate, Tabs (inkl. #tab-live 🎙️ Podcast, #tab-points & #tab-profile), Modals (inkl. #content-report-modal), Einbindung aller Module (inkl. feed-feedback.js), Admin (#admin-moderation-log-section) & Bug-Report-Flow
+├── style.css                       # Globales Design-System, 4 Themes, Responsive-Grid, #tab-points/.page-topbar, .inline-follow-btn, .creator-stats-*, .podcast-*, .mod-*/.admin-mod-panel, .moddb-*, .appeal-*, .study-buddy-*/.sb-*, .feed-feedback-* & A11y
 ├── manifest.json                   # PWA-Konfiguration (Standalone, Portrait, Icons)
-├── sw.js                           # Service Worker (pure-logic-v2.2.2: Pre-Cache inkl. Flaggen, creator-analytics.js, podcast-room.js, podcast-i18n.js, moderation-i18n.js, moderation-log.js?v=6, live-moderation-mail.js, live-moderation-i18n.js, live-moderation-history.js, live-unban-appeals.js, live-sanctions.js, study-buddy-i18n.js & study-buddy.js, Network-First, Offline-Fallback)
-├── schema.sql                      # Datenbankschema (users, live_events, moderation_reports/logs, campus_jobs, campus_job_bookmarks, mensa_menus, mensa_menu_votes, study_buddy_profiles, study_buddy_matches, creator_view_events, live_streams, live_podcast_speakers, live_stream_moderations, live_stream_unban_appeals, moderation_mail_settings, streamer_moderation_email_notifications, pg_net-Mail-Trigger, Auth-Trigger)
+├── sw.js                           # Service Worker (pure-logic-v2.2.3: Pre-Cache inkl. Flaggen, creator-analytics.js, podcast-room.js, podcast-i18n.js, moderation-i18n.js, moderation-log.js?v=6, live-moderation-mail.js, live-moderation-i18n.js, live-moderation-history.js, live-unban-appeals.js, live-sanctions.js, feed-feedback-i18n.js, feed-feedback.js, study-buddy-i18n.js & study-buddy.js, Network-First, Offline-Fallback)
+├── schema.sql                      # Datenbankschema (users, live_events, moderation_reports/logs, campus_jobs, campus_job_bookmarks, mensa_menus, mensa_menu_votes, study_buddy_profiles, study_buddy_matches, creator_view_events, feed_feedback, live_streams, live_podcast_speakers, live_stream_moderations, live_stream_unban_appeals, moderation_mail_settings, streamer_moderation_email_notifications, pg_net-Mail-Trigger, Auth-Trigger)
 ├── setup-test-accounts.js          # Admin-Seed-Skript für 8 Test-Accounts, Altlasten-Cleanup & DB-Integrität
 ├── PROJEKT_MAP.md                  # Projektübersicht & Architektur-Dokumentation
 ├── supabase/
@@ -59,7 +59,7 @@
     ├── i18n.js                     # Übersetzungen für 10 Sprachen & DOM-Übersetzungshelfer
     ├── auth.js                     # Login, .ac.at-Signup, Passwort-Recovery, Logout, initMainApp
     ├── network.js                  # Online/Offline-Monitor, Banner, Fallback-Box & safeAsyncAction
-    ├── main.js                     # Bootstrap, PWA-Install, Tab-Navigation (inkl. #tab-points), A11y-Modals (inkl. #content-report-modal, #streamer-moderation-db-modal, #unban-appeal-modal & #study-buddy-modal), Reconnect-Sync, Deep-Links, Admin & Profil
+    ├── main.js                     # Bootstrap, PWA-Install, Tab-Navigation (inkl. #tab-points), A11y-Modals (inkl. #content-report-modal, #streamer-moderation-db-modal, #unban-appeal-modal & #study-buddy-modal), Reconnect-Sync (inkl. flushPendingUnbanAppeals(), flushPendingFeedFeedback() & refreshStudyBuddyData()), Deep-Links, Admin & Profil
     └── features/
         ├── avatarUpload.js         # Profilbild-Upload vom Gerät (Bucket 'avatars' + Data-URL-Fallback)
         ├── board.js                # Schwarzes Brett & Campus-Marktplatz (Offline-Cache, DM-Sprung & Staff-Badge)
@@ -68,7 +68,9 @@
         ├── creator-rewards.js      # Creator-Studio, Partner-Level, Meilensteine, Prämien-Shop & Cheers
         ├── crush.js                # Anonymes Crush-Radar, Match-Check & Blind-Date-Hinweise
         ├── dm.js                   # Direktnachrichten (Konversationsliste, Lesebestätigung, Smileys, 5 Bilder, Staff-Badge)
-        ├── feed.js                 # Media-Feed (For You, Discover, Following, Hashtag-Suche, Likes, Kommentare, Melde-Buttons 🚩, View-Events, direkter Folgen-Button, Staff-Badge & QR-Link)
+        ├── feed.js                 # Media-Feed (For You, Discover, Following, Hashtag-Suche, Likes, Kommentare, Melde-Buttons 🚩, View-Events, direkter Folgen-Button, Staff-Badge, QR-Link & Feedback-Widget am Feed-Ende)
+        ├── feed-feedback.js        # Feedback-Widget am Ende des Feeds (1–5 Bewertung, Themen-Chips, optionaler Kommentar mit Moderations-Check, Offline-Queue & Sync) (Punkt 45)
+        ├── feed-feedback-i18n.js   # 10-Sprachen-Übersetzungen für das Feed-Feedback-Widget (feedFb*-Keys)
         ├── global-chat.js          # Campus-Chat nach Hochschulen & Kanälen (Smileys, 5 Bilder, Offline-Cache, Staff-Badge)
         ├── group-chats.js          # Vorlesungs- & Studiengang-Gruppenchats (Suche, Join/Leave, Realtime, Staff-Badge)
         ├── jobs.js                 # Job- & Praktikumsbörse (Typ-/Modell-/Uni-Filter, Merkliste, Inserate, DM/Mail/Link, Offline-Cache)
@@ -95,17 +97,17 @@
         ├── quiz.js                 # Tägliches Campus-Quiz (15s-Timer, +25 P, Offline-Hinweis)
         ├── ranking.js              # Wiener Uni-Duell (Pro-Kopf) & Top 100 Wall of Fame (mit Offline-Cache & Staff-Badge)
         ├── staff-verification.js   # Verifizierungs-Badge-System für offizielle Hochschul-Mitarbeiter (Antrag, Admin-Prüfung, Badge-Renderer)
-        ├── story-highlights.js     # Story-Highlight-Ringe, Builder (Upload & Post-Auswahl) & Vollbild-Viewer
+        ├── story-highlights.js     # Story-Highlights im Profil (story_highlights, story_highlight_items), Builder & Vollbild-Viewer
         ├── study-buddy.js          # Lernpartner-Matching-Modul (Study Buddy Finder: Lernprofil, 0–100%-Match-Algorithmus, Filter, Anfragen/Annehmen/Ablehnen, DM-Sprung, Staff-Badges & Offline-Cache) (Punkt 41)
         └── study-buddy-i18n.js     # 10-Sprachen-Übersetzungen für den Study Buddy Finder (studyBuddy*-Keys)
 3. Detaillierte Modul- & Datei-Referenz
 3.1 Root-Dateien, PWA-Layer & Edge Functions
 Datei	Verantwortung & zentrale Funktionen
-index.html	Definiert Header, Auth-Gate, Registrierungs-Modal, Haupt-Tabs (inkl. tab-feed mit Study-Buddy-Button, tab-live, tab-points mit Study-Buddy-, Straf-DB- & Entbannungsantrags-Kacheln, tab-profile, tab-admin), #more-points-modal, Melde-Modal, Einbindung aller Feature-Module inkl. live-unban-appeals.js & study-buddy.js sowie Bug-Report-Flow.
-style.css	CSS-Custom-Properties für alle 4 Themes (dark, light-dark, soft-light, light), Barrierefreiheit, Desktop-Sidebar-Grid, Responsive Modals, .moddb-*, .appeal-*, .study-buddy-* / .sb-* (Study Buddy Finder), Kalender-Grid, Offline-Banner & Match-Mittwoch-Animationen.
+index.html	Definiert Header, Auth-Gate, Registrierungs-Modal, Haupt-Tabs (inkl. tab-feed mit Study-Buddy-Button, tab-live, tab-points mit Study-Buddy-, Straf-DB- & Entbannungsantrags-Kacheln, tab-profile, tab-admin), #more-points-modal, Melde-Modal, Einbindung aller Feature-Module inkl. feed-feedback.js, live-unban-appeals.js & study-buddy.js sowie Bug-Report-Flow.
+style.css	CSS-Custom-Properties für alle 4 Themes (dark, light-dark, soft-light, light), Barrierefreiheit, Desktop-Sidebar-Grid, Responsive Modals, .moddb-*, .appeal-*, .study-buddy-* / .sb-* (Study Buddy Finder), .feed-feedback-* (Feed-Feedback-Widget), Kalender-Grid, Offline-Banner & Match-Mittwoch-Animationen.
 manifest.json	PWA-Manifest für iOS/Android (PURE LOGIC • GenZ Campus, display: "standalone", orientation: "portrait", start_url: "/purelogic-campus/index.html", Icons 192x192 & 512x512).
-sw.js	Service Worker (pure-logic-v2.2.2): Pre-Caching aller statischen Assets, 10 SVG-Flaggen und aller 37 Feature-Module inkl. live-unban-appeals.js, study-buddy-i18n.js & study-buddy.js; Network-First-Strategie mit Cache- & Offline-Fallback.
-schema.sql	PostgreSQL-Grundstruktur für users, live_events, moderation_reports, moderation_logs, campus_jobs, campus_job_bookmarks, mensa_menus, mensa_menu_votes, study_buddy_profiles, study_buddy_matches, creator_view_events, live_streams, live_podcast_speakers, live_stream_moderations, live_stream_unban_appeals, moderation_mail_settings & streamer_moderation_email_notifications inkl. Indizes, RLS-Policies & Triggern.
+sw.js	Service Worker (pure-logic-v2.2.3): Pre-Caching aller statischen Assets, 10 SVG-Flaggen und aller 39 Feature-Module inkl. feed-feedback-i18n.js, feed-feedback.js, live-unban-appeals.js, study-buddy-i18n.js & study-buddy.js; Network-First-Strategie mit Cache- & Offline-Fallback.
+schema.sql	PostgreSQL-Grundstruktur für users, live_events, moderation_reports, moderation_logs, campus_jobs, campus_job_bookmarks, mensa_menus, mensa_menu_votes, study_buddy_profiles, study_buddy_matches, creator_view_events, feed_feedback, live_streams, live_podcast_speakers, live_stream_moderations, live_stream_unban_appeals, moderation_mail_settings & streamer_moderation_email_notifications inkl. Indizes, RLS-Policies & Triggern.
 supabase/functions/send-moderation-email/index.ts	Optionale Supabase Edge Function (Deno/TypeScript) für den E-Mail-Versand via Resend-API oder SMTP-Webhook-Relay inkl. DB-Webhook-Unterstützung & db_queue-Fallback.
 setup-test-accounts.js	Node.js-Skript (Service Role) zur Validierung, Altlasten-Bereinigung (manuels@pure-logic-at), Auth-Erstellung & users-Upsert für 8 definierte Test-Accounts inkl. verifyDatabaseIntegrity().
 3.2 Core-Module (js/)
@@ -115,7 +117,7 @@ js/state.js	Zentraler state (User, Filter, Live-/WebRTC-/Leaflet-Status) und 4-T
 js/i18n.js	Enthält translations für 10 Sprachen (de, en, it, bks, tr, es, fr, pl, hu, uk), stellt window.translations bereit und implementiert changeLanguage(langCode).
 js/auth.js	handleLogin(), handleSignup(), checkAndCreateUserRecord(), handleForgotPassword(), checkPasswordRecoveryFlow(), resetUser(), initMainApp().
 js/network.js	Überwacht online/offline-Events (initNetworkMonitor), steuert das globale Offline-Banner (renderOfflineBanner), zeigt Fallback-Hinweise (renderOfflineFallbackNotice), erkennt Netzwerkfehler (isNetworkError) und kapselt Async-Calls (safeAsyncAction).
-js/main.js	Bootstrap, PWA-Install, A11y-Modals & Esc-Steuerung (inkl. #content-report-modal, #streamer-moderation-db-modal, #unban-appeal-modal & #study-buddy-modal), retryNetworkSync() (inkl. flushPendingUnbanAppeals() & refreshStudyBuddyData()), runTestProfileIntegrityCheck(), Tab-Navigation, Admin-Tools & Profil.
+js/main.js	Bootstrap, PWA-Install, A11y-Modals & Esc-Steuerung (inkl. #content-report-modal, #streamer-moderation-db-modal, #unban-appeal-modal & #study-buddy-modal), retryNetworkSync() (inkl. flushPendingUnbanAppeals(), flushPendingFeedFeedback() & refreshStudyBuddyData()), runTestProfileIntegrityCheck(), Tab-Navigation, Admin-Tools & Profil.
 3.3 Feature-Module (js/features/)
 Datei	Verantwortung & zentrale Funktionen
 avatarUpload.js	Gerätespeicher-Upload für Profilbilder in Bucket avatars mit Data-URL-Fallback.
@@ -125,7 +127,9 @@ creator-analytics.js	Statistiken-Dashboard für Content Creators (openCreatorAna
 creator-rewards.js	Creator-Studio, Partner-Level, Meilensteine, Prämien-Shop & Cheers.
 crush.js	Anonymes Crush-Radar (crushes), Match-Check & Blind-Date-Hinweise.
 dm.js	Direct Messaging (direct_messages) inkl. Konversationsliste, Lesebestätigung, Smileys, 5 Bildern & openDirectMessageWith.
-feed.js	Campus-Media-Feed (foryou, discover, following), Hashtags, Likes, Kommentare, Melde-Buttons (🚩), Folgen-Button & Public-Profile.
+feed.js	Campus-Media-Feed (foryou, discover, following), Hashtags, Likes, Kommentare, Melde-Buttons (🚩), Folgen-Button, Public-Profile & Einbindung von appendFeedFeedbackWidget am Feed-Ende.
+feed-feedback.js	Feedback-Widget am Ende des Feeds (feed_feedback): 1–5 Bewertung, Themen-Chips, optionaler Kommentar mit moderation.js-Check, Nach-oben-Button, Cooldown-Dankesansicht, Offline-Queue & flushPendingFeedFeedback() (Punkt 45).
+feed-feedback-i18n.js	10-Sprachen-Übersetzungshelfer (de, en, it, bks, tr, es, fr, pl, hu, uk) für alle feedFb*-Keys (getFeedFeedbackLabel).
 global-chat.js	Campus-Chat (global_messages) nach Hochschulen & Kanälen inkl. Smileys, 5 Bildern & Staff-Badge.
 group-chats.js	Vorlesungs- & Studiengang-Gruppenchats (lecture_group_chats, lecture_group_messages).
 jobs.js	Job- und Praktikumsbörse (campus_jobs, campus_job_bookmarks) mit Filtern, Merkliste & Offline-Cache.
@@ -158,25 +162,24 @@ study-buddy-i18n.js	10-Sprachen-Übersetzungshelfer (de, en, it, bks, tr, es, fr
 4. Datenmodell (Supabase Tabellen, Storage & Realtime)
 4.1 Datenbank-Tabellen
 Nutzer & Social Graph: users (inkl. Staff-Verifizierungsspalten), follows, user_follows, crushes, notifications, staff_verification_requests
-Feed, Stories & Analytics: media_posts, comments, campus_polls, campus_poll_votes, campus_drops, story_highlights, story_highlight_items, creator_view_events
+Feed, Stories & Analytics: media_posts, comments, campus_polls, campus_poll_votes, campus_drops, story_highlights, story_highlight_items, creator_view_events, feed_feedback
 Kommunikation & Gruppen: global_messages, direct_messages, lecture_group_chats, lecture_group_messages
 Campus-Tools & Matching: blackboard_posts, campus_events, campus_jobs, campus_job_bookmarks, mensa_menus, mensa_menu_votes, study_buddy_profiles, study_buddy_matches, prof_reviews, bug_reports
 Live-Streaming & Creator-System: live_streams (inkl. stream_mode, podcast_topic), live_podcast_speakers, live_chat_messages, channel_subscriptions, live_stream_moderations, live_stream_moderators, live_stream_unban_appeals, moderation_mail_settings, streamer_moderation_email_notifications, creator_milestone_claims, creator_reward_redemptions
-Moderation & Schema-Basis (schema.sql): live_events, moderation_reports, moderation_logs, campus_jobs, campus_job_bookmarks, mensa_menus, mensa_menu_votes, study_buddy_profiles, study_buddy_matches, creator_view_events, live_streams, live_podcast_speakers, live_stream_moderations, live_stream_unban_appeals, moderation_mail_settings, streamer_moderation_email_notifications + Trigger on_auth_user_created, trg_enqueue_streamer_moderation_email, trg_protect_sent_moderation_mail
+Moderation & Schema-Basis (schema.sql): live_events, moderation_reports, moderation_logs, campus_jobs, campus_job_bookmarks, mensa_menus, mensa_menu_votes, study_buddy_profiles, study_buddy_matches, creator_view_events, feed_feedback, live_streams, live_podcast_speakers, live_stream_moderations, live_stream_unban_appeals, moderation_mail_settings, streamer_moderation_email_notifications + Trigger on_auth_user_created, trg_enqueue_streamer_moderation_email, trg_protect_sent_moderation_mail
 4.2 Storage Buckets
 avatars: Profilbilder (vom Gerät hochgeladen)
 campus_media: Feed-Videos und -Bilder (auf max. 1080px skaliert) sowie Story-Highlight-Medien (highlights/)
 media: Chat-Bildanhänge (campus-chat/, dm-chat/) und Bug-Report-Screenshots (bug-reports/)
 5. Master-To-Do-Liste (Abgeglichener Gesamtstand)
-✅ Erledigte Punkte (58 / 63)
+✅ Erledigte Punkte (59 / 63)
 Auth, Sicherheit & Basis: Punkt 1 (.ac.at-Verifizierung), Punkt 2 (Passwort-Recovery), Punkt 8 (Auto-Logout & Cache-Clear), Punkt 9 (Session-Persistenz), Punkt 12 (Rassismus-/Beleidigungsfilter), Punkt 21 (DB-Integritätsprüfung für Test-Profile), Punkt 35 (Verifizierungs-Badge-System für offizielle Hochschul-Mitarbeiter), Punkt 36 (Moderations-Log für gemeldete Beiträge und Kommentare).
-Feed, Profil & Social: Punkt 3 (Hashtag-Verlinkung & Feed-Suche), Punkt 4 (Share-Funktion), Punkt 5 (Profil bearbeiten & Avatar-Upload), Punkt 14 (Follow-System), Punkt 16 (Push-Benachrichtigungen), Punkt 17 (Autoplay beim Scrollen), Punkt 27 (Lokale Benachrichtigungs-Historie), Punkt 28 (Autor-Avatar & Name klickbar), Punkt 29 (Views, Likes & Kommentare), Punkt 30 („For You“-Engagement-Algorithmus), Punkt 33 (Umfragen in Beiträgen & Stories), Punkt 34 (Story-Highlight-Funktion im Profil), Punkt 38 (Dynamischer QR-Code-Generator für Visitenkarten im Campus-Profil), Punkt 43 (Statistiken-Dashboard für Content Creators: Aufrufe über Zeit, Reichweite, Engagement & CSV-Export), Punkt 47 (Folgen-Button direkt an Beiträgen, Live-Streams und Profilen ohne Suchen erreichbar).
+Feed, Profil & Social: Punkt 3 (Hashtag-Verlinkung & Feed-Suche), Punkt 4 (Share-Funktion), Punkt 5 (Profil bearbeiten & Avatar-Upload), Punkt 14 (Follow-System), Punkt 16 (Push-Benachrichtigungen), Punkt 17 (Autoplay beim Scrollen), Punkt 27 (Lokale Benachrichtigungs-Historie), Punkt 28 (Autor-Avatar & Name klickbar), Punkt 29 (Views, Likes & Kommentare), Punkt 30 („For You“-Engagement-Algorithmus), Punkt 33 (Umfragen in Beiträgen & Stories), Punkt 34 (Story-Highlight-Funktion im Profil), Punkt 38 (Dynamischer QR-Code-Generator für Visitenkarten im Campus-Profil), Punkt 43 (Statistiken-Dashboard für Content Creators: Aufrufe über Zeit, Reichweite, Engagement & CSV-Export), Punkt 45 (Feedback-Widget am Ende des Feeds inkl. Themen-Chips, Offline-Queue & 10-Sprachen-Support), Punkt 47 (Folgen-Button direkt an Beiträgen, Live-Streams und Profilen ohne Suchen erreichbar).
 Kommunikation & Campus-Features: Punkt 6 (Campus-Ranking / Bestenliste), Punkt 7 (Flash-Drops), Punkt 10 (Uni-Duell & Match-Mittwoch), Punkt 11 (Fehler-melden-Tool mit Screenshot & +5 P), Punkt 13 (Crush-Radar & mobiles Prof-Rating), Punkt 15 (Campus-Quiz & Schwarzes Brett), Punkt 20 (Admin-Dashboard & GPS-Karte), Punkt 26 (Integrierter Event-Kalender mit RSVP & .ics), Punkt 31 (Direct Messaging inkl. Lesebestätigung, Smileys & 5 Bildern), Punkt 32 (Gruppenchats für Vorlesungen & Studiengänge), Punkt 39 (Job- und Praktikumsbörse für Studierende), Punkt 40 (Uni-Mensa-Speiseplan-Integration), Punkt 41 (Lernpartner-Matching-Modul / Study Buddy Finder).
 UI, Performance, A11y & PWA: Punkt 22 (Performance & Service-Worker-Cache), Punkt 23 (Fehlerhandling & Offline-Fallback über network.js & sw.js), Punkt 24 (A11y & Kontrastprüfungen), Punkt 25 (4-Theme-Umschalter & Persistenz), Punkt 46 (PWA Manifest & App-Icons 192x192 / 512x512), Punkt 48 (Dropdown-Menüs bei Punkten und Profil durch eigene, direkte Seiten #tab-points und #tab-profile ersetzt).
 Live-Streaming, Moderation & Creator: Punkt 18 (WebRTC-Übertragung & Canvas-Fallback), Punkt 19 (Live-Zuschauerzähler, Geschenke & Sounds), Punkt 37 (30-Min-Inaktivitäts-Timeout & 12h-Streamlimit), Punkt 44 (Audio-Only / Podcast-Raum im Live-Bereich inkl. Bühne, Hand heben, Co-Sprecher-Audio & Echtzeit-Pegelring), Punkt 52 (Creator-Vergütungssystem: Partner-Level, Meilensteine, Prämien-Shop & Cheers), Punkt 53 (Monatliches Streamer-Ranking), Punkt 54 (Auto-Weiterleitung bei Stream-Ende), Punkt 55 (Streamer-Timeout 10/30/60 Min.), Punkt 56 (Großes OK-Bestätigungs-Popup bei Timeout/Ban), Punkt 57 (Streamer-Bann 1/3/6 Monate oder permanent mit Fallnummer), Punkt 58 (Chat-Mute 10/30/60 Min.), Punkt 59 (Moderatoren-Rolle im Live-Stream), Punkt 60 (Automatische E-Mail-Benachrichtigung an die hinterlegte E-Mail des Streamers nach jeder Moderations-/Strafaktion), Punkt 61 (Durchsuchbare Datenbank / Übersicht für Streamer mit Gründen für Mutes, Timeouts und Bans inkl. Fallnummern, Widerruf, Mail-Status & CSV-Export), Punkt 62 (Entbannungsantrag für gebannte Zuschauer über Nachricht + Fallnummer an den Streamer inkl. Genehmigung/Ablehnung in der Streamer-Straf-DB), Punkt 63 (Web-Live-Vorschaubild & mobiles Top-Overlay ohne Überlappung).
-❌ Noch fehlende Punkte (5 / 63)
+❌ Noch fehlende Punkte (4 / 63)
 Punkt 42: Export-Funktion für persönliche Profildaten (DSGVO-Konformität)
-Punkt 45: Feedback-Widget am Ende des Feeds
 Punkt 49: Registrierung für Nicht-Studierende mit normaler E-Mail-Adresse ermöglichen (inkl. Recht für Studierende, Nicht-Studierenden zu folgen)
 Punkt 50: Datenschutz-Einstellung bei Studierenden: Kontaktaufnahme durch Nicht-Studierende erlauben/blockieren
 Punkt 51: Datenschutz-Einstellung bei Studierenden: Ausspielung studentischer Beiträge an Nicht-Studierende erlauben/blockieren

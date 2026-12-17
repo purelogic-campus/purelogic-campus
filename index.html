@@ -24,9 +24,7 @@
         document.documentElement.classList.add('theme-' + theme);
         if (document.body) {
           document.body.classList.add('theme-' + theme);
-          if (theme === 'light') {
-            document.body.classList.add('light-mode');
-          }
+          if (theme === 'light') document.body.classList.add('light-mode');
         }
       } catch (e) {}
     })();
@@ -910,6 +908,7 @@
 <script type="module" src="js/features/live-moderation-history.js"></script>
 <script type="module" src="js/features/live-unban-appeals.js"></script>
 <script type="module" src="js/features/crush.js?v=6"></script>
+<script type="module" src="js/features/feed-feedback.js"></script>
 <script type="module" src="js/features/feed.js?v=6"></script>
 <script type="module" src="js/features/dm.js?v=6"></script>
 <script type="module" src="js/features/board.js?v=6"></script>
@@ -953,11 +952,9 @@
       flagImg.src = meta.icon;
       flagImg.alt = meta.code;
     }
-    if (codeEl) {
-      codeEl.textContent = meta.code;
-    }
+    if (codeEl) codeEl.textContent = meta.code;
 
-    document.querySelectorAll('.lang-option-item').forEach(item => {
+    document.querySelectorAll('.lang-option-item').forEach((item) => {
       const isSelected = item.getAttribute('data-lang') === key;
       item.classList.toggle('active', isSelected);
       item.setAttribute('aria-selected', String(isSelected));
@@ -988,11 +985,10 @@
     if (list) list.classList.add('hidden');
     if (btn) btn.setAttribute('aria-expanded', 'false');
 
-    if (typeof window.changeLanguage === 'function') {
-      window.changeLanguage(key);
-    } else if (typeof window.handleLanguageChange === 'function') {
-      window.handleLanguageChange(key);
-    }
+    if (typeof window.changeLanguage === 'function') window.changeLanguage(key);
+    else if (typeof window.handleLanguageChange === 'function') window.handleLanguageChange(key);
+
+    if (typeof window.refreshFeedFeedbackLanguage === 'function') window.refreshFeedFeedbackLanguage();
   };
 
   window.handleLanguageChange = function(lang) {
@@ -1016,9 +1012,7 @@
     if (!headerRight || !wrap) return;
 
     if (logoutBtn && logoutBtn.parentElement === headerRight) {
-      if (logoutBtn.nextElementSibling !== wrap) {
-        logoutBtn.insertAdjacentElement('afterend', wrap);
-      }
+      if (logoutBtn.nextElementSibling !== wrap) logoutBtn.insertAdjacentElement('afterend', wrap);
     } else if (wrap.parentElement !== headerRight) {
       headerRight.appendChild(wrap);
     }
@@ -1044,7 +1038,7 @@
         bar.appendChild(tabsRow);
       }
 
-      ['subtab-foryou', 'subtab-discover', 'subtab-following', 'subtab-live'].forEach(id => {
+      ['subtab-foryou', 'subtab-discover', 'subtab-following', 'subtab-live'].forEach((id) => {
         const el = document.getElementById(id);
         if (el && el.parentElement !== tabsRow) tabsRow.appendChild(el);
       });
@@ -1079,13 +1073,10 @@
       if (matchBtn.parentElement !== specialsRow) specialsRow.appendChild(matchBtn);
     }
 
-    document.querySelectorAll('button, div, a').forEach(el => {
+    document.querySelectorAll('button, div, a').forEach((el) => {
       if (el.id === 'subtab-uni-duell' || el.id === 'subtab-match-mittwoch') return;
       const txt = (el.textContent || '').trim();
-      if (
-        txt.includes('Zum Wiener Uni-Duell & Rangliste') ||
-        txt.includes('MATCH-MITTWOCH • FIND YOUR CRUSH!')
-      ) {
+      if (txt.includes('Zum Wiener Uni-Duell & Rangliste') || txt.includes('MATCH-MITTWOCH • FIND YOUR CRUSH!')) {
         el.remove();
       }
     });
@@ -1094,23 +1085,17 @@
   document.addEventListener('DOMContentLoaded', () => {
     placeLanguageSwitcherRightOfLogout();
     syncFeedSpecialButtons();
-    if (typeof window.injectNewPostPollOption === 'function') {
-      window.injectNewPostPollOption();
-    }
+    if (typeof window.injectNewPostPollOption === 'function') window.injectNewPostPollOption();
   });
 
   window.addEventListener('load', () => {
     placeLanguageSwitcherRightOfLogout();
     syncFeedSpecialButtons();
-    if (typeof window.injectNewPostPollOption === 'function') {
-      window.injectNewPostPollOption();
-    }
+    if (typeof window.injectNewPostPollOption === 'function') window.injectNewPostPollOption();
     setTimeout(() => {
       placeLanguageSwitcherRightOfLogout();
       syncFeedSpecialButtons();
-      if (typeof window.injectNewPostPollOption === 'function') {
-        window.injectNewPostPollOption();
-      }
+      if (typeof window.injectNewPostPollOption === 'function') window.injectNewPostPollOption();
     }, 300);
     setTimeout(() => {
       placeLanguageSwitcherRightOfLogout();
@@ -1121,9 +1106,7 @@
   window.openReportModal = function() {
     document.getElementById('report-modal')?.classList.remove('hidden');
     const emailInput = document.getElementById('bug-report-email');
-    if (emailInput && state.currentUserEmail) {
-      emailInput.value = state.currentUserEmail;
-    }
+    if (emailInput && state.currentUserEmail) emailInput.value = state.currentUserEmail;
   };
 
   window.submitBugReport = async function() {
@@ -1146,14 +1129,9 @@
       const filePath = `bug-reports/${fileName}`;
 
       try {
-        const { error: uploadError } = await _supabase.storage
-          .from('media')
-          .upload(filePath, file);
-
+        const { error: uploadError } = await _supabase.storage.from('media').upload(filePath, file);
         if (!uploadError) {
-          const { data: publicURLData } = _supabase.storage
-            .from('media')
-            .getPublicUrl(filePath);
+          const { data: publicURLData } = _supabase.storage.from('media').getPublicUrl(filePath);
           screenshotUrl = publicURLData.publicUrl;
         }
       } catch (err) {
@@ -1182,10 +1160,7 @@
 
         if (userData) {
           const newScore = (userData.logic_score || 0) + 5;
-          await _supabase
-            .from('users')
-            .update({ logic_score: newScore })
-            .eq('email', state.currentUserEmail);
+          await _supabase.from('users').update({ logic_score: newScore }).eq('email', state.currentUserEmail);
 
           const scoreBadge = document.getElementById('score');
           if (scoreBadge) scoreBadge.textContent = `${newScore} P`;
@@ -1197,9 +1172,7 @@
       }
     }
 
-    if (msgBox) {
-      msgBox.classList.remove('hidden');
-    }
+    if (msgBox) msgBox.classList.remove('hidden');
 
     const mailSubject = encodeURIComponent(`Fehlermeldung von ${email}`);
     const mailBody = encodeURIComponent(`Anliegen:\n${details}\n\nScreenshot: ${screenshotUrl || 'Keiner'}`);

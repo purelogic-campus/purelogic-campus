@@ -1,10 +1,11 @@
-// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34/35/36/38/39/40/41/43/48/61/62)
+// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34/35/36/38/39/40/41/43/45/48/61/62)
 import { _supabase } from './config.js';
 import { state } from './state.js';
 import { checkPasswordRecoveryFlow } from './auth.js';
 import { initNetworkMonitor, safeAsyncAction, renderOfflineBanner, removeOfflineFallbackNotice } from './network.js';
 import { requestPushPermission, initRealtimePushListeners, updatePushStatusUi } from './features/notifications.js';
 import { loadCampusFeed, loadMyProfilePosts, setReelFilter, setFilter, claimActiveDrop } from './features/feed.js';
+import { flushPendingFeedFeedback } from './features/feed-feedback.js';
 import { loadLiveStreams, setLiveFilter, handlePreLiveCheck, closeLiveFullscreen, sendLiveChatMessage } from './features/live.js';
 import { toggleLectureMode, saveLectureNotesToFile } from './features/lecture.js';
 import { openCampusQuizModal, closeCampusQuizModal } from './features/quiz.js';
@@ -140,7 +141,10 @@ window.retryNetworkSync = async function() {
       { silent: true, onError: () => {} }
     );
 
-    await flushPendingUnbanAppeals().catch(() => {});
+    await Promise.all([
+      flushPendingUnbanAppeals().catch(() => {}),
+      flushPendingFeedFeedback().catch(() => {})
+    ]);
 
     loadCampusFeed(state.currentReelFilter || 'foryou');
     loadLiveStreams();
@@ -542,6 +546,7 @@ async function initMainAppSession() {
   updatePushStatusUi();
   initRealtimePushListeners(state.currentUserEmail);
   flushPendingUnbanAppeals().catch(() => {});
+  flushPendingFeedFeedback().catch(() => {});
 
   let isMasterAdmin = state.currentUserEmail?.toLowerCase() === 'office@pure-logic.at' || state.currentUserEmail?.toLowerCase().includes('admin');
 
