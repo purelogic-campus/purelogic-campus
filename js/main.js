@@ -1,4 +1,4 @@
-// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34/35/36/38/39/40/41/43/45/48/61/62)
+// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34/35/36/38/39/40/41/42/43/45/48/61/62)
 import { _supabase } from './config.js';
 import { state } from './state.js';
 import { checkPasswordRecoveryFlow } from './auth.js';
@@ -24,6 +24,7 @@ import { openCreatorAnalyticsModal, closeCreatorAnalyticsModal, refreshCreatorAn
 import { openStreamerModerationDbModal, closeStreamerModerationDbModal, refreshStreamerModerationDb } from './features/live-moderation-history.js';
 import { openUnbanAppealModal, closeUnbanAppealModal, flushPendingUnbanAppeals } from './features/live-unban-appeals.js';
 import { openStudyBuddyModal, closeStudyBuddyModal, refreshStudyBuddyData } from './features/study-buddy.js';
+import { openGdprExportModal, closeGdprExportModal } from './features/gdpr-export.js';
 import { changeLanguage } from './i18n.js';
 
 const AVATAR_BUCKET = 'avatars';
@@ -71,6 +72,7 @@ function closeManagedModalById(id) {
   else if (id === 'streamer-moderation-db-modal') closeStreamerModerationDbModal();
   else if (id === 'unban-appeal-modal') closeUnbanAppealModal();
   else if (id === 'study-buddy-modal') closeStudyBuddyModal();
+  else if (id === 'gdpr-export-modal') closeGdprExportModal();
   else closeAccessibleModalById(id);
 }
 
@@ -88,6 +90,7 @@ function initGlobalModalEscapeAndBackdropA11y() {
     'streamer-moderation-db-modal',
     'unban-appeal-modal',
     'study-buddy-modal',
+    'gdpr-export-modal',
     'comments-modal',
     'dynamic-info-modal'
   ];
@@ -817,5 +820,7 @@ function setupGlobalWindowHandlers() {
   window.closeUnbanAppealModal = closeUnbanAppealModal;
   window.openStudyBuddyModal = openStudyBuddyModal;
   window.closeStudyBuddyModal = closeStudyBuddyModal;
+  window.openGdprExportModal = openGdprExportModal;
+  window.closeGdprExportModal = closeGdprExportModal;
   window.changeLanguage = changeLanguage;
 }

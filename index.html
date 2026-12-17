@@ -375,6 +375,10 @@
                 <span class="points-hub-tile-title" data-i18n="unbanAppealModalTitle">🙏 Entbannungsantrag stellen</span>
                 <span class="points-hub-tile-desc" data-i18n="unbanAppealModalSubtitle">Gib deine Fallnummer und eine sachliche Nachricht an den Streamer ein.</span>
               </button>
+              <button type="button" class="points-hub-tile" onclick="openGdprExportModal()">
+                <span class="points-hub-tile-title" data-i18n="gdprBtn">📦 Meine Daten exportieren (DSGVO)</span>
+                <span class="points-hub-tile-desc" data-i18n="gdprBtnDesc">DSGVO Art. 15 / 20: Profil, Beiträge, Chats & Aktivitäten herunterladen</span>
+              </button>
               <button type="button" class="points-hub-tile" data-open-group-chats onclick="openLectureGroupChatsModal()">
                 <span class="points-hub-tile-title">🎓 Vorlesungs-Gruppenchats</span>
                 <span class="points-hub-tile-desc">Chats für Studiengänge & Lehrveranstaltungen</span>
@@ -468,6 +472,7 @@
               <button type="button" class="btn btn-secondary" id="open-creator-stats-btn" data-i18n="creatorStatsBtn" onclick="if(window.openCreatorAnalyticsModal) window.openCreatorAnalyticsModal()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">📊 Creator-Statistiken</button>
               <button type="button" class="btn btn-secondary" id="open-qr-card-btn" data-i18n="qrOpenCardBtn" onclick="if(window.openQrBusinessCardModal) window.openQrBusinessCardModal()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">🪪 QR-Visitenkarte</button>
               <button type="button" class="btn btn-secondary" data-open-group-chats onclick="openLectureGroupChatsModal()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">🎓 Vorlesungs-Gruppenchats</button>
+              <button type="button" class="btn btn-secondary" id="open-gdpr-export-btn" data-i18n="gdprBtn" onclick="if(window.openGdprExportModal) window.openGdprExportModal()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">📦 Meine Daten exportieren (DSGVO)</button>
               <button type="button" class="btn btn-secondary" id="push-permission-btn" onclick="requestPushPermission()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">🔔 Push aktivieren</button>
             </div>
           </div>
@@ -923,6 +928,7 @@
 <script type="module" src="js/features/mensa.js?v=6"></script>
 <script type="module" src="js/features/creator-analytics.js?v=6"></script>
 <script type="module" src="js/features/study-buddy.js"></script>
+<script type="module" src="js/features/gdpr-export.js"></script>
 
 <script type="module">
   import { _supabase } from './js/config.js?v=6';
@@ -989,6 +995,7 @@
     else if (typeof window.handleLanguageChange === 'function') window.handleLanguageChange(key);
 
     if (typeof window.refreshFeedFeedbackLanguage === 'function') window.refreshFeedFeedbackLanguage();
+    if (typeof window.refreshGdprExportLanguage === 'function') window.refreshGdprExportLanguage();
   };
 
   window.handleLanguageChange = function(lang) {

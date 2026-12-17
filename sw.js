@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pure-logic-v2.2.3';
+const CACHE_NAME = 'pure-logic-v2.2.4';
 
 // Definition aller statischen Assets inkl. aller 10 Länderflaggen mit relativen Pfaden
 const STATIC_ASSETS = [
@@ -58,7 +58,9 @@ const STATIC_ASSETS = [
   './js/features/mensa.js?v=6',
   './js/features/creator-analytics.js?v=6',
   './js/features/study-buddy-i18n.js',
-  './js/features/study-buddy.js'
+  './js/features/study-buddy.js',
+  './js/features/gdpr-export-i18n.js',
+  './js/features/gdpr-export.js'
 ];
 
 // Installation: Grundgerüst, Assets und Länderflaggen cachen
