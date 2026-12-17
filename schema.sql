@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS users (
   account_type TEXT NOT NULL DEFAULT 'student',
   is_verified_student BOOLEAN NOT NULL DEFAULT false,
   allow_non_student_contact BOOLEAN NOT NULL DEFAULT true,
+  allow_non_student_posts BOOLEAN NOT NULL DEFAULT true,
   logic_score INT DEFAULT 0,
   is_admin BOOLEAN DEFAULT false,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
@@ -22,6 +23,7 @@ ALTER TABLE public.users ADD COLUMN IF NOT EXISTS bio TEXT;
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS account_type TEXT NOT NULL DEFAULT 'student';
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS is_verified_student BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS allow_non_student_contact BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS allow_non_student_posts BOOLEAN NOT NULL DEFAULT true;
 
 DO $$
 BEGIN
@@ -77,6 +79,91 @@ BEGIN
   IF to_regclass('public.direct_messages') IS NOT NULL THEN
     EXECUTE 'DROP TRIGGER IF EXISTS trg_enforce_non_student_dm_privacy ON public.direct_messages';
     EXECUTE 'CREATE TRIGGER trg_enforce_non_student_dm_privacy BEFORE INSERT ON public.direct_messages FOR EACH ROW EXECUTE FUNCTION public.enforce_non_student_dm_privacy()';
+  END IF;
+END $$;
+
+-- ============================================================================
+-- Punkt 51: Datenschutz-Steuerung für Ausspielung studentischer Beiträge an Nicht-Studierende
+-- ============================================================================
+
+CREATE OR REPLACE FUNCTION public.can_viewer_see_author_posts(p_author_email TEXT, p_viewer_email TEXT)
+RETURNS BOOLEAN AS $$
+DECLARE
+  v_author RECORD;
+  v_viewer RECORD;
+  v_author_is_student BOOLEAN := false;
+  v_viewer_is_student BOOLEAN := false;
+  v_viewer_is_admin BOOLEAN := false;
+  v_viewer_lower TEXT := LOWER(TRIM(COALESCE(p_viewer_email, '')));
+  v_author_lower TEXT := LOWER(TRIM(COALESCE(p_author_email, '')));
+BEGIN
+  IF v_author_lower = '' OR v_viewer_lower = v_author_lower THEN
+    RETURN true;
+  END IF;
+
+  IF v_viewer_lower = 'office@pure-logic.at' OR v_viewer_lower LIKE '%admin%' THEN
+    RETURN true;
+  END IF;
+
+  IF v_viewer_lower <> '' THEN
+    SELECT account_type, is_verified_student, is_admin INTO v_viewer
+    FROM public.users
+    WHERE LOWER(email) = v_viewer_lower
+    LIMIT 1;
+
+    IF FOUND THEN
+      v_viewer_is_admin := COALESCE(v_viewer.is_admin, false);
+      v_viewer_is_student := (COALESCE(v_viewer.is_verified_student, false) AND COALESCE(v_viewer.account_type, 'student') <> 'non_student');
+    ELSE
+      v_viewer_is_student := (v_viewer_lower LIKE '%.ac.at');
+    END IF;
+  END IF;
+
+  IF v_viewer_is_admin OR v_viewer_is_student THEN
+    RETURN true;
+  END IF;
+
+  SELECT account_type, is_verified_student, allow_non_student_posts INTO v_author
+  FROM public.users
+  WHERE LOWER(email) = v_author_lower
+  LIMIT 1;
+
+  IF FOUND THEN
+    v_author_is_student := (COALESCE(v_author.is_verified_student, false) AND COALESCE(v_author.account_type, 'student') <> 'non_student');
+    IF v_author_is_student AND COALESCE(v_author.allow_non_student_posts, true) = false THEN
+      RETURN false;
+    END IF;
+  END IF;
+
+  RETURN true;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+DO $$
+DECLARE
+  v_rls_enabled BOOLEAN := false;
+BEGIN
+  IF to_regclass('public.media_posts') IS NOT NULL THEN
+    SELECT relrowsecurity INTO v_rls_enabled FROM pg_class WHERE oid = 'public.media_posts'::regclass;
+
+    IF NOT COALESCE(v_rls_enabled, false) THEN
+      IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'media_posts' AND cmd IN ('SELECT', 'ALL')) THEN
+        EXECUTE 'CREATE POLICY "media_posts_authenticated_select" ON public.media_posts FOR SELECT TO authenticated USING (true)';
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'media_posts' AND cmd IN ('INSERT', 'ALL')) THEN
+        EXECUTE 'CREATE POLICY "media_posts_authenticated_insert" ON public.media_posts FOR INSERT TO authenticated WITH CHECK (LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> ''email'', '''')))';
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'media_posts' AND cmd IN ('UPDATE', 'ALL')) THEN
+        EXECUTE 'CREATE POLICY "media_posts_authenticated_update" ON public.media_posts FOR UPDATE TO authenticated USING (true) WITH CHECK (true)';
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'media_posts' AND cmd IN ('DELETE', 'ALL')) THEN
+        EXECUTE 'CREATE POLICY "media_posts_authenticated_delete" ON public.media_posts FOR DELETE TO authenticated USING (LOWER(author_email) = LOWER(COALESCE(auth.jwt() ->> ''email'', '''')))';
+      END IF;
+      EXECUTE 'ALTER TABLE public.media_posts ENABLE ROW LEVEL SECURITY';
+    END IF;
+
+    EXECUTE 'DROP POLICY IF EXISTS "media_posts_non_student_privacy" ON public.media_posts';
+    EXECUTE 'CREATE POLICY "media_posts_non_student_privacy" ON public.media_posts AS RESTRICTIVE FOR SELECT TO authenticated USING (public.can_viewer_see_author_posts(author_email, COALESCE(auth.jwt() ->> ''email'', '''')))';
   END IF;
 END $$;
 

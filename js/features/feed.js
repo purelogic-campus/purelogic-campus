@@ -1,4 +1,4 @@
-// js/features/feed.js - Vollständiges Campus-Feed & Medien Modul mit Engagement-Scoring, Hashtag-Suche, Offline-Fallback, Tastatur-A11y, Staff-Badge (Punkt 35), Inhalts-Meldung (Punkt 36), QR-Visitenkarte (Punkt 38), View-Tracking (Punkt 43), Feed-Feedback-Widget (Punkt 45), direktem Folgen-Button (Punkt 47) & Nicht-Studierenden-Status (Punkt 49)
+// js/features/feed.js - Campus-Feed & Medien Modul (inkl. Engagement-Scoring, Hashtag-Suche, Offline-Fallback, A11y & Punkt 35/36/38/43/45/47/49/51)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
@@ -8,11 +8,9 @@ import { renderOfflineBanner, isNetworkError } from '../network.js';
 import { loadPublicStoryHighlights } from './story-highlights.js';
 import { appendFeedFeedbackWidget } from './feed-feedback.js';
 import { getAccountTypeLabel } from './account-type-i18n.js';
-import {
-  prefetchStaffBadges,
-  renderStaffBadgeHtml,
-  cacheStaffMeta
-} from './staff-verification.js';
+import { canViewAuthorPosts, checkAuthorPostVisibility, isCurrentUserStudent } from './privacy-settings.js';
+import { getPrivacyLabel } from './privacy-settings-i18n.js';
+import { prefetchStaffBadges, renderStaffBadgeHtml, cacheStaffMeta } from './staff-verification.js';
 
 const FEED_CACHE_KEY = 'pure_logic_cached_feed_posts_v1';
 
@@ -44,33 +42,18 @@ function writeCachedFeedPosts(posts) {
 }
 
 function escapeHtmlAttr(str) {
-  return String(str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/'/g, '&#39;')
-    .replace(/"/g, '&quot;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+  return String(str || '').replace(/&/g, '&amp;').replace(/'/g, '&#39;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function escapeHtmlText(str) {
-  return String(str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+  return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function getFollowButtonLabels() {
   try {
-    const lang = (
-      localStorage.getItem('pure_logic_lang') ||
-      localStorage.getItem('lang') ||
-      'de'
-    ).toLowerCase();
+    const lang = (localStorage.getItem('pure_logic_lang') || localStorage.getItem('lang') || 'de').toLowerCase();
     const t = window.translations?.[lang] || window.translations?.de || {};
-    return {
-      follow: t.followBtn || '+ Folgen',
-      following: t.followingBtn || '✓ Gefolgt'
-    };
+    return { follow: t.followBtn || '+ Folgen', following: t.followingBtn || '✓ Gefolgt' };
   } catch (_e) {
     return { follow: '+ Folgen', following: '✓ Gefolgt' };
   }
@@ -111,10 +94,7 @@ export function syncAllFollowButtonsUi(targetEmail, isFollowing) {
     btn.textContent = isFollowing ? labels.following : labels.follow;
 
     const targetName = btn.getAttribute('data-follow-name') || normalizedTarget.split('@')[0];
-    btn.setAttribute(
-      'aria-label',
-      isFollowing ? `${targetName} nicht mehr folgen` : `${targetName} folgen`
-    );
+    btn.setAttribute('aria-label', isFollowing ? `${targetName} nicht mehr folgen` : `${targetName} folgen`);
   });
 
   try {
@@ -130,30 +110,11 @@ export async function refreshMyFollowerStats() {
 
   try {
     const [{ count: followersCount }, { count: followingCount }] = await Promise.all([
-      _supabase
-        .from('follows')
-        .select('*', { count: 'exact', head: true })
-        .ilike('following_email', state.currentUserEmail),
-      _supabase
-        .from('follows')
-        .select('*', { count: 'exact', head: true })
-        .ilike('follower_email', state.currentUserEmail)
+      _supabase.from('follows').select('*', { count: 'exact', head: true }).ilike('following_email', state.currentUserEmail),
+      _supabase.from('follows').select('*', { count: 'exact', head: true }).ilike('follower_email', state.currentUserEmail)
     ]);
-
     statsEl.textContent = `${followersCount || 0} Follower • ${followingCount || 0} Gefolgt`;
   } catch (_e) {}
-}
-
-function makeKeyboardAccessible(el, handler) {
-  if (!el || typeof handler !== 'function') return;
-  if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
-  if (!el.hasAttribute('role')) el.setAttribute('role', 'button');
-  el.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      handler(event);
-    }
-  });
 }
 
 function normalizeSearchQuery(rawQuery) {
@@ -221,10 +182,7 @@ export function initFeedSearchControls() {
 
 window.runFeedSearch = function(queryOverride) {
   const searchInput = document.getElementById('feed-search-input');
-  const sourceVal = typeof queryOverride === 'string'
-    ? queryOverride
-    : (searchInput ? searchInput.value : '');
-
+  const sourceVal = typeof queryOverride === 'string' ? queryOverride : (searchInput ? searchInput.value : '');
   if (searchInput && typeof queryOverride === 'string') searchInput.value = queryOverride;
 
   activeSearchQuery = normalizeSearchQuery(sourceVal);
@@ -239,16 +197,9 @@ window.clearFeedSearch = function() {
   loadCampusFeed(state.currentReelFilter || 'foryou');
 };
 
-/**
- * Hilfsfunktion: Text mit Hashtags in klickbare & fokussierbare Links umwandeln
- */
 export function parseHashtagsInText(text) {
   if (!text) return '';
-  const safeText = text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-
+  const safeText = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   return safeText.replace(/#([a-zA-Z0-9_äöüÄÖÜß]+)/g, (_match, tagName) => {
     const safeTag = escapeHtmlAttr(`#${tagName}`);
     return `<button type="button" class="hashtag-link" onclick="searchByHashtag('${safeTag}')" aria-label="Nach Hashtag ${safeTag} suchen" style="background: transparent; border: none; padding: 0 2px; border-radius: 4px; color: #818cf8; font-weight: 700; font-size: inherit; cursor: pointer; display: inline;">#${tagName}</button>`;
@@ -266,9 +217,6 @@ window.searchByHashtag = function(tag) {
   loadCampusFeed(state.currentReelFilter || 'foryou');
 };
 
-/**
- * Bild-Skalierung und Komprimierung über Canvas (Standardisierung auf max 1080px)
- */
 export function processAndResizeImage(file, maxDimension = 1080) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -279,7 +227,6 @@ export function processAndResizeImage(file, maxDimension = 1080) {
       img.onload = () => {
         let width = img.width;
         let height = img.height;
-
         if (width > maxDimension || height > maxDimension) {
           if (width > height) {
             height = Math.round((height * maxDimension) / width);
@@ -289,23 +236,13 @@ export function processAndResizeImage(file, maxDimension = 1080) {
             height = maxDimension;
           }
         }
-
         const canvas = document.createElement('canvas');
         canvas.width = width;
         canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
-
+        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
         canvas.toBlob((blob) => {
-          if (blob) {
-            const resizedFile = new File([blob], file.name, {
-              type: 'image/jpeg',
-              lastModified: Date.now()
-            });
-            resolve(resizedFile);
-          } else {
-            reject(new Error('Canvas conversion failed'));
-          }
+          if (blob) resolve(new File([blob], file.name, { type: 'image/jpeg', lastModified: Date.now() }));
+          else reject(new Error('Canvas conversion failed'));
         }, 'image/jpeg', 0.88);
       };
       img.onerror = (err) => reject(err);
@@ -314,42 +251,24 @@ export function processAndResizeImage(file, maxDimension = 1080) {
   });
 }
 
-/**
- * Flash Drop beanspruchen (+50 Punkte)
- */
 export async function claimActiveDrop() {
-  if (!state.currentUserEmail) {
-    alert('Bitte logge dich zuerst ein, um den Drop einzusammeln!');
-    return;
-  }
+  if (!state.currentUserEmail) { alert('Bitte logge dich zuerst ein, um den Drop einzusammeln!'); return; }
   if (!isDeviceOnline()) {
     renderOfflineBanner(true);
     alert('Keine Internetverbindung. Flash Drop kann im Offline-Modus nicht eingesammelt werden.');
     return;
   }
   try {
-    const { data: userData, error } = await _supabase
-      .from('users')
-      .select('logic_score')
-      .eq('email', state.currentUserEmail)
-      .single();
-
+    const { data: userData, error } = await _supabase.from('users').select('logic_score').eq('email', state.currentUserEmail).single();
     if (error) throw error;
-
     if (userData) {
       const newScore = (userData.logic_score || 0) + 50;
-      const { error: updErr } = await _supabase
-        .from('users')
-        .update({ logic_score: newScore })
-        .eq('email', state.currentUserEmail);
-
+      const { error: updErr } = await _supabase.from('users').update({ logic_score: newScore }).eq('email', state.currentUserEmail);
       if (updErr) throw updErr;
-
       const scoreBadge = document.getElementById('score');
       if (scoreBadge) scoreBadge.textContent = `${newScore} P`;
       const pointsPageBadge = document.getElementById('points-page-score-badge');
       if (pointsPageBadge) pointsPageBadge.textContent = `${newScore} P`;
-
       alert('🎉 Flash Drop erfolgreich eingesammelt! +50 Punkte ⚡');
       const banner = document.getElementById('campus-drop-banner');
       if (banner) banner.style.display = 'none';
@@ -365,16 +284,10 @@ export async function claimActiveDrop() {
   }
 }
 
-/**
- * Öffnet das Medien-Upload-Modal
- */
 export function openUploadModal() {
   document.getElementById('media-upload-modal')?.classList.remove('hidden');
 }
 
-/**
- * Schließt das Upload-Modal und setzt Eingaben zurück
- */
 export function closeMediaUploadModal() {
   document.getElementById('media-upload-modal')?.classList.add('hidden');
   selectedMediaFile = null;
@@ -387,9 +300,6 @@ export function closeMediaUploadModal() {
   if (captionInput) captionInput.value = '';
 }
 
-/**
- * Verarbeitet die gewählte Datei und zeigt Vorschau / Trimmer
- */
 export function handleMediaSelection(event) {
   const file = event.target.files[0];
   if (!file) return;
@@ -398,14 +308,12 @@ export function handleMediaSelection(event) {
   const trimmerContainer = document.getElementById('trimmer-container');
   const videoPreview = document.getElementById('trim-video-preview');
   const infoText = document.getElementById('video-duration-info');
-
   if (trimmerContainer) trimmerContainer.classList.remove('hidden');
 
   if (file.type.startsWith('video/')) {
     const fileURL = URL.createObjectURL(file);
-    if (videoPreview) videoPreview.src = fileURL;
-
     if (videoPreview) {
+      videoPreview.src = fileURL;
       videoPreview.onloadedmetadata = function() {
         const duration = Math.round(videoPreview.duration);
         if (infoText) {
@@ -428,15 +336,8 @@ export function handleMediaSelection(event) {
   }
 }
 
-/**
- * Lädt die gewählte Datei hoch und speichert den Beitrag in Supabase (mit Moderations-Check & Offline-Schutz)
- */
 export async function uploadTrimmedMedia() {
-  if (!selectedMediaFile) {
-    alert('Bitte wähle zuerst eine Mediendatei aus.');
-    return;
-  }
-
+  if (!selectedMediaFile) { alert('Bitte wähle zuerst eine Mediendatei aus.'); return; }
   if (!isDeviceOnline()) {
     renderOfflineBanner(true);
     alert('Du bist aktuell offline. Medien-Uploads sind erst wieder mit Internetverbindung möglich.');
@@ -445,27 +346,18 @@ export async function uploadTrimmedMedia() {
 
   const captionInput = document.getElementById('media-caption-input');
   const caption = captionInput ? captionInput.value.trim() : '';
-
   if (!validateInputOrAlert(caption)) return;
 
   let fileToUpload = selectedMediaFile;
-
   if (selectedMediaFile.type.startsWith('image/')) {
-    try {
-      fileToUpload = await processAndResizeImage(selectedMediaFile, 1080);
-    } catch (resizeErr) {
-      console.warn('Bild-Skalierung fehlgeschlagen, benutze Originaldatei:', resizeErr);
-    }
+    try { fileToUpload = await processAndResizeImage(selectedMediaFile, 1080); }
+    catch (resizeErr) { console.warn('Bild-Skalierung fehlgeschlagen, benutze Originaldatei:', resizeErr); }
   }
 
   try {
     const fileExt = fileToUpload.name.split('.').pop();
-    const fileName = `${Date.now()}_${Math.random().toString(36).substring(2, 9)}.${fileExt}`;
-    const filePath = `uploads/${fileName}`;
-
-    const { error: uploadError } = await _supabase.storage
-      .from('campus_media')
-      .upload(filePath, fileToUpload);
+    const filePath = `uploads/${Date.now()}_${Math.random().toString(36).substring(2, 9)}.${fileExt}`;
+    const { error: uploadError } = await _supabase.storage.from('campus_media').upload(filePath, fileToUpload);
 
     if (uploadError) {
       if (isNetworkError(uploadError)) {
@@ -473,40 +365,32 @@ export async function uploadTrimmedMedia() {
         alert('Netzwerkverbindung während des Uploads verloren. Bitte versuche es erneut.');
         return;
       }
-      console.error('Upload-Fehler:', uploadError.message);
       alert('Fehler beim Hochladen der Datei in den Speicher.');
       return;
     }
 
-    const { data: urlData } = _supabase.storage
-      .from('campus_media')
-      .getPublicUrl(filePath);
-
+    const { data: urlData } = _supabase.storage.from('campus_media').getPublicUrl(filePath);
     const mediaUrl = urlData ? urlData.publicUrl : '';
 
-    const { error: dbError } = await _supabase
-      .from('media_posts')
-      .insert([{
-        id: crypto.randomUUID(),
-        author_email: state.currentUserEmail || 'student@uni.at',
-        caption: caption,
-        media_url: mediaUrl,
-        media_type: selectedMediaFile.type.startsWith('video/') ? 'video' : 'image',
-        views: 0,
-        liked_by: [],
-        created_at: new Date().toISOString()
-      }]);
+    const { error: dbError } = await _supabase.from('media_posts').insert([{
+      id: crypto.randomUUID(),
+      author_email: state.currentUserEmail || 'student@uni.at',
+      caption,
+      media_url: mediaUrl,
+      media_type: selectedMediaFile.type.startsWith('video/') ? 'video' : 'image',
+      views: 0,
+      liked_by: [],
+      created_at: new Date().toISOString()
+    }]);
 
     if (dbError) {
       if (isNetworkError(dbError)) renderOfflineBanner(true);
-      console.error('Datenbank-Fehler:', dbError.message);
       alert('Fehler beim Speichern in der Datenbank: ' + dbError.message);
       return;
     }
 
     alert('Erfolgreich hochgeladen! Dein Beitrag ist jetzt im Feed sichtbar 🚀');
     closeMediaUploadModal();
-
     loadCampusFeed(state.currentReelFilter || 'foryou');
     loadMyProfilePosts();
   } catch (err) {
@@ -520,28 +404,15 @@ export async function uploadTrimmedMedia() {
   }
 }
 
-/**
- * Erhöht den View-Counter eines Beitrags in der Datenbank und protokolliert das View-Event für Punkt 43
- */
 async function incrementPostView(postId) {
   if (!isDeviceOnline()) return;
   try {
-    const { data: post } = await _supabase
-      .from('media_posts')
-      .select('views, author_email')
-      .eq('id', postId)
-      .single();
-
+    const { data: post } = await _supabase.from('media_posts').select('views, author_email').eq('id', postId).single();
     if (post) {
       const nextViews = (post.views || 0) + 1;
-      await _supabase
-        .from('media_posts')
-        .update({ views: nextViews })
-        .eq('id', postId);
-
+      await _supabase.from('media_posts').update({ views: nextViews }).eq('id', postId);
       const viewEl = document.getElementById(`view-count-${postId}`);
       if (viewEl) viewEl.textContent = `👁️ ${nextViews}`;
-
       if (post.author_email) {
         try {
           await _supabase.from('creator_view_events').insert([{
@@ -559,15 +430,8 @@ async function incrementPostView(postId) {
   }
 }
 
-/**
- * Liked einen Beitrag und aktualisiert die Liker-Liste
- */
 window.likePost = async function(postId) {
-  if (!state.currentUserEmail) {
-    alert('Bitte logge dich ein, um Beiträge zu liken.');
-    return;
-  }
-
+  if (!state.currentUserEmail) { alert('Bitte logge dich ein, um Beiträge zu liken.'); return; }
   if (!isDeviceOnline()) {
     renderOfflineBanner(true);
     alert('Keine Internetverbindung. Likes sind im Offline-Modus pausiert.');
@@ -575,38 +439,19 @@ window.likePost = async function(postId) {
   }
 
   try {
-    const { data: postData, error: fetchErr } = await _supabase
-      .from('media_posts')
-      .select('liked_by, author_email')
-      .eq('id', postId)
-      .single();
-
+    const { data: postData, error: fetchErr } = await _supabase.from('media_posts').select('liked_by, author_email').eq('id', postId).single();
     if (fetchErr) throw fetchErr;
 
-    let likedByList = postData?.liked_by || [];
-    if (!Array.isArray(likedByList)) likedByList = [];
-
+    let likedByList = Array.isArray(postData?.liked_by) ? [...postData.liked_by] : [];
     const index = likedByList.indexOf(state.currentUserEmail);
-    if (index > -1) {
-      likedByList.splice(index, 1);
-    } else {
-      likedByList.push(state.currentUserEmail);
-    }
+    if (index > -1) likedByList.splice(index, 1);
+    else likedByList.push(state.currentUserEmail);
 
-    const { error: updErr } = await _supabase
-      .from('media_posts')
-      .update({ liked_by: likedByList })
-      .eq('id', postId);
-
+    const { error: updErr } = await _supabase.from('media_posts').update({ liked_by: likedByList }).eq('id', postId);
     if (updErr) throw updErr;
 
     if (index === -1 && postData?.author_email) {
-      await sendInteractionPush({
-        type: 'like',
-        recipientEmail: postData.author_email,
-        actorEmail: state.currentUserEmail,
-        postId
-      });
+      await sendInteractionPush({ type: 'like', recipientEmail: postData.author_email, actorEmail: state.currentUserEmail, postId });
     }
 
     const likeCountEl = document.getElementById(`like-count-${postId}`);
@@ -623,9 +468,6 @@ window.likePost = async function(postId) {
   }
 };
 
-/**
- * Öffnet das Modal, um zu sehen, wer diesen Beitrag geliked hat
- */
 window.openLikesModal = async function(postId) {
   const modal = document.getElementById('dynamic-info-modal') || createInfoModal();
   const title = document.getElementById('dynamic-modal-title');
@@ -637,20 +479,21 @@ window.openLikesModal = async function(postId) {
 
   if (!isDeviceOnline()) {
     renderOfflineBanner(true);
-    if (content) {
-      content.innerHTML = '<p style="color: var(--text-muted); font-size: 12px; text-align: center;">Offline – Liker-Liste kann ohne Internetverbindung nicht geladen werden.</p>';
-    }
+    if (content) content.innerHTML = '<p style="color: var(--text-muted); font-size: 12px; text-align: center;">Offline – Liker-Liste kann ohne Internetverbindung nicht geladen werden.</p>';
     return;
   }
 
   try {
-    const { data: postData, error } = await _supabase
-      .from('media_posts')
-      .select('liked_by')
-      .eq('id', postId)
-      .single();
-
+    const { data: postData, error } = await _supabase.from('media_posts').select('liked_by, author_email').eq('id', postId).single();
     if (error) throw error;
+
+    if (postData?.author_email) {
+      const visibility = await checkAuthorPostVisibility(postData.author_email);
+      if (!visibility.allowed) {
+        content.innerHTML = `<p style="color: var(--text-muted); font-size: 12px; text-align: center;">${escapeHtmlText(visibility.noticeText || getPrivacyLabel('privacyPostsHiddenProfileNotice'))}</p>`;
+        return;
+      }
+    }
 
     const likedByList = postData?.liked_by || [];
     if (likedByList.length === 0) {
@@ -659,20 +502,13 @@ window.openLikesModal = async function(postId) {
     }
 
     await prefetchStaffBadges(likedByList);
-
     content.innerHTML = '<div style="display: flex; flex-direction: column; gap: 8px;"></div>';
     const listContainer = content.firstElementChild;
 
     for (const email of likedByList) {
       let name = email.split('@')[0];
       let avatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
-
-      const { data: userData } = await _supabase
-        .from('users')
-        .select('full_name, avatar_url')
-        .eq('email', email)
-        .single();
-
+      const { data: userData } = await _supabase.from('users').select('full_name, avatar_url').eq('email', email).single();
       if (userData) {
         if (userData.full_name) name = userData.full_name;
         if (userData.avatar_url) avatar = userData.avatar_url;
@@ -684,29 +520,17 @@ window.openLikesModal = async function(postId) {
       item.type = 'button';
       item.style.cssText = 'display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.04); padding: 8px; border-radius: 10px; cursor: pointer; border: none; width: 100%; text-align: left; flex-wrap: wrap;';
       item.setAttribute('aria-label', `Profil von ${safeName} öffnen`);
-      item.onclick = () => {
-        modal.classList.add('hidden');
-        window.openPublicProfile(email);
-      };
-      item.innerHTML = `
-        <img src="${avatar}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover;" alt="Avatar von ${safeName}">
-        <span style="font-size: 12px; font-weight: 700; color: #fff;">${safeName}</span>
-        ${staffBadge}
-      `;
+      item.onclick = () => { modal.classList.add('hidden'); window.openPublicProfile(email); };
+      item.innerHTML = `<img src="${avatar}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover;" alt="Avatar von ${safeName}"><span style="font-size: 12px; font-weight: 700; color: #fff;">${safeName}</span>${staffBadge}`;
       listContainer.appendChild(item);
     }
   } catch (err) {
     console.error('Fehler beim Laden der Likes:', err);
     if (isNetworkError(err)) renderOfflineBanner(true);
-    if (content) {
-      content.innerHTML = '<p style="color: #ef4444; font-size: 12px; text-align: center;">Liker-Liste konnte wegen eines Verbindungsfehlers nicht geladen werden.</p>';
-    }
+    if (content) content.innerHTML = '<p style="color: #ef4444; font-size: 12px; text-align: center;">Liker-Liste konnte wegen eines Verbindungsfehlers nicht geladen werden.</p>';
   }
 };
 
-/**
- * Öffnet das Kommentar-Modal für einen spezifischen Beitrag
- */
 window.openCommentsModal = async function(postId) {
   activeCommentPostId = postId;
   const modal = document.getElementById('comments-modal') || createCommentsModal();
@@ -714,12 +538,11 @@ window.openCommentsModal = async function(postId) {
   await loadCommentsForPost(postId);
 };
 
-/**
- * Lädt alle Kommentare für einen Beitrag und zeigt sie im Modal an (inkl. Melde-Button für Punkt 36)
- */
 async function loadCommentsForPost(postId) {
   const listContainer = document.getElementById('comments-list-container');
+  const commentInput = document.getElementById('new-comment-input');
   if (!listContainer) return;
+  if (commentInput) commentInput.disabled = false;
 
   if (!isDeviceOnline()) {
     renderOfflineBanner(true);
@@ -730,12 +553,17 @@ async function loadCommentsForPost(postId) {
   listContainer.innerHTML = '<p style="color: var(--text-muted); font-size: 12px; text-align: center;">Lade Kommentare...</p>';
 
   try {
-    const { data: comments, error } = await _supabase
-      .from('comments')
-      .select('*')
-      .eq('post_id', postId)
-      .order('created_at', { ascending: true });
+    const { data: postMeta } = await _supabase.from('media_posts').select('author_email').eq('id', postId).maybeSingle();
+    if (postMeta?.author_email) {
+      const visibility = await checkAuthorPostVisibility(postMeta.author_email);
+      if (!visibility.allowed) {
+        if (commentInput) commentInput.disabled = true;
+        listContainer.innerHTML = `<p style="color: var(--text-muted); font-size: 12px; text-align: center; padding: 20px;">${escapeHtmlText(visibility.noticeText || getPrivacyLabel('privacyPostsHiddenProfileNotice'))}</p>`;
+        return;
+      }
+    }
 
+    const { data: comments, error } = await _supabase.from('comments').select('*').eq('post_id', postId).order('created_at', { ascending: true });
     if (error) throw error;
 
     if (!comments || comments.length === 0) {
@@ -744,19 +572,12 @@ async function loadCommentsForPost(postId) {
     }
 
     await prefetchStaffBadges(comments.map(c => c.author_email));
-
     listContainer.innerHTML = '';
 
     for (const c of comments) {
       let authorName = c.author_email.split('@')[0];
       let authorAvatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
-
-      const { data: userData } = await _supabase
-        .from('users')
-        .select('full_name, avatar_url')
-        .eq('email', c.author_email)
-        .single();
-
+      const { data: userData } = await _supabase.from('users').select('full_name, avatar_url').eq('email', c.author_email).single();
       if (userData) {
         if (userData.full_name) authorName = userData.full_name;
         if (userData.avatar_url) authorAvatar = userData.avatar_url;
@@ -791,37 +612,24 @@ async function loadCommentsForPost(postId) {
           openContentReportModal({
             targetType: 'comment',
             targetId: c.id,
-            postId: postId,
+            postId,
             authorEmail: c.author_email,
             contentPreview: c.comment_text || ''
           });
         });
       }
-
       listContainer.appendChild(commentItem);
     }
   } catch (err) {
     console.error('Fehler beim Laden der Kommentare:', err);
     if (isNetworkError(err)) renderOfflineBanner(true);
-    listContainer.innerHTML = `
-      <div style="text-align: center; padding: 20px; color: #ef4444; font-size: 12px;">
-        Kommentare konnten nicht geladen werden.
-        <br><button type="button" onclick="window.openCommentsModal('${escapeHtmlAttr(postId)}')" class="btn btn-secondary btn-sm" style="margin-top: 8px;">Erneut versuchen 🔄</button>
-      </div>
-    `;
+    listContainer.innerHTML = `<div style="text-align: center; padding: 20px; color: #ef4444; font-size: 12px;">Kommentare konnten nicht geladen werden.<br><button type="button" onclick="window.openCommentsModal('${escapeHtmlAttr(postId)}')" class="btn btn-secondary btn-sm" style="margin-top: 8px;">Erneut versuchen 🔄</button></div>`;
   }
 }
 
-/**
- * Sendet einen neuen Kommentar ab (inkl. Moderations-Check & Offline-Schutz)
- */
 window.submitNewComment = async function() {
-  if (!state.currentUserEmail) {
-    alert('Bitte logge dich ein, um zu kommentieren.');
-    return;
-  }
+  if (!state.currentUserEmail) { alert('Bitte logge dich ein, um zu kommentieren.'); return; }
   if (!activeCommentPostId) return;
-
   if (!isDeviceOnline()) {
     renderOfflineBanner(true);
     alert('Du bist aktuell offline. Dein Kommentar konnte nicht gesendet werden.');
@@ -829,50 +637,31 @@ window.submitNewComment = async function() {
   }
 
   const input = document.getElementById('new-comment-input');
-  if (!input || !input.value.trim()) return;
+  if (!input || input.disabled || !input.value.trim()) return;
 
   const text = input.value.trim();
   if (!validateInputOrAlert(text)) return;
 
   try {
-    const { error } = await _supabase
-      .from('comments')
-      .insert([{
-        id: crypto.randomUUID(),
-        post_id: activeCommentPostId,
-        author_email: state.currentUserEmail,
-        comment_text: text,
-        created_at: new Date().toISOString()
-      }]);
-
+    const { error } = await _supabase.from('comments').insert([{
+      id: crypto.randomUUID(),
+      post_id: activeCommentPostId,
+      author_email: state.currentUserEmail,
+      comment_text: text,
+      created_at: new Date().toISOString()
+    }]);
     if (error) throw error;
 
     try {
-      const { data: postOwner } = await _supabase
-        .from('media_posts')
-        .select('author_email')
-        .eq('id', activeCommentPostId)
-        .maybeSingle();
-
+      const { data: postOwner } = await _supabase.from('media_posts').select('author_email').eq('id', activeCommentPostId).maybeSingle();
       if (postOwner?.author_email) {
-        await sendInteractionPush({
-          type: 'comment',
-          recipientEmail: postOwner.author_email,
-          actorEmail: state.currentUserEmail,
-          postId: activeCommentPostId,
-          previewText: text
-        });
+        await sendInteractionPush({ type: 'comment', recipientEmail: postOwner.author_email, actorEmail: state.currentUserEmail, postId: activeCommentPostId, previewText: text });
       }
     } catch (_notifErr) {}
 
     input.value = '';
     await loadCommentsForPost(activeCommentPostId);
-
-    const { count } = await _supabase
-      .from('comments')
-      .select('*', { count: 'exact', head: true })
-      .eq('post_id', activeCommentPostId);
-
+    const { count } = await _supabase.from('comments').select('*', { count: 'exact', head: true }).eq('post_id', activeCommentPostId);
     const commentCountEl = document.getElementById(`comment-count-${activeCommentPostId}`);
     if (commentCountEl) {
       commentCountEl.textContent = `${count || 0} 💬`;
@@ -888,9 +677,6 @@ window.submitNewComment = async function() {
   }
 };
 
-/**
- * Hilfsfunktion zum Erstellen des Kommentar-Modals
- */
 function createCommentsModal() {
   const modalDiv = document.createElement('div');
   modalDiv.id = 'comments-modal';
@@ -913,9 +699,6 @@ function createCommentsModal() {
   return modalDiv;
 }
 
-/**
- * Hilfsfunktion zum Erstellen eines dynamischen Info-Modals (für Likes)
- */
 function createInfoModal() {
   const modalDiv = document.createElement('div');
   modalDiv.id = 'dynamic-info-modal';
@@ -934,62 +717,62 @@ function createInfoModal() {
   return modalDiv;
 }
 
-/**
- * Berechnet den Engagement-Score eines Beitrags für den "For You"-Algorithmus.
- * Berücksichtigt Likes, Kommentare, Views und Zeitverfall (Recency Decay).
- */
 async function calculateEngagementScore(post) {
   const views = post.views || 0;
   const likes = Array.isArray(post.liked_by) ? post.liked_by.length : 0;
-
   let commentsCount = 0;
   if (isDeviceOnline()) {
     try {
-      const { count } = await _supabase
-        .from('comments')
-        .select('*', { count: 'exact', head: true })
-        .eq('post_id', post.id);
+      const { count } = await _supabase.from('comments').select('*', { count: 'exact', head: true }).eq('post_id', post.id);
       commentsCount = count || 0;
     } catch (_e) {}
   }
-
-  const createdAt = new Date(post.created_at).getTime();
-  const now = new Date().getTime();
-  const ageInHours = Math.max(1, (now - createdAt) / (1000 * 60 * 60));
-
-  const rawScore = (likes * 5) + (commentsCount * 10) + (views * 1);
-  const recencyDecay = Math.pow(ageInHours + 2, 1.5);
-
-  return rawScore / recencyDecay;
+  const ageInHours = Math.max(1, (Date.now() - new Date(post.created_at).getTime()) / (1000 * 60 * 60));
+  return ((likes * 5) + (commentsCount * 10) + views) / Math.pow(ageInHours + 2, 1.5);
 }
 
-/**
- * Richtet den IntersectionObserver für automatisches Abspielen & Zählen von Views ein
- */
 function setupFeedObserver() {
   if (observer) observer.disconnect();
-
   observer = new IntersectionObserver((entries) => {
     entries.forEach((entry) => {
       const video = entry.target.querySelector('video');
       const postId = entry.target.dataset.postId;
-
       if (entry.isIntersecting) {
         if (video) video.play().catch(() => {});
         if (postId && !entry.target.dataset.viewed) {
           entry.target.dataset.viewed = 'true';
           incrementPostView(postId);
         }
-      } else {
-        if (video) video.pause();
+      } else if (video) {
+        video.pause();
       }
     });
   }, { threshold: 0.65 });
 }
 
+async function fetchUsersMapByEmails(emails = []) {
+  const usersMap = new Map();
+  const cleanEmails = Array.from(new Set(emails.map((e) => String(e || '').trim()).filter(Boolean)));
+  if (cleanEmails.length === 0 || !isDeviceOnline()) return usersMap;
+
+  const queryEmails = Array.from(new Set(cleanEmails.flatMap((e) => [e, e.toLowerCase()])));
+  try {
+    const { data: userRows, error } = await _supabase
+      .from('users')
+      .select('email, full_name, avatar_url, account_type, is_verified_student, allow_non_student_posts')
+      .in('email', queryEmails);
+
+    if (!error && Array.isArray(userRows)) {
+      userRows.forEach((u) => {
+        if (u?.email) usersMap.set(String(u.email).trim().toLowerCase(), u);
+      });
+    }
+  } catch (_e) {}
+  return usersMap;
+}
+
 async function renderFeedPostsList(feedContainer, postsList, options = {}) {
   const { isOfflineFallback = false } = options;
-
   let processedPosts = [...postsList];
 
   if (activeSearchQuery) {
@@ -1000,26 +783,45 @@ async function renderFeedPostsList(feedContainer, postsList, options = {}) {
     });
   }
 
+  const authorEmails = processedPosts.map((p) => p.author_email).filter(Boolean);
+  const [followingSet, usersMap] = await Promise.all([
+    !isOfflineFallback ? fetchMyFollowingSet() : Promise.resolve(new Set()),
+    !isOfflineFallback ? fetchUsersMapByEmails(authorEmails) : Promise.resolve(new Map()),
+    !isOfflineFallback ? prefetchStaffBadges(authorEmails) : Promise.resolve()
+  ]);
+
+  let hiddenByPrivacyCount = 0;
+  processedPosts = processedPosts.filter((post) => {
+    const authorEmail = String(post.author_email || '').trim().toLowerCase();
+    const authorRow = usersMap.get(authorEmail) || (
+      typeof post._authorAllowNonStudentPosts === 'boolean'
+        ? {
+            email: authorEmail,
+            account_type: post._authorAccountType || (authorEmail.endsWith('.ac.at') ? 'student' : 'non_student'),
+            is_verified_student: Boolean(post._authorIsVerifiedStudent),
+            allow_non_student_posts: post._authorAllowNonStudentPosts
+          }
+        : null
+    );
+    const allowed = canViewAuthorPosts(authorRow, authorEmail);
+    if (!allowed) hiddenByPrivacyCount += 1;
+    return allowed;
+  });
+
   if (processedPosts.length === 0) {
-    const emptyMsg = activeSearchQuery
-      ? `Keine Beiträge für „${escapeHtmlText(activeSearchQuery)}“ gefunden.`
-      : 'Noch keine Beiträge in diesem Feed vorhanden.';
+    const emptyMsg = hiddenByPrivacyCount > 0 && !isCurrentUserStudent()
+      ? escapeHtmlText(getPrivacyLabel('privacyFeedFilteredNotice'))
+      : (activeSearchQuery
+        ? `Keine Beiträge für „${escapeHtmlText(activeSearchQuery)}“ gefunden.`
+        : 'Noch keine Beiträge in diesem Feed vorhanden.');
     feedContainer.innerHTML = `<p style="text-align: center; color: var(--text-muted); font-size: 13px; padding: 30px;">${emptyMsg}</p>`;
-    appendFeedFeedbackWidget(feedContainer, {
-      filter: state.currentReelFilter || 'foryou',
-      searchQuery: activeSearchQuery
-    });
+    appendFeedFeedbackWidget(feedContainer, { filter: state.currentReelFilter || 'foryou', searchQuery: activeSearchQuery });
     return;
   }
 
-  const [followingSet] = await Promise.all([
-    !isOfflineFallback ? fetchMyFollowingSet() : Promise.resolve(new Set()),
-    !isOfflineFallback ? prefetchStaffBadges(processedPosts.map(p => p.author_email).filter(Boolean)) : Promise.resolve()
-  ]);
-
   const followLabels = getFollowButtonLabels();
-
   feedContainer.innerHTML = '';
+
   if (isOfflineFallback) {
     const offlineNotice = document.createElement('div');
     offlineNotice.className = 'offline-fallback-box';
@@ -1032,6 +834,14 @@ async function renderFeedPostsList(feedContainer, postsList, options = {}) {
     feedContainer.appendChild(offlineNotice);
   }
 
+  if (hiddenByPrivacyCount > 0 && !isCurrentUserStudent()) {
+    const privacyInfo = document.createElement('div');
+    privacyInfo.className = 'privacy-feedback-box is-info';
+    privacyInfo.style.marginBottom = '12px';
+    privacyInfo.textContent = getPrivacyLabel('privacyFeedFilteredNotice');
+    feedContainer.appendChild(privacyInfo);
+  }
+
   setupFeedObserver();
 
   for (const post of processedPosts) {
@@ -1040,17 +850,13 @@ async function renderFeedPostsList(feedContainer, postsList, options = {}) {
     const safeAuthorEmail = escapeHtmlAttr(authorEmail);
     const safePostId = escapeHtmlAttr(post.id);
     const viewsCount = post.views || 0;
-
     const likedByList = Array.isArray(post.liked_by) ? post.liked_by : [];
     const likesCount = likedByList.length;
 
     let commentCount = 0;
     if (!isOfflineFallback && isDeviceOnline()) {
       try {
-        const { count } = await _supabase
-          .from('comments')
-          .select('*', { count: 'exact', head: true })
-          .eq('post_id', post.id);
+        const { count } = await _supabase.from('comments').select('*', { count: 'exact', head: true }).eq('post_id', post.id);
         commentCount = count || 0;
       } catch (_e) {}
     }
@@ -1059,20 +865,11 @@ async function renderFeedPostsList(feedContainer, postsList, options = {}) {
     let authorAvatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
     let isAuthorNonStudent = !normalizedAuthorEmail.endsWith('.ac.at');
 
-    if (!isOfflineFallback && isDeviceOnline()) {
-      try {
-        const { data: userData } = await _supabase
-          .from('users')
-          .select('full_name, avatar_url, account_type, is_verified_student')
-          .eq('email', authorEmail)
-          .single();
-
-        if (userData) {
-          if (userData.full_name) authorName = userData.full_name;
-          if (userData.avatar_url) authorAvatar = userData.avatar_url;
-          isAuthorNonStudent = !(userData.is_verified_student && userData.account_type !== 'non_student');
-        }
-      } catch (_e) {}
+    const userData = usersMap.get(normalizedAuthorEmail);
+    if (userData) {
+      if (userData.full_name) authorName = userData.full_name;
+      if (userData.avatar_url) authorAvatar = userData.avatar_url;
+      isAuthorNonStudent = !(userData.is_verified_student && userData.account_type !== 'non_student');
     }
 
     const safeAuthorName = escapeHtmlText(authorName);
@@ -1082,12 +879,8 @@ async function renderFeedPostsList(feedContainer, postsList, options = {}) {
       ? `<span class="account-type-badge account-type-badge--compact account-type-badge--community-overlay">${escapeHtmlText(getAccountTypeLabel('badgeNonStudent'))}</span>`
       : '';
 
-    const isOwnPost = Boolean(
-      state.currentUserEmail &&
-      state.currentUserEmail.trim().toLowerCase() === normalizedAuthorEmail
-    );
+    const isOwnPost = Boolean(state.currentUserEmail && state.currentUserEmail.trim().toLowerCase() === normalizedAuthorEmail);
     const isFollowingAuthor = followingSet.has(normalizedAuthorEmail);
-
     const followBtnHtml = !isOwnPost
       ? `<button type="button" class="inline-follow-btn inline-follow-btn--overlay ${isFollowingAuthor ? 'is-following' : ''}" data-follow-email="${escapeHtmlAttr(normalizedAuthorEmail)}" data-follow-name="${safeAuthorNameAttr}" aria-pressed="${isFollowingAuthor}" aria-label="${isFollowingAuthor ? `${safeAuthorNameAttr} nicht mehr folgen` : `${safeAuthorNameAttr} folgen`}" onclick="event.stopPropagation(); window.handleInlineFollowToggle('${safeAuthorEmail}', this)">${isFollowingAuthor ? followLabels.following : followLabels.follow}</button>`
       : '';
@@ -1114,54 +907,33 @@ async function renderFeedPostsList(feedContainer, postsList, options = {}) {
           ${followBtnHtml}
         </div>
         <p style="font-size: 12px; color: #e2e8f0; margin: 0; line-height: 1.35;">${parseHashtagsInText(post.caption || '')}</p>
-
         <div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 4px; flex-wrap: wrap;">
-          <span id="view-count-${safePostId}" style="background: rgba(0, 0, 0, 0.55); border: 1px solid rgba(255, 255, 255, 0.14); color: #e2e8f0; padding: 3px 10px; border-radius: 16px; backdrop-filter: blur(6px); font-size: 11px; font-weight: 700;">
-            👁️ ${viewsCount}
-          </span>
-
-          <button type="button" id="comment-count-${safePostId}" onclick="window.openCommentsModal('${safePostId}')" aria-label="Kommentare öffnen, aktuell ${commentCount} Kommentare" style="cursor: pointer; background: rgba(99, 102, 241, 0.25); border: 1px solid rgba(99, 102, 241, 0.45); color: #818cf8; padding: 3px 10px; border-radius: 16px; backdrop-filter: blur(6px); box-shadow: 0 2px 8px rgba(0,0,0,0.3); font-size: 11px; font-weight: 700;">
-            ${commentCount} 💬
-          </button>
-
-          <button type="button" id="like-count-${safePostId}" onclick="window.likePost('${safePostId}')" oncontextmenu="event.preventDefault(); window.openLikesModal('${safePostId}');" aria-label="Beitrag liken, aktuell ${likesCount} Likes" style="cursor: pointer; background: rgba(236, 72, 153, 0.25); border: 1px solid rgba(236, 72, 153, 0.45); color: #ec4899; padding: 3px 10px; border-radius: 16px; backdrop-filter: blur(6px); box-shadow: 0 2px 8px rgba(0,0,0,0.3); font-size: 11px; font-weight: 700;" title="Klicken zum Liken | Rechtsklick für Liker-Liste">
-            ${likesCount} ❤️
-          </button>
-
-          <button type="button" class="mod-report-post-btn" aria-label="Beitrag von ${safeAuthorName} melden" title="Beitrag melden">
-            🚩
-          </button>
+          <span id="view-count-${safePostId}" style="background: rgba(0, 0, 0, 0.55); border: 1px solid rgba(255, 255, 255, 0.14); color: #e2e8f0; padding: 3px 10px; border-radius: 16px; backdrop-filter: blur(6px); font-size: 11px; font-weight: 700;">👁️ ${viewsCount}</span>
+          <button type="button" id="comment-count-${safePostId}" onclick="window.openCommentsModal('${safePostId}')" aria-label="Kommentare öffnen, aktuell ${commentCount} Kommentare" style="cursor: pointer; background: rgba(99, 102, 241, 0.25); border: 1px solid rgba(99, 102, 241, 0.45); color: #818cf8; padding: 3px 10px; border-radius: 16px; backdrop-filter: blur(6px); box-shadow: 0 2px 8px rgba(0,0,0,0.3); font-size: 11px; font-weight: 700;">${commentCount} 💬</button>
+          <button type="button" id="like-count-${safePostId}" onclick="window.likePost('${safePostId}')" oncontextmenu="event.preventDefault(); window.openLikesModal('${safePostId}');" aria-label="Beitrag liken, aktuell ${likesCount} Likes" style="cursor: pointer; background: rgba(236, 72, 153, 0.25); border: 1px solid rgba(236, 72, 153, 0.45); color: #ec4899; padding: 3px 10px; border-radius: 16px; backdrop-filter: blur(6px); box-shadow: 0 2px 8px rgba(0,0,0,0.3); font-size: 11px; font-weight: 700;" title="Klicken zum Liken | Rechtsklick für Liker-Liste">${likesCount} ❤️</button>
+          <button type="button" class="mod-report-post-btn" aria-label="Beitrag von ${safeAuthorName} melden" title="Beitrag melden">🚩</button>
         </div>
       </div>
     `;
 
-    const reportPostBtn = card.querySelector('.mod-report-post-btn');
-    if (reportPostBtn) {
-      reportPostBtn.addEventListener('click', () => {
-        openContentReportModal({
-          targetType: 'post',
-          targetId: post.id,
-          postId: post.id,
-          authorEmail: authorEmail,
-          contentPreview: post.caption || '',
-          mediaUrl: post.media_url || ''
-        });
+    card.querySelector('.mod-report-post-btn')?.addEventListener('click', () => {
+      openContentReportModal({
+        targetType: 'post',
+        targetId: post.id,
+        postId: post.id,
+        authorEmail,
+        contentPreview: post.caption || '',
+        mediaUrl: post.media_url || ''
       });
-    }
+    });
 
     feedContainer.appendChild(card);
     if (observer) observer.observe(card);
   }
 
-  appendFeedFeedbackWidget(feedContainer, {
-    filter: state.currentReelFilter || 'foryou',
-    searchQuery: activeSearchQuery
-  });
+  appendFeedFeedbackWidget(feedContainer, { filter: state.currentReelFilter || 'foryou', searchQuery: activeSearchQuery });
 }
 
-/**
- * Lädt den Campus-Feed (For You mit Algorithmus, Discover, Following, sowie Hashtag-Filter & Offline-Fallback)
- */
 export async function loadCampusFeed(filter = 'foryou') {
   initFeedSearchControls();
   const searchInput = document.getElementById('feed-search-input');
@@ -1203,10 +975,8 @@ export async function loadCampusFeed(filter = 'foryou') {
         .ilike('follower_email', state.currentUserEmail);
 
       if (followErr) throw followErr;
-
       const followingEmails = follows ? follows.map(f => f.following_email).filter(Boolean) : [];
       followingEmails.push(state.currentUserEmail);
-
       query = query.in('author_email', followingEmails).order('created_at', { ascending: false }).limit(50);
     } else if (filter === 'discover') {
       query = query.order('created_at', { ascending: false }).limit(20);
@@ -1220,7 +990,14 @@ export async function loadCampusFeed(filter = 'foryou') {
     renderOfflineBanner(false);
 
     let processedPosts = [...posts];
-    if (filter !== 'following') writeCachedFeedPosts(processedPosts);
+    if (filter !== 'following') {
+      const usersMap = await fetchUsersMapByEmails(processedPosts.map(p => p.author_email).filter(Boolean));
+      const cacheReady = processedPosts.filter((p) => canViewAuthorPosts(usersMap.get(String(p.author_email || '').trim().toLowerCase()) || null, p.author_email)).map((p) => {
+        const u = usersMap.get(String(p.author_email || '').trim().toLowerCase());
+        return u ? { ...p, _authorAccountType: u.account_type, _authorIsVerifiedStudent: u.is_verified_student, _authorAllowNonStudentPosts: u.allow_non_student_posts !== false } : p;
+      });
+      writeCachedFeedPosts(cacheReady);
+    }
 
     if (filter === 'foryou') {
       const scoredPosts = [];
@@ -1244,18 +1021,10 @@ export async function loadCampusFeed(filter = 'foryou') {
         return;
       }
     }
-    feedContainer.innerHTML = `
-      <div style="text-align: center; color: #ef4444; font-size: 13px; padding: 30px;">
-        <div>${offline ? '📡 Netzwerkverlust – Campus-Feed konnte nicht geladen werden.' : 'Fehler beim Laden der Beiträge.'}</div>
-        <button type="button" onclick="window.loadCampusFeed('${escapeHtmlAttr(filter)}')" class="btn btn-secondary btn-sm" style="margin-top: 10px;">Erneut versuchen 🔄</button>
-      </div>
-    `;
+    feedContainer.innerHTML = `<div style="text-align: center; color: #ef4444; font-size: 13px; padding: 30px;"><div>${offline ? '📡 Netzwerkverlust – Campus-Feed konnte nicht geladen werden.' : 'Fehler beim Laden der Beiträge.'}</div><button type="button" onclick="window.loadCampusFeed('${escapeHtmlAttr(filter)}')" class="btn btn-secondary btn-sm" style="margin-top: 10px;">Erneut versuchen 🔄</button></div>`;
   }
 }
 
-/**
- * Lädt die eigenen Beiträge des angemeldeten Benutzers für das Profil
- */
 export async function loadMyProfilePosts() {
   const grid = document.getElementById('my-profile-posts-grid');
   if (!grid || !state.currentUserEmail) return;
@@ -1264,9 +1033,7 @@ export async function loadMyProfilePosts() {
 
   if (!isDeviceOnline()) {
     renderOfflineBanner(true);
-    const cachedMine = readCachedFeedPosts().filter(
-      (p) => (p.author_email || '').toLowerCase() === state.currentUserEmail.toLowerCase()
-    );
+    const cachedMine = readCachedFeedPosts().filter((p) => (p.author_email || '').toLowerCase() === state.currentUserEmail.toLowerCase());
     if (cachedMine.length === 0) {
       grid.innerHTML = '<p style="font-size: 11px; color: var(--text-muted);">Offline – eigene Beiträge können aktuell nicht geladen werden.</p>';
       return;
@@ -1286,12 +1053,7 @@ export async function loadMyProfilePosts() {
   grid.innerHTML = '<p style="font-size: 11px; color: var(--text-muted);">Lade deine Beiträge...</p>';
 
   try {
-    const { data: posts, error } = await _supabase
-      .from('media_posts')
-      .select('*')
-      .eq('author_email', state.currentUserEmail)
-      .order('created_at', { ascending: false });
-
+    const { data: posts, error } = await _supabase.from('media_posts').select('*').eq('author_email', state.currentUserEmail).order('created_at', { ascending: false });
     if (error) throw error;
 
     if (!posts || posts.length === 0) {
@@ -1314,10 +1076,7 @@ export async function loadMyProfilePosts() {
       let commentsCount = 0;
       if (isDeviceOnline()) {
         try {
-          const { count } = await _supabase
-            .from('comments')
-            .select('*', { count: 'exact', head: true })
-            .eq('post_id', post.id);
+          const { count } = await _supabase.from('comments').select('*', { count: 'exact', head: true }).eq('post_id', post.id);
           commentsCount = count || 0;
         } catch (_e) {}
       }
@@ -1329,7 +1088,6 @@ export async function loadMyProfilePosts() {
           <button type="button" style="background: transparent; border: none; padding: 0; font-size: 9px; cursor: pointer; color: #ec4899;" onclick="window.openLikesModal('${safePostId}')">❤️ ${likes}</button>
         </div>
       `;
-
       grid.appendChild(item);
     });
   } catch (err) {
@@ -1351,11 +1109,7 @@ function getOrCreatePublicStaffBadgeContainer(badgeContainer) {
 
 function getQrButtonLabelText() {
   try {
-    const lang = (
-      localStorage.getItem('pure_logic_lang') ||
-      localStorage.getItem('lang') ||
-      'de'
-    ).toLowerCase();
+    const lang = (localStorage.getItem('pure_logic_lang') || localStorage.getItem('lang') || 'de').toLowerCase();
     const label = window.translations?.[lang]?.qrOpenCardBtn || window.translations?.de?.qrOpenCardBtn;
     if (label) return label;
   } catch (_e) {}
@@ -1371,22 +1125,13 @@ function renderPublicQrCardButton(parentNode, targetEmail) {
     qrContainer.style.cssText = 'margin-top: 6px;';
     parentNode.appendChild(qrContainer);
   }
-  const safeEmail = escapeHtmlAttr(targetEmail);
-  qrContainer.innerHTML = `
-    <button type="button" onclick="if(window.openQrBusinessCardModal) window.openQrBusinessCardModal('${safeEmail}')" class="btn btn-secondary btn-sm" style="padding: 5px 12px; font-size: 11px; font-weight: 800;">
-      ${escapeHtmlText(getQrButtonLabelText())}
-    </button>
-  `;
+  qrContainer.innerHTML = `<button type="button" onclick="if(window.openQrBusinessCardModal) window.openQrBusinessCardModal('${escapeHtmlAttr(targetEmail)}')" class="btn btn-secondary btn-sm" style="padding: 5px 12px; font-size: 11px; font-weight: 800;">${escapeHtmlText(getQrButtonLabelText())}</button>`;
 }
 
-/**
- * Öffnet ein öffentliches Nutzerprofil (unterstützt Studierende & Nicht-Studierende inkl. Follow-Recht)
- */
 window.openPublicProfile = async function(email) {
   if (!email) return;
   const modal = document.getElementById('public-profile-modal');
   if (!modal) return;
-
   modal.classList.remove('hidden');
 
   const avatar = document.getElementById('pub-profile-avatar');
@@ -1399,9 +1144,7 @@ window.openPublicProfile = async function(email) {
   const pubStaffContainer = getOrCreatePublicStaffBadgeContainer(badgeContainer);
   const postsGrid = document.getElementById('pub-profile-posts-grid');
 
-  if (pubStaffContainer) {
-    pubStaffContainer.innerHTML = renderStaffBadgeHtml(email, { compact: false, showDetails: true, clickable: true });
-  }
+  if (pubStaffContainer) pubStaffContainer.innerHTML = renderStaffBadgeHtml(email, { compact: false, showDetails: true, clickable: true });
 
   let followBtnContainer = document.getElementById('pub-profile-follow-container');
   if (!followBtnContainer && fullname && fullname.parentNode) {
@@ -1428,40 +1171,22 @@ window.openPublicProfile = async function(email) {
 
   const safeTargetEmail = escapeHtmlAttr(email);
   const normalizedTarget = String(email || '').trim().toLowerCase();
-  const isOwnProfile = Boolean(
-    state.currentUserEmail &&
-    state.currentUserEmail.trim().toLowerCase() === normalizedTarget
-  );
+  const isOwnProfile = Boolean(state.currentUserEmail && state.currentUserEmail.trim().toLowerCase() === normalizedTarget);
   const followLabels = getFollowButtonLabels();
 
   try {
     if (followBtnContainer && !isOwnProfile) {
       let isFollowing = false;
       if (state.currentUserEmail) {
-        const { data: existingFollow } = await _supabase
-          .from('follows')
-          .select('id')
-          .ilike('follower_email', state.currentUserEmail)
-          .ilike('following_email', email)
-          .maybeSingle();
+        const { data: existingFollow } = await _supabase.from('follows').select('id').ilike('follower_email', state.currentUserEmail).ilike('following_email', email).maybeSingle();
         isFollowing = !!existingFollow;
       }
-
-      followBtnContainer.innerHTML = `
-        <button type="button" class="inline-follow-btn inline-follow-btn--profile ${isFollowing ? 'is-following' : ''}" data-follow-email="${escapeHtmlAttr(normalizedTarget)}" data-follow-name="${escapeHtmlAttr(email.split('@')[0])}" aria-pressed="${isFollowing}" onclick="window.handleInlineFollowToggle('${safeTargetEmail}', this)">
-          ${isFollowing ? followLabels.following : followLabels.follow}
-        </button>
-      `;
+      followBtnContainer.innerHTML = `<button type="button" class="inline-follow-btn inline-follow-btn--profile ${isFollowing ? 'is-following' : ''}" data-follow-email="${escapeHtmlAttr(normalizedTarget)}" data-follow-name="${escapeHtmlAttr(email.split('@')[0])}" aria-pressed="${isFollowing}" onclick="window.handleInlineFollowToggle('${safeTargetEmail}', this)">${isFollowing ? followLabels.following : followLabels.follow}</button>`;
     } else if (followBtnContainer) {
       followBtnContainer.innerHTML = '';
     }
 
-    const { data: userData } = await _supabase
-      .from('users')
-      .select('*')
-      .eq('email', email)
-      .single();
-
+    const { data: userData } = await _supabase.from('users').select('*').eq('email', email).single();
     if (userData) {
       cacheStaffMeta(email, userData);
       const isStudent = Boolean(userData.is_verified_student && userData.account_type !== 'non_student');
@@ -1474,20 +1199,15 @@ window.openPublicProfile = async function(email) {
       if (bio) bio.textContent = userData.bio || 'Keine Bio hinterlegt.';
 
       const followBtnInProfile = followBtnContainer?.querySelector('[data-follow-email]');
-      if (followBtnInProfile && userData.full_name) {
-        followBtnInProfile.setAttribute('data-follow-name', userData.full_name);
-      }
+      if (followBtnInProfile && userData.full_name) followBtnInProfile.setAttribute('data-follow-name', userData.full_name);
 
       if (badgeContainer) {
         badgeContainer.innerHTML = isStudent
           ? `<span class="account-type-badge account-type-badge--student">${escapeHtmlText(getAccountTypeLabel('badgeVerifiedStudent'))}</span>`
           : `<span class="account-type-badge account-type-badge--community">${escapeHtmlText(getAccountTypeLabel('badgeNonStudent'))}</span>`;
       }
-
       if (pubStaffContainer) {
-        pubStaffContainer.innerHTML = userData.is_staff_verified
-          ? renderStaffBadgeHtml(userData, { compact: false, showDetails: true, clickable: true })
-          : '';
+        pubStaffContainer.innerHTML = userData.is_staff_verified ? renderStaffBadgeHtml(userData, { compact: false, showDetails: true, clickable: true }) : '';
       }
     } else {
       if (fullname) fullname.textContent = email.split('@')[0];
@@ -1498,12 +1218,13 @@ window.openPublicProfile = async function(email) {
 
     await loadPublicStoryHighlights(email);
 
-    const { data: userPosts } = await _supabase
-      .from('media_posts')
-      .select('*')
-      .eq('author_email', email)
-      .order('created_at', { ascending: false });
+    const visibility = await checkAuthorPostVisibility(email, userData || null);
+    if (!visibility.allowed) {
+      if (postsGrid) postsGrid.innerHTML = `<p style="font-size: 11px; color: var(--text-muted); grid-column: span 3;">${escapeHtmlText(visibility.noticeText || getPrivacyLabel('privacyPostsHiddenProfileNotice'))}</p>`;
+      return;
+    }
 
+    const { data: userPosts } = await _supabase.from('media_posts').select('*').eq('author_email', email).order('created_at', { ascending: false });
     if (postsGrid) {
       if (!userPosts || userPosts.length === 0) {
         postsGrid.innerHTML = '<p style="font-size: 11px; color: var(--text-muted); grid-column: span 3;">Keine Beiträge vorhanden.</p>';
@@ -1534,20 +1255,11 @@ window.openPublicProfile = async function(email) {
   }
 };
 
-/**
- * Direkter Inline-Follow-Toggle für Beiträge, Live-Streams & Profile (Studierende dürfen auch Nicht-Studierenden folgen)
- */
 window.handleInlineFollowToggle = async function(targetEmail, triggerButton = null, options = {}) {
   const cleanTarget = String(targetEmail || '').trim();
   if (!cleanTarget) return false;
-
-  if (!state.currentUserEmail) {
-    alert('Bitte logge dich ein, um anderen Nutzern zu folgen.');
-    return false;
-  }
-
+  if (!state.currentUserEmail) { alert('Bitte logge dich ein, um anderen Nutzern zu folgen.'); return false; }
   if (state.currentUserEmail.trim().toLowerCase() === cleanTarget.toLowerCase()) return false;
-
   if (!isDeviceOnline()) {
     renderOfflineBanner(true);
     alert('Keine Internetverbindung. Folgen/Entfolgen ist im Offline-Modus nicht möglich.');
@@ -1555,51 +1267,27 @@ window.handleInlineFollowToggle = async function(targetEmail, triggerButton = nu
   }
 
   if (triggerButton && triggerButton.dataset.followBusy === '1') return false;
-
-  if (triggerButton) {
-    triggerButton.dataset.followBusy = '1';
-    triggerButton.disabled = true;
-  }
+  if (triggerButton) { triggerButton.dataset.followBusy = '1'; triggerButton.disabled = true; }
 
   try {
-    const { data: existing, error: selErr } = await _supabase
-      .from('follows')
-      .select('id')
-      .ilike('follower_email', state.currentUserEmail)
-      .ilike('following_email', cleanTarget)
-      .maybeSingle();
-
+    const { data: existing, error: selErr } = await _supabase.from('follows').select('id').ilike('follower_email', state.currentUserEmail).ilike('following_email', cleanTarget).maybeSingle();
     if (selErr) throw selErr;
 
     let nextFollowingState = false;
-
     if (existing) {
-      const { error: delErr } = await _supabase
-        .from('follows')
-        .delete()
-        .ilike('follower_email', state.currentUserEmail)
-        .ilike('following_email', cleanTarget);
-
+      const { error: delErr } = await _supabase.from('follows').delete().ilike('follower_email', state.currentUserEmail).ilike('following_email', cleanTarget);
       if (delErr) throw delErr;
       nextFollowingState = false;
     } else {
-      const { error: insErr } = await _supabase
-        .from('follows')
-        .insert([{
-          id: crypto.randomUUID(),
-          follower_email: state.currentUserEmail,
-          following_email: cleanTarget,
-          created_at: new Date().toISOString()
-        }]);
-
+      const { error: insErr } = await _supabase.from('follows').insert([{
+        id: crypto.randomUUID(),
+        follower_email: state.currentUserEmail,
+        following_email: cleanTarget,
+        created_at: new Date().toISOString()
+      }]);
       if (insErr) throw insErr;
       nextFollowingState = true;
-
-      await sendInteractionPush({
-        type: 'follow',
-        recipientEmail: cleanTarget,
-        actorEmail: state.currentUserEmail
-      });
+      await sendInteractionPush({ type: 'follow', recipientEmail: cleanTarget, actorEmail: state.currentUserEmail });
     }
 
     syncAllFollowButtonsUi(cleanTarget, nextFollowingState);
@@ -1609,7 +1297,6 @@ window.handleInlineFollowToggle = async function(targetEmail, triggerButton = nu
       const reelsTab = document.getElementById('tab-reels');
       if (reelsTab && !reelsTab.classList.contains('hidden')) loadCampusFeed('following');
     }
-
     return nextFollowingState;
   } catch (err) {
     console.error('Fehler beim Follow-Wechsel:', err);
@@ -1621,16 +1308,10 @@ window.handleInlineFollowToggle = async function(targetEmail, triggerButton = nu
     }
     return false;
   } finally {
-    if (triggerButton) {
-      delete triggerButton.dataset.followBusy;
-      triggerButton.disabled = false;
-    }
+    if (triggerButton) { delete triggerButton.dataset.followBusy; triggerButton.disabled = false; }
   }
 };
 
-/**
- * Umschalten der Follow-Beziehung (abwärtskompatibler Wrapper)
- */
 window.toggleFollowUser = async function(targetEmail, options = {}) {
   return window.handleInlineFollowToggle(targetEmail, null, options);
 };
@@ -1639,9 +1320,6 @@ window.closePublicProfileModal = function() {
   document.getElementById('public-profile-modal')?.classList.add('hidden');
 };
 
-/**
- * Setzt den aktiven Reel-Filter
- */
 export function setReelFilter(filterType) {
   state.currentReelFilter = filterType;
   document.querySelectorAll('.feed-filter-bar .feed-subtab-btn').forEach((btn) => {
@@ -1652,25 +1330,13 @@ export function setReelFilter(filterType) {
 
   if (filterType === 'foryou') {
     const el = document.getElementById('subtab-foryou');
-    if (el) {
-      el.classList.add('active');
-      el.setAttribute('aria-selected', 'true');
-      el.style.color = 'var(--primary)';
-    }
+    if (el) { el.classList.add('active'); el.setAttribute('aria-selected', 'true'); el.style.color = 'var(--primary)'; }
   } else if (filterType === 'discover') {
     const el = document.getElementById('subtab-discover');
-    if (el) {
-      el.classList.add('active');
-      el.setAttribute('aria-selected', 'true');
-      el.style.color = 'var(--primary)';
-    }
+    if (el) { el.classList.add('active'); el.setAttribute('aria-selected', 'true'); el.style.color = 'var(--primary)'; }
   } else if (filterType === 'following') {
     const el = document.getElementById('subtab-following');
-    if (el) {
-      el.classList.add('active');
-      el.setAttribute('aria-selected', 'true');
-      el.style.color = 'var(--primary)';
-    }
+    if (el) { el.classList.add('active'); el.setAttribute('aria-selected', 'true'); el.style.color = 'var(--primary)'; }
   }
 
   loadCampusFeed(filterType);
@@ -1685,7 +1351,6 @@ document.addEventListener('DOMContentLoaded', () => {
   initFeedSearchControls();
 });
 
-// Global bereitstellen
 window.openUploadModal = openUploadModal;
 window.closeMediaUploadModal = closeMediaUploadModal;
 window.handleMediaSelection = handleMediaSelection;

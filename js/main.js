@@ -1,4 +1,4 @@
-// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34/35/36/38/39/40/41/42/43/45/48/49/50/61/62)
+// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34/35/36/38/39/40/41/42/43/45/48/49/50/51/61/62)
 import { _supabase } from './config.js';
 import { state } from './state.js';
 import { checkPasswordRecoveryFlow } from './auth.js';
@@ -145,6 +145,11 @@ window.retryNetworkSync = async function() {
       () => _supabase.from('users').select('*').eq('email', state.currentUserEmail).maybeSingle(),
       { silent: true, onError: () => {} }
     );
+
+    if (refreshedUser) {
+      state.allowNonStudentContact = refreshedUser.allow_non_student_contact !== false;
+      state.allowNonStudentPosts = refreshedUser.allow_non_student_posts !== false;
+    }
 
     await Promise.all([
       flushPendingUnbanAppeals().catch(() => {}),
@@ -420,7 +425,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     state.currentUserEmail = null;
     state.accountType = 'student';
     state.isVerifiedStudent = false;
+    state.isAdminUser = false;
     state.allowNonStudentContact = true;
+    state.allowNonStudentPosts = true;
     localStorage.clear();
     sessionStorage.clear();
     window.location.href = window.location.pathname;
@@ -616,6 +623,7 @@ async function initMainAppSession() {
   flushPendingFeedFeedback().catch(() => {});
 
   let isMasterAdmin = state.currentUserEmail?.toLowerCase() === 'office@pure-logic.at' || state.currentUserEmail?.toLowerCase().includes('admin');
+  state.isAdminUser = Boolean(isMasterAdmin);
 
   const { data: userData } = await safeAsyncAction(
     () => _supabase.from('users').select('*').eq('email', state.currentUserEmail).maybeSingle(),
@@ -631,7 +639,9 @@ async function initMainAppSession() {
     state.isVerifiedStudent = isStudent;
     state.accountType = isStudent ? 'student' : 'non_student';
     state.allowNonStudentContact = userData.allow_non_student_contact !== false;
+    state.allowNonStudentPosts = userData.allow_non_student_posts !== false;
     if (isMasterAdmin || userData.is_admin || userData.role === 'admin') isMasterAdmin = true;
+    state.isAdminUser = Boolean(isMasterAdmin);
 
     const userHandleInput = document.getElementById('profile-username');
     const userFullNameInput = document.getElementById('profile-fullname');

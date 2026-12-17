@@ -30,6 +30,7 @@ export const state = {
   accountType: 'student',
   isVerifiedStudent: false,
   allowNonStudentContact: true,
+  allowNonStudentPosts: true,
   currentLanguage: 'de',
   currentReelFilter: 'foryou',
   currentFilter: 'Alle',
