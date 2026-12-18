@@ -1,6 +1,6 @@
-// js/features/moderation-log.js - Punkt 36: Moderations-Log für gemeldete Beiträge und Kommentare
+// js/features/moderation-log.js - Punkt 36 & 64: Moderations-Log für gemeldete Beiträge und Kommentare
 import { _supabase } from '../config.js';
-import { state } from '../state.js';
+import { state, isMasterAdminEmail, isCurrentUserAdmin } from '../state.js';
 import { renderOfflineBanner, isNetworkError } from '../network.js';
 import { prefetchStaffBadges, renderStaffBadgeHtml } from './staff-verification.js';
 import './moderation-i18n.js';
@@ -16,15 +16,11 @@ let currentStatusFilter = 'all';    // 'all' | 'open' | 'in_review' | 'resolved'
 let currentTypeFilter = 'all';      // 'all' | 'post' | 'comment'
 let currentSearchTerm = '';
 let isAdminRoleCache = null;
+let cachedAdminEmail = '';
 
 function getLangCode() {
   try {
-    return (
-      localStorage.getItem('pure_logic_lang') ||
-      localStorage.getItem('preferred_lang') ||
-      localStorage.getItem('lang') ||
-      'de'
-    ).toLowerCase();
+    return (localStorage.getItem('pure_logic_lang') || localStorage.getItem('preferred_lang') || localStorage.getItem('lang') || 'de').toLowerCase();
   } catch (_e) {
     return 'de';
   }
@@ -41,12 +37,7 @@ function isDeviceOnline() {
 }
 
 function escapeHtml(str) {
-  return String(str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+  return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 function sanitizeMediaUrl(url) {
@@ -76,13 +67,7 @@ function writeCache(key, data) {
 function formatDateTime(iso) {
   if (!iso) return '-';
   try {
-    return new Date(iso).toLocaleString('de-AT', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
+    return new Date(iso).toLocaleString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   } catch (_e) {
     return String(iso);
   }
@@ -102,15 +87,11 @@ function getReasonLabel(reason) {
 
 function getStatusMeta(status) {
   switch (status) {
-    case 'in_review':
-      return { label: tMod('modStatusInReview', 'In Prüfung'), cls: 'mod-status-pill--review' };
-    case 'resolved':
-      return { label: tMod('modStatusResolved', 'Erledigt'), cls: 'mod-status-pill--resolved' };
-    case 'dismissed':
-      return { label: tMod('modStatusDismissed', 'Abgewiesen'), cls: 'mod-status-pill--dismissed' };
+    case 'in_review': return { label: tMod('modStatusInReview', 'In Prüfung'), cls: 'mod-status-pill--review' };
+    case 'resolved': return { label: tMod('modStatusResolved', 'Erledigt'), cls: 'mod-status-pill--resolved' };
+    case 'dismissed': return { label: tMod('modStatusDismissed', 'Abgewiesen'), cls: 'mod-status-pill--dismissed' };
     case 'open':
-    default:
-      return { label: tMod('modStatusOpen', 'Offen'), cls: 'mod-status-pill--open' };
+    default: return { label: tMod('modStatusOpen', 'Offen'), cls: 'mod-status-pill--open' };
   }
 }
 
@@ -128,21 +109,31 @@ function getActionLabel(action) {
 
 async function checkIsAdminUser() {
   const email = (state.currentUserEmail || '').trim().toLowerCase();
-  if (!email) return false;
-  if (email === 'office@pure-logic.at' || email.includes('admin')) {
+  if (!email) {
+    isAdminRoleCache = false;
+    cachedAdminEmail = '';
+    return false;
+  }
+  if (cachedAdminEmail !== email) {
+    cachedAdminEmail = email;
+    isAdminRoleCache = null;
+  }
+  if (isCurrentUserAdmin() || isMasterAdminEmail(email)) {
     isAdminRoleCache = true;
     return true;
   }
-  if (isAdminRoleCache === true) return true;
+  if (isAdminRoleCache !== null) return isAdminRoleCache;
+  if (!isDeviceOnline()) return false;
 
   try {
     const { data } = await _supabase
       .from('users')
-      .select('is_admin')
+      .select('is_admin, role')
       .eq('email', state.currentUserEmail)
       .maybeSingle();
 
-    isAdminRoleCache = !!data?.is_admin;
+    isAdminRoleCache = Boolean(data?.is_admin || data?.role === 'admin');
+    if (isAdminRoleCache) state.isAdminUser = true;
     return isAdminRoleCache;
   } catch (_e) {
     return false;
@@ -181,15 +172,10 @@ export function openContentReportModal(payload = {}) {
 
   if (reasonSelect) reasonSelect.value = 'hate_speech';
   if (detailsInput) detailsInput.value = '';
-  if (msgBox) {
-    msgBox.classList.add('hidden');
-    msgBox.textContent = '';
-  }
+  if (msgBox) { msgBox.classList.add('hidden'); msgBox.textContent = ''; }
 
   if (previewBox) {
-    const typeBadge = targetType === 'comment'
-      ? tMod('modTypeComment', 'Kommentar')
-      : tMod('modTypePost', 'Beitrag');
+    const typeBadge = targetType === 'comment' ? tMod('modTypeComment', 'Kommentar') : tMod('modTypePost', 'Beitrag');
     const snippet = pendingReportTarget.contentPreview
       ? escapeHtml(pendingReportTarget.contentPreview.slice(0, 180))
       : tMod('modNoTextSnapshot', '(Medienbeitrag ohne Beschreibung)');
@@ -203,9 +189,7 @@ export function openContentReportModal(payload = {}) {
   }
 
   modal.classList.remove('hidden');
-  requestAnimationFrame(() => {
-    if (reasonSelect instanceof HTMLElement) reasonSelect.focus();
-  });
+  requestAnimationFrame(() => { if (reasonSelect instanceof HTMLElement) reasonSelect.focus(); });
 }
 
 export function closeContentReportModal() {
@@ -221,9 +205,7 @@ function showContentReportModalMsg(text, isError = false) {
   msgBox.classList.remove('hidden');
   msgBox.style.background = isError ? 'rgba(239, 68, 68, 0.14)' : 'rgba(16, 185, 129, 0.14)';
   msgBox.style.color = isError ? 'var(--danger)' : 'var(--success)';
-  msgBox.style.border = isError
-    ? '1px solid rgba(239, 68, 68, 0.35)'
-    : '1px solid rgba(16, 185, 129, 0.35)';
+  msgBox.style.border = isError ? '1px solid rgba(239, 68, 68, 0.35)' : '1px solid rgba(16, 185, 129, 0.35)';
 }
 
 /**
@@ -234,10 +216,7 @@ export async function submitContentReport() {
 
   if (!isDeviceOnline()) {
     renderOfflineBanner(true);
-    showContentReportModalMsg(
-      tMod('modOfflineReportError', 'Du bist aktuell offline. Meldungen können nur mit Internetverbindung gesendet werden.'),
-      true
-    );
+    showContentReportModalMsg(tMod('modOfflineReportError', 'Du bist aktuell offline. Meldungen können nur mit Internetverbindung gesendet werden.'), true);
     return;
   }
 
@@ -246,10 +225,7 @@ export async function submitContentReport() {
   const submitBtn = document.getElementById('content-report-submit-btn');
 
   if (details.length > 800) {
-    showContentReportModalMsg(
-      tMod('modDetailsTooLong', 'Bitte beschränke deine Begründung auf maximal 800 Zeichen.'),
-      true
-    );
+    showContentReportModalMsg(tMod('modDetailsTooLong', 'Bitte beschränke deine Begründung auf maximal 800 Zeichen.'), true);
     return;
   }
 
@@ -269,82 +245,62 @@ export async function submitContentReport() {
       .maybeSingle();
 
     if (existingOpen?.id) {
-      showContentReportModalMsg(
-        tMod('modAlreadyReported', 'Du hast diesen Inhalt bereits gemeldet. Unser Moderationsteam prüft den Fall.'),
-        true
-      );
+      showContentReportModalMsg(tMod('modAlreadyReported', 'Du hast diesen Inhalt bereits gemeldet. Unser Moderationsteam prüft den Fall.'), true);
       return;
     }
 
     const reportId = crypto.randomUUID();
     const nowIso = new Date().toISOString();
-    const snapshot = pendingReportTarget.contentPreview
-      ? pendingReportTarget.contentPreview.slice(0, 500)
-      : '';
+    const snapshot = pendingReportTarget.contentPreview ? pendingReportTarget.contentPreview.slice(0, 500) : '';
 
-    const { error: insertErr } = await _supabase
-      .from('moderation_reports')
-      .insert([{
-        id: reportId,
-        target_type: pendingReportTarget.targetType,
-        target_id: pendingReportTarget.targetId,
-        post_id: pendingReportTarget.postId,
-        reported_author_email: pendingReportTarget.authorEmail,
-        reporter_email: state.currentUserEmail,
-        reason,
-        details: details || null,
-        content_snapshot: snapshot || null,
-        content_media_url: pendingReportTarget.mediaUrl || null,
-        status: 'open',
-        created_at: nowIso,
-        updated_at: nowIso
-      }]);
+    const { error: insertErr } = await _supabase.from('moderation_reports').insert([{
+      id: reportId,
+      target_type: pendingReportTarget.targetType,
+      target_id: pendingReportTarget.targetId,
+      post_id: pendingReportTarget.postId,
+      reported_author_email: pendingReportTarget.authorEmail,
+      reporter_email: state.currentUserEmail,
+      reason,
+      details: details || null,
+      content_snapshot: snapshot || null,
+      content_media_url: pendingReportTarget.mediaUrl || null,
+      status: 'open',
+      created_at: nowIso,
+      updated_at: nowIso
+    }]);
 
     if (insertErr) throw insertErr;
 
-    const { error: logErr } = await _supabase
-      .from('moderation_logs')
-      .insert([{
-        id: crypto.randomUUID(),
-        report_id: reportId,
-        target_type: pendingReportTarget.targetType,
-        target_id: pendingReportTarget.targetId,
-        target_author_email: pendingReportTarget.authorEmail,
-        action: 'reported',
-        previous_status: null,
-        new_status: 'open',
-        actor_email: state.currentUserEmail,
-        note: details ? `${getReasonLabel(reason)}: ${details}` : getReasonLabel(reason),
-        content_snapshot: snapshot || null,
-        created_at: nowIso
-      }]);
+    const { error: logErr } = await _supabase.from('moderation_logs').insert([{
+      id: crypto.randomUUID(),
+      report_id: reportId,
+      target_type: pendingReportTarget.targetType,
+      target_id: pendingReportTarget.targetId,
+      target_author_email: pendingReportTarget.authorEmail,
+      action: 'reported',
+      previous_status: null,
+      new_status: 'open',
+      actor_email: state.currentUserEmail,
+      note: details ? `${getReasonLabel(reason)}: ${details}` : getReasonLabel(reason),
+      content_snapshot: snapshot || null,
+      created_at: nowIso
+    }]);
 
     if (logErr) console.warn('Moderations-Log Insert Hinweis:', logErr);
 
-    showContentReportModalMsg(
-      tMod('modReportSuccess', 'Danke für deine Meldung! Der Vorfall wurde im Moderations-Log protokolliert und wird geprüft. 🛡️'),
-      false
-    );
+    showContentReportModalMsg(tMod('modReportSuccess', 'Danke für deine Meldung! Der Vorfall wurde im Moderations-Log protokolliert und wird geprüft. 🛡️'), false);
 
     const adminTab = document.getElementById('tab-admin');
-    if (adminTab && !adminTab.classList.contains('hidden')) {
-      await loadModerationLogAdminPanel();
-    }
+    if (adminTab && !adminTab.classList.contains('hidden')) await loadModerationLogAdminPanel();
 
     setTimeout(() => closeContentReportModal(), 1400);
   } catch (err) {
     console.error('Fehler beim Melden des Inhalts:', err);
     if (isNetworkError(err)) {
       renderOfflineBanner(true);
-      showContentReportModalMsg(
-        tMod('modOfflineReportError', 'Verbindungsfehler beim Senden der Meldung. Bitte versuche es erneut.'),
-        true
-      );
+      showContentReportModalMsg(tMod('modOfflineReportError', 'Verbindungsfehler beim Senden der Meldung. Bitte versuche es erneut.'), true);
     } else {
-      showContentReportModalMsg(
-        `${tMod('modReportError', 'Meldung konnte nicht gespeichert werden')}: ${err.message || 'Unbekannter Fehler'}`,
-        true
-      );
+      showContentReportModalMsg(`${tMod('modReportError', 'Meldung konnte nicht gespeichert werden')}: ${err.message || 'Unbekannter Fehler'}`, true);
     }
   } finally {
     if (submitBtn) {
@@ -362,10 +318,7 @@ export async function loadModerationLogAdminPanel() {
   if (!container) return;
 
   const isAdmin = await checkIsAdminUser();
-  if (!isAdmin) {
-    container.innerHTML = '';
-    return;
-  }
+  if (!isAdmin) { container.innerHTML = ''; return; }
 
   if (!isDeviceOnline()) {
     renderOfflineBanner(true);
@@ -411,8 +364,7 @@ export async function loadModerationLogAdminPanel() {
     renderAdminModerationSection(container, { isOfflineFallback: false });
   } catch (err) {
     console.error('Fehler beim Laden des Moderations-Logs:', err);
-    const offline = isNetworkError(err);
-    if (offline) {
+    if (isNetworkError(err)) {
       renderOfflineBanner(true);
       cachedReports = readCache(REPORTS_CACHE_KEY);
       cachedLogs = readCache(LOGS_CACHE_KEY);
@@ -424,9 +376,7 @@ export async function loadModerationLogAdminPanel() {
         <h4 style="font-size:13px; font-weight:800; color:var(--admin); margin:0;">🛡️ ${escapeHtml(tMod('modAdminTitle', 'Moderations-Log (Beiträge & Kommentare)'))}</h4>
         <button type="button" class="btn btn-secondary btn-sm" onclick="window.loadModerationLogAdminPanel()">🔄</button>
       </div>
-      <p style="font-size:11px; color:var(--danger); margin:0;">
-        ${escapeHtml(tMod('modAdminLoadError', 'Moderations-Log konnte nicht geladen werden. Stelle sicher, dass die Tabellen moderation_reports & moderation_logs angelegt sind.'))}
-      </p>
+      <p style="font-size:11px; color:var(--danger); margin:0;">${escapeHtml(tMod('modAdminLoadError', 'Moderations-Log konnte nicht geladen werden. Stelle sicher, dass die Tabellen moderation_reports & moderation_logs angelegt sind.'))}</p>
     `;
   }
 }
@@ -437,16 +387,7 @@ function filterReportsList() {
     if (currentStatusFilter !== 'all' && r.status !== currentStatusFilter) return false;
     if (currentTypeFilter !== 'all' && r.target_type !== currentTypeFilter) return false;
     if (!q) return true;
-    const haystack = [
-      r.reported_author_email,
-      r.reporter_email,
-      r.reason,
-      getReasonLabel(r.reason),
-      r.details,
-      r.content_snapshot,
-      r.admin_note,
-      r.target_id
-    ].filter(Boolean).join(' ').toLowerCase();
+    const haystack = [r.reported_author_email, r.reporter_email, r.reason, getReasonLabel(r.reason), r.details, r.content_snapshot, r.admin_note, r.target_id].filter(Boolean).join(' ').toLowerCase();
     return haystack.includes(q);
   });
 }
@@ -456,16 +397,7 @@ function filterLogsList() {
   return cachedLogs.filter((l) => {
     if (currentTypeFilter !== 'all' && l.target_type !== currentTypeFilter) return false;
     if (!q) return true;
-    const haystack = [
-      l.actor_email,
-      l.target_author_email,
-      l.action,
-      getActionLabel(l.action),
-      l.note,
-      l.content_snapshot,
-      l.target_id,
-      l.new_status
-    ].filter(Boolean).join(' ').toLowerCase();
+    const haystack = [l.actor_email, l.target_author_email, l.action, getActionLabel(l.action), l.note, l.content_snapshot, l.target_id, l.new_status].filter(Boolean).join(' ').toLowerCase();
     return haystack.includes(q);
   });
 }
@@ -499,9 +431,7 @@ function renderAdminModerationSection(container, { isOfflineFallback = false } =
     <div class="mod-admin-header">
       <div>
         <h4 style="font-size:13px; font-weight:800; color:var(--admin); margin:0;">🛡️ ${escapeHtml(tMod('modAdminTitle', 'Moderations-Log (Beiträge & Kommentare)'))}</h4>
-        <p style="font-size:11px; color:var(--text-muted); margin:2px 0 0 0;">
-          Offen: <strong>${openCount}</strong> • In Prüfung: <strong>${reviewCount}</strong> • Erledigt: <strong>${resolvedCount}</strong> • Log-Einträge: <strong>${cachedLogs.length}</strong>
-        </p>
+        <p style="font-size:11px; color:var(--text-muted); margin:2px 0 0 0;">Offen: <strong>${openCount}</strong> • In Prüfung: <strong>${reviewCount}</strong> • Erledigt: <strong>${resolvedCount}</strong> • Log-Einträge: <strong>${cachedLogs.length}</strong></p>
       </div>
       <button type="button" class="btn btn-secondary btn-sm" onclick="window.loadModerationLogAdminPanel()" aria-label="Moderations-Log aktualisieren">🔄 Aktualisieren</button>
     </div>
@@ -509,12 +439,8 @@ function renderAdminModerationSection(container, { isOfflineFallback = false } =
     ${offlineNoticeHtml}
 
     <div class="mod-subtabs-row" role="tablist" aria-label="Moderations-Ansichten">
-      <button type="button" role="tab" aria-selected="${reportsTabActive}" class="mod-subtab-btn ${reportsTabActive ? 'active' : ''}" onclick="window.setModerationLogTab('reports')">
-        📋 Meldungen (${cachedReports.length})
-      </button>
-      <button type="button" role="tab" aria-selected="${logsTabActive}" class="mod-subtab-btn ${logsTabActive ? 'active' : ''}" onclick="window.setModerationLogTab('logs')">
-        📜 Audit-Log (${cachedLogs.length})
-      </button>
+      <button type="button" role="tab" aria-selected="${reportsTabActive}" class="mod-subtab-btn ${reportsTabActive ? 'active' : ''}" onclick="window.setModerationLogTab('reports')">📋 Meldungen (${cachedReports.length})</button>
+      <button type="button" role="tab" aria-selected="${logsTabActive}" class="mod-subtab-btn ${logsTabActive ? 'active' : ''}" onclick="window.setModerationLogTab('logs')">📜 Audit-Log (${cachedLogs.length})</button>
     </div>
 
     <div class="mod-filter-controls">
@@ -571,22 +497,10 @@ function renderReportCardHtml(report) {
         </div>
       </div>
 
-      ${report.content_snapshot ? `
-        <div class="mod-snapshot-box">
-          <div class="mod-snapshot-label">Gemeldeter Inhalt (Snapshot):</div>
-          <div class="mod-snapshot-text">${escapeHtml(report.content_snapshot)}</div>
-        </div>
-      ` : ''}
-
+      ${report.content_snapshot ? `<div class="mod-snapshot-box"><div class="mod-snapshot-label">Gemeldeter Inhalt (Snapshot):</div><div class="mod-snapshot-text">${escapeHtml(report.content_snapshot)}</div></div>` : ''}
       ${mediaUrl ? `<div class="mod-media-preview-row"><a href="${escapeHtml(mediaUrl)}" target="_blank" rel="noopener noreferrer" class="mod-media-link">🖼️ Gemeldetes Medium ansehen ↗</a></div>` : ''}
       ${report.details ? `<div class="mod-details-box"><strong>Begründung des Melders:</strong> ${escapeHtml(report.details)}</div>` : ''}
-
-      ${report.reviewed_by ? `
-        <div class="mod-review-meta">
-          Geprüft von <strong>${escapeHtml(report.reviewed_by)}</strong> am ${escapeHtml(formatDateTime(report.reviewed_at))}
-          ${report.resolution_action ? ` • Maßnahme: <strong>${escapeHtml(getActionLabel(report.resolution_action))}</strong>` : ''}
-        </div>
-      ` : ''}
+      ${report.reviewed_by ? `<div class="mod-review-meta">Geprüft von <strong>${escapeHtml(report.reviewed_by)}</strong> am ${escapeHtml(formatDateTime(report.reviewed_at))}${report.resolution_action ? ` • Maßnahme: <strong>${escapeHtml(getActionLabel(report.resolution_action))}</strong>` : ''}</div>` : ''}
 
       <div class="mod-note-row">
         <input type="text" id="mod-admin-note-${safeId}" value="${escapeHtml(report.admin_note || '')}" placeholder="Internen Moderations-Vermerk eingeben..." aria-label="Interner Moderations-Vermerk">
@@ -595,10 +509,7 @@ function renderReportCardHtml(report) {
 
       <div class="mod-actions-row">
         ${report.status !== 'in_review' ? `<button type="button" class="btn btn-secondary btn-sm" onclick="window.updateModerationReportStatus('${safeId}', 'in_review', 'status_changed')">👁️ In Prüfung</button>` : ''}
-        ${report.status !== 'resolved' ? `
-          <button type="button" class="btn btn-sm danger" onclick="window.deleteReportedContentAndResolve('${safeId}')">🗑️ Inhalt löschen &amp; Erledigen</button>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="window.updateModerationReportStatus('${safeId}', 'resolved', 'report_resolved')">✅ Erledigt</button>
-        ` : ''}
+        ${report.status !== 'resolved' ? `<button type="button" class="btn btn-sm danger" onclick="window.deleteReportedContentAndResolve('${safeId}')">🗑️ Inhalt löschen &amp; Erledigen</button><button type="button" class="btn btn-secondary btn-sm" onclick="window.updateModerationReportStatus('${safeId}', 'resolved', 'report_resolved')">✅ Erledigt</button>` : ''}
         ${report.status !== 'dismissed' ? `<button type="button" class="btn btn-secondary btn-sm" onclick="window.updateModerationReportStatus('${safeId}', 'dismissed', 'report_dismissed')">✖️ Abweisen</button>` : ''}
       </div>
     </article>
@@ -606,9 +517,7 @@ function renderReportCardHtml(report) {
 }
 
 function renderLogEntryHtml(entry) {
-  const typeLabel = entry.target_type === 'comment'
-    ? '💬 Kommentar'
-    : (entry.target_type === 'post' ? '📸 Beitrag' : '⚙️ System');
+  const typeLabel = entry.target_type === 'comment' ? '💬 Kommentar' : (entry.target_type === 'post' ? '📸 Beitrag' : '⚙️ System');
 
   return `
     <div class="mod-log-entry">
@@ -663,6 +572,7 @@ window.setModerationSearchTerm = function(term) {
 };
 
 window.saveModerationReportNote = async function(reportId) {
+  if (!(await checkIsAdminUser())) { alert('Zugriff verweigert: Nur für Admins.'); return; }
   if (!isDeviceOnline()) {
     renderOfflineBanner(true);
     alert(tMod('modOfflineActionError', 'Du bist offline. Änderungen am Moderations-Log sind nur online möglich.'));
@@ -681,7 +591,6 @@ window.saveModerationReportNote = async function(reportId) {
       .from('moderation_reports')
       .update({ admin_note: adminNote || null, reviewed_by: state.currentUserEmail, reviewed_at: nowIso, updated_at: nowIso })
       .eq('id', reportId);
-
     if (error) throw error;
 
     await _supabase.from('moderation_logs').insert([{
@@ -707,6 +616,7 @@ window.saveModerationReportNote = async function(reportId) {
 };
 
 window.updateModerationReportStatus = async function(reportId, nextStatus, actionName = 'status_changed') {
+  if (!(await checkIsAdminUser())) { alert('Zugriff verweigert: Nur für Admins.'); return; }
   if (!isDeviceOnline()) {
     renderOfflineBanner(true);
     alert(tMod('modOfflineActionError', 'Du bist offline. Änderungen am Moderations-Log sind nur online möglich.'));
@@ -725,7 +635,6 @@ window.updateModerationReportStatus = async function(reportId, nextStatus, actio
       .from('moderation_reports')
       .update({ status: nextStatus, resolution_action: actionName, admin_note: adminNote || null, reviewed_by: state.currentUserEmail, reviewed_at: nowIso, updated_at: nowIso })
       .eq('id', reportId);
-
     if (error) throw error;
 
     await _supabase.from('moderation_logs').insert([{
@@ -751,6 +660,7 @@ window.updateModerationReportStatus = async function(reportId, nextStatus, actio
 };
 
 window.deleteReportedContentAndResolve = async function(reportId) {
+  if (!(await checkIsAdminUser())) { alert('Zugriff verweigert: Nur für Admins.'); return; }
   if (!isDeviceOnline()) {
     renderOfflineBanner(true);
     alert(tMod('modOfflineActionError', 'Du bist offline. Inhalte können nur online gelöscht werden.'));
@@ -784,7 +694,6 @@ window.deleteReportedContentAndResolve = async function(reportId) {
       .from('moderation_reports')
       .update({ status: 'resolved', resolution_action: 'content_deleted', admin_note: adminNote || 'Inhalt durch Moderation entfernt', reviewed_by: state.currentUserEmail, reviewed_at: nowIso, updated_at: nowIso })
       .eq('id', reportId);
-
     if (updErr) throw updErr;
 
     await _supabase.from('moderation_logs').insert([{

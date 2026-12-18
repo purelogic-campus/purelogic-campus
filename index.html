@@ -597,7 +597,7 @@
           <label for="admin-drop-radius" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Radius in Metern (z. B. 100m vor Ort):</label>
           <input type="number" id="admin-drop-radius" placeholder="100" value="100">
 
-          <button type="button" class="btn" onclick="handleCreateCampusDrop()" style="background: var(--admin); color: #000; font-weight: 900;">Drop mit GPS-Bindung freigeben 🚀</button>
+          <button type="button" class="btn" onclick="handleCreateCampusDrop()" style="background: var(--admin); color: #000; font-weight: 900;">Drop mit GPS-Bindung freigegeben 🚀</button>
         </div>
       </div>
 
@@ -924,42 +924,42 @@
 
 </div>
 
-<script type="module" src="js/config.js?v=6"></script>
-<script type="module" src="js/state.js?v=6"></script>
-<script type="module" src="js/i18n.js?v=6"></script>
+<script type="module" src="js/config.js"></script>
+<script type="module" src="js/state.js"></script>
+<script type="module" src="js/i18n.js"></script>
 <script type="module" src="js/features/account-type-i18n.js"></script>
 <script type="module" src="js/features/privacy-settings.js"></script>
-<script type="module" src="js/auth.js?v=6"></script>
-<script type="module" src="js/features/notifications.js?v=6"></script>
-<script type="module" src="js/features/staff-verification.js?v=6"></script>
-<script type="module" src="js/features/moderation-log.js?v=6"></script>
-<script type="module" src="js/features/lecture.js?v=6"></script>
-<script type="module" src="js/features/quiz.js?v=6"></script>
-<script type="module" src="js/features/profguide.js?v=6"></script>
-<script type="module" src="js/features/live.js?v=6"></script>
+<script type="module" src="js/auth.js"></script>
+<script type="module" src="js/features/notifications.js"></script>
+<script type="module" src="js/features/staff-verification.js"></script>
+<script type="module" src="js/features/moderation-log.js"></script>
+<script type="module" src="js/features/lecture.js"></script>
+<script type="module" src="js/features/quiz.js"></script>
+<script type="module" src="js/features/profguide.js"></script>
+<script type="module" src="js/features/live.js"></script>
 <script type="module" src="js/features/live-moderation-history.js"></script>
 <script type="module" src="js/features/live-unban-appeals.js"></script>
-<script type="module" src="js/features/crush.js?v=6"></script>
+<script type="module" src="js/features/crush.js"></script>
 <script type="module" src="js/features/feed-feedback.js"></script>
-<script type="module" src="js/features/feed.js?v=6"></script>
-<script type="module" src="js/features/dm.js?v=6"></script>
-<script type="module" src="js/features/board.js?v=6"></script>
-<script type="module" src="js/features/ranking.js?v=6"></script>
-<script type="module" src="js/features/global-chat.js?v=6"></script>
-<script type="module" src="js/features/calendar.js?v=6"></script>
-<script type="module" src="js/features/group-chats.js?v=6"></script>
-<script type="module" src="js/features/polls.js?v=6"></script>
-<script type="module" src="js/features/story-highlights.js?v=6"></script>
-<script type="module" src="js/features/qr-card.js?v=6"></script>
-<script type="module" src="js/features/jobs.js?v=6"></script>
-<script type="module" src="js/features/mensa.js?v=6"></script>
-<script type="module" src="js/features/creator-analytics.js?v=6"></script>
+<script type="module" src="js/features/feed.js"></script>
+<script type="module" src="js/features/dm.js"></script>
+<script type="module" src="js/features/board.js"></script>
+<script type="module" src="js/features/ranking.js"></script>
+<script type="module" src="js/features/global-chat.js"></script>
+<script type="module" src="js/features/calendar.js"></script>
+<script type="module" src="js/features/group-chats.js"></script>
+<script type="module" src="js/features/polls.js"></script>
+<script type="module" src="js/features/story-highlights.js"></script>
+<script type="module" src="js/features/qr-card.js"></script>
+<script type="module" src="js/features/jobs.js"></script>
+<script type="module" src="js/features/mensa.js"></script>
+<script type="module" src="js/features/creator-analytics.js"></script>
 <script type="module" src="js/features/study-buddy.js"></script>
 <script type="module" src="js/features/gdpr-export.js"></script>
 
 <script type="module">
-  import { _supabase } from './js/config.js?v=6';
-  import { state } from './js/state.js?v=6';
+  import { _supabase } from './js/config.js';
+  import { state } from './js/state.js';
 
   const LANG_META = {
     de:  { icon: 'icons/flags/de.svg',  code: 'DE' },
@@ -1188,16 +1188,8 @@
 
     if (state.currentUserEmail) {
       try {
-        const { data: userData } = await _supabase
-          .from('users')
-          .select('logic_score')
-          .eq('email', state.currentUserEmail)
-          .single();
-
-        if (userData) {
-          const newScore = (userData.logic_score || 0) + 5;
-          await _supabase.from('users').update({ logic_score: newScore }).eq('email', state.currentUserEmail);
-
+        const { data: newScore } = await _supabase.rpc('award_my_points', { p_action: 'bug_report' });
+        if (typeof newScore === 'number') {
           const scoreBadge = document.getElementById('score');
           if (scoreBadge) scoreBadge.textContent = `${newScore} P`;
           const pointsPageBadge = document.getElementById('points-page-score-badge');
@@ -1219,6 +1211,6 @@
   };
 </script>
 
-<script type="module" src="js/main.js?v=6"></script>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
-// js/features/privacy-settings.js - Datenschutz-Einstellungen für Studierende (Punkt 50 & 51)
+// js/features/privacy-settings.js - Datenschutz-Einstellungen für Studierende (Punkt 50, 51 & 64)
 import { _supabase } from '../config.js';
-import { state } from '../state.js';
+import { state, isCurrentUserAdmin } from '../state.js';
 import { renderOfflineBanner, isNetworkError } from '../network.js';
 import { getPrivacyLabel } from './privacy-settings-i18n.js';
 
@@ -15,12 +15,7 @@ function isDeviceOnline() {
 }
 
 function escapeHtml(str) {
-  return String(str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+  return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 export function isStudentUserRecord(userRow, fallbackEmail = '') {
@@ -36,11 +31,6 @@ export function isCurrentUserStudent() {
   if (state.accountType === 'non_student') return false;
   if (state.accountType === 'student' || state.isVerifiedStudent) return true;
   return String(state.currentUserEmail || '').trim().toLowerCase().endsWith('.ac.at');
-}
-
-function isCurrentUserAdmin() {
-  const email = String(state.currentUserEmail || '').trim().toLowerCase();
-  return Boolean(state.isAdminUser || email === 'office@pure-logic.at' || email.includes('admin'));
 }
 
 function ensurePrivacyBoxContainer() {
@@ -78,9 +68,7 @@ export function renderMyPrivacySettingsBox() {
   const postsPillClass = allowPosts ? 'is-allowed' : 'is-blocked';
   const contactPillText = getPrivacyLabel(allowContact ? 'privacyStatusAllowed' : 'privacyStatusBlocked');
   const postsPillText = getPrivacyLabel(allowPosts ? 'privacyStatusAllowed' : 'privacyStatusBlocked');
-  const feedbackClass = uiState.statusType === 'error'
-    ? 'is-error'
-    : (uiState.statusType === 'success' ? 'is-success' : 'is-info');
+  const feedbackClass = uiState.statusType === 'error' ? 'is-error' : (uiState.statusType === 'success' ? 'is-success' : 'is-info');
 
   box.innerHTML = `
     <div class="privacy-settings-header">
@@ -149,11 +137,7 @@ async function updatePrivacyColumn(columnName, nextAllowed) {
   renderMyPrivacySettingsBox();
 
   try {
-    const { error } = await _supabase
-      .from('users')
-      .update({ [columnName]: Boolean(nextAllowed) })
-      .ilike('email', state.currentUserEmail);
-
+    const { error } = await _supabase.from('users').update({ [columnName]: Boolean(nextAllowed) }).ilike('email', state.currentUserEmail);
     if (error) throw error;
 
     if (columnName === 'allow_non_student_contact') {
@@ -187,11 +171,7 @@ export async function loadMyPrivacySettings(userRow = null) {
     return;
   }
 
-  if (
-    userRow &&
-    typeof userRow.allow_non_student_contact === 'boolean' &&
-    typeof userRow.allow_non_student_posts === 'boolean'
-  ) {
+  if (userRow && typeof userRow.allow_non_student_contact === 'boolean' && typeof userRow.allow_non_student_posts === 'boolean') {
     state.allowNonStudentContact = userRow.allow_non_student_contact;
     state.allowNonStudentPosts = userRow.allow_non_student_posts;
     renderMyPrivacySettingsBox();
@@ -268,9 +248,7 @@ export function canViewAuthorPosts(authorRow, authorEmail = '') {
   if (!authorLower || viewerLower === authorLower) return true;
   if (isCurrentUserAdmin() || isCurrentUserStudent()) return true;
 
-  if (authorRow && isStudentUserRecord(authorRow, authorLower) && authorRow.allow_non_student_posts === false) {
-    return false;
-  }
+  if (authorRow && isStudentUserRecord(authorRow, authorLower) && authorRow.allow_non_student_posts === false) return false;
   return true;
 }
 

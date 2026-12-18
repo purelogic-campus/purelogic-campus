@@ -1,11 +1,11 @@
-// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34/35/36/38/39/40/41/42/43/45/48/49/50/51/61/62)
+// js/main.js - Vollständiges Hauptskript für PURE LOGIC (inkl. A11y-Modal-Fokus, Esc-Steuerung & Punkt 21/23/34/35/36/38/39/40/41/42/43/45/48/49/50/51/61/62/64/65/66)
 import { _supabase } from './config.js';
-import { state } from './state.js';
-import { checkPasswordRecoveryFlow } from './auth.js';
+import { state, isMasterAdminEmail, isCurrentUserAdmin } from './state.js';
+import { checkPasswordRecoveryFlow, registerMainAppInitializer, resetUser } from './auth.js';
 import { initNetworkMonitor, safeAsyncAction, renderOfflineBanner, removeOfflineFallbackNotice } from './network.js';
 import { requestPushPermission, initRealtimePushListeners, updatePushStatusUi } from './features/notifications.js';
 import { loadCampusFeed, loadMyProfilePosts, setReelFilter, setFilter, claimActiveDrop } from './features/feed.js';
-import { flushPendingFeedFeedback, loadFeedFeedbackLoginState, recordUserLoginForFeedFeedback, resetFeedFeedbackLoginState } from './features/feed-feedback.js';
+import { flushPendingFeedFeedback, loadFeedFeedbackLoginState } from './features/feed-feedback.js';
 import { loadLiveStreams, setLiveFilter, handlePreLiveCheck, closeLiveFullscreen, sendLiveChatMessage } from './features/live.js';
 import { toggleLectureMode, saveLectureNotesToFile } from './features/lecture.js';
 import { openCampusQuizModal, closeCampusQuizModal } from './features/quiz.js';
@@ -149,6 +149,7 @@ window.retryNetworkSync = async function() {
     if (refreshedUser) {
       state.allowNonStudentContact = refreshedUser.allow_non_student_contact !== false;
       state.allowNonStudentPosts = refreshedUser.allow_non_student_posts !== false;
+      state.isAdminUser = Boolean(isMasterAdminEmail(state.currentUserEmail) || refreshedUser.is_admin || refreshedUser.role === 'admin');
     }
 
     await loadFeedFeedbackLoginState(refreshedUser || state.currentUserEmail);
@@ -188,7 +189,7 @@ window.retryNetworkSync = async function() {
     }
 
     const adminTab = document.getElementById('tab-admin');
-    if (adminTab && !adminTab.classList.contains('hidden')) {
+    if (adminTab && !adminTab.classList.contains('hidden') && isCurrentUserAdmin()) {
       loadStaffVerificationAdminPanel();
       if (typeof window.loadModerationLogAdminPanel === 'function') window.loadModerationLogAdminPanel();
     }
@@ -410,38 +411,25 @@ window.installPWA = async function() {
 document.addEventListener('DOMContentLoaded', async () => {
   console.log('PURE LOGIC • App initialisiert & Module geladen 🚀');
 
+  registerMainAppInitializer(initMainAppSession);
+
   initNetworkMonitor(() => {
     if (typeof window.retryNetworkSync === 'function') return window.retryNetworkSync();
   });
 
   initMatchMittwochTheme();
   setupGlobalWindowHandlers();
-  setupAuthFormHandlers();
   checkPasswordRecoveryFlow();
   bindProfileAvatarClick();
   initGlobalModalEscapeAndBackdropA11y();
   window.refreshRegistrationAccountTypeUi?.();
-
-  window.resetUser = async function() {
-    await safeAsyncAction(() => _supabase.auth.signOut(), { silent: true });
-    resetFeedFeedbackLoginState();
-    state.currentUserEmail = null;
-    state.accountType = 'student';
-    state.isVerifiedStudent = false;
-    state.isAdminUser = false;
-    state.allowNonStudentContact = true;
-    state.allowNonStudentPosts = true;
-    localStorage.clear();
-    sessionStorage.clear();
-    window.location.href = window.location.pathname;
-  };
 
   const logoutBtn = document.getElementById('logout-btn');
   if (logoutBtn) {
     logoutBtn.replaceWith(logoutBtn.cloneNode(true));
     document.getElementById('logout-btn').addEventListener('click', (e) => {
       e.preventDefault();
-      window.resetUser();
+      resetUser();
     });
   }
 
@@ -453,13 +441,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   setInterval(() => {
-    const email = state.currentUserEmail?.toLowerCase();
     const adminTabBtn = document.getElementById('header-admin-tab-btn');
     const scoreBadge = document.getElementById('score');
-    if (adminTabBtn && (email === 'office@pure-logic.at' || email?.includes('admin'))) {
-      adminTabBtn.classList.remove('hidden');
-      if (scoreBadge) scoreBadge.classList.add('admin-badge');
-    }
+    const isAdmin = isCurrentUserAdmin();
+    if (adminTabBtn) adminTabBtn.classList.toggle('hidden', !isAdmin);
+    if (scoreBadge) scoreBadge.classList.toggle('admin-badge', isAdmin);
   }, 500);
 });
 
@@ -508,106 +494,6 @@ window.toggleRegisterPasswordVisibility = function() {
   else { passwordInput.type = 'password'; toggleBtn.textContent = '👁️'; }
 };
 
-window.submitRegistration = async function() {
-  const fullNameInput = document.getElementById('reg-fullname');
-  const emailInput = document.getElementById('reg-email');
-  const passwordInput = document.getElementById('reg-password');
-  const accountTypeInput = document.getElementById('reg-account-type');
-  const universitySelect = document.getElementById('reg-university');
-  if (!fullNameInput || !emailInput || !passwordInput) return;
-
-  const fullName = fullNameInput.value.trim();
-  const email = emailInput.value.trim();
-  const password = passwordInput.value.trim();
-  const accountType = accountTypeInput?.value === 'non_student' ? 'non_student' : 'student';
-  const university = accountType === 'student'
-    ? (universitySelect?.value || 'Universität Wien')
-    : 'Community / Nicht-Studierend';
-
-  if (!fullName || !email || !password) { showRegMsg('Bitte alle Felder ausfüllen.', 'error'); return; }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showRegMsg('Bitte gib eine gültige E-Mail-Adresse ein.', 'error'); return; }
-  if (accountType === 'student' && !email.toLowerCase().endsWith('.ac.at')) {
-    showRegMsg('Für einen Studenten-Account ist eine offizielle Universitäts-E-Mail-Adresse (.ac.at) erforderlich!', 'error');
-    return;
-  }
-
-  const missingCriteria = [];
-  if (password.length < 8) missingCriteria.push('mindestens 8 Zeichen');
-  if (!/\d/.test(password)) missingCriteria.push('mindestens eine Zahl');
-  if (!/[!@#$%^&*(),.?":{}|<>-]/.test(password)) missingCriteria.push('mindestens ein Sonderzeichen');
-  if (missingCriteria.length > 0) { showRegMsg('Dein Passwort erfüllt nicht alle Kriterien. Es fehlt: ' + missingCriteria.join(', ') + '.', 'error'); return; }
-
-  if (!navigator.onLine) {
-    renderOfflineBanner(true);
-    showRegMsg('Keine Internetverbindung. Bitte verbinde dich erneut, um dich zu registrieren.', 'error');
-    return;
-  }
-
-  try {
-    const { error } = await _supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          full_name: fullName,
-          account_type: accountType,
-          university
-        }
-      }
-    });
-    if (error) throw error;
-    const msg = accountType === 'student'
-      ? 'Studenten-Account erstellt! Bitte bestätige deine .ac.at-E-Mail-Adresse im Postfach.'
-      : 'Community-Account erstellt! Bitte bestätige deine E-Mail-Adresse im Postfach.';
-    showRegMsg(msg, 'success');
-    setTimeout(() => closeRegisterModal(), 3000);
-  } catch (err) {
-    showRegMsg('Registrierungs-Fehler: ' + err.message, 'error');
-  }
-};
-
-function showRegMsg(text, type) {
-  const msgBox = document.getElementById('reg-msg');
-  if (!msgBox) return;
-  msgBox.textContent = text;
-  msgBox.classList.remove('hidden');
-  if (type === 'error') {
-    msgBox.style.background = 'rgba(255, 77, 77, 0.1)';
-    msgBox.style.color = '#ff4d4d';
-    msgBox.style.border = '1px solid rgba(255, 77, 77, 0.2)';
-  } else {
-    msgBox.style.background = 'rgba(16, 185, 129, 0.1)';
-    msgBox.style.color = '#10b981';
-    msgBox.style.border = '1px solid rgba(16, 185, 129, 0.2)';
-  }
-}
-
-function setupAuthFormHandlers() {
-  window.handleLogin = async function() {
-    const emailInput = document.getElementById('email');
-    const passwordInput = document.getElementById('password');
-    if (!emailInput || !passwordInput) return;
-
-    const email = emailInput.value.trim();
-    const password = passwordInput.value.trim();
-    if (!email || !password) { window.showAuthMsg('Bitte E-Mail und Passwort eingeben.', 'error'); return; }
-    if (!navigator.onLine) {
-      renderOfflineBanner(true);
-      window.showAuthMsg('Keine Internetverbindung. Login aktuell nicht möglich.', 'error');
-      return;
-    }
-
-    try {
-      const { data, error } = await _supabase.auth.signInWithPassword({ email, password });
-      if (error) throw error;
-      await recordUserLoginForFeedFeedback(data?.user?.email || email);
-      window.location.reload();
-    } catch (err) {
-      window.showAuthMsg('Login-Fehler: ' + err.message, 'error');
-    }
-  };
-}
-
 async function initMainAppSession() {
   const authGate = document.getElementById('auth-gate');
   const mainApp = document.getElementById('main-app');
@@ -626,7 +512,7 @@ async function initMainAppSession() {
   flushPendingUnbanAppeals().catch(() => {});
   flushPendingFeedFeedback().catch(() => {});
 
-  let isMasterAdmin = state.currentUserEmail?.toLowerCase() === 'office@pure-logic.at' || state.currentUserEmail?.toLowerCase().includes('admin');
+  let isMasterAdmin = isMasterAdminEmail(state.currentUserEmail);
   state.isAdminUser = Boolean(isMasterAdmin);
 
   const { data: userData } = await safeAsyncAction(
@@ -726,6 +612,11 @@ function initAdminMap() {
 
 function setupGlobalWindowHandlers() {
   window.switchTab = function(tabName) {
+    if (tabName === 'admin' && !isCurrentUserAdmin()) {
+      alert('Zugriff verweigert: Dieser Bereich ist nur für Admins freigegeben.');
+      return;
+    }
+
     document.querySelectorAll('.tab-content').forEach((el) => {
       if (!el.id.includes('modal') && el.id !== 'auth-gate' && el.id !== 'main-app') el.classList.add('hidden');
     });
@@ -770,24 +661,27 @@ function setupGlobalWindowHandlers() {
   };
 
   window.adminSetTestPoints = async function() {
+    if (!isCurrentUserAdmin()) { alert('Zugriff verweigert: Nur für Admins.'); return; }
     const input = document.getElementById('admin-test-points-input');
     const points = parseInt(input?.value, 10);
     if (isNaN(points) || !state.currentUserEmail) { alert('Bitte gib eine gültige Punktzahl ein.'); return; }
 
-    const { error } = await safeAsyncAction(
-      () => _supabase.from('users').update({ logic_score: points }).eq('email', state.currentUserEmail),
+    const { data: updatedScore, error } = await safeAsyncAction(
+      () => _supabase.rpc('admin_set_user_points', { p_target_email: state.currentUserEmail, p_points: points }),
       { errorPrefix: 'Fehler beim Setzen der Punkte' }
     );
 
     if (!error) {
+      const finalPoints = typeof updatedScore === 'number' ? updatedScore : points;
       const scoreBadge = document.getElementById('score');
-      if (scoreBadge) scoreBadge.textContent = `${points} P`;
-      syncPointsPageSummary(points);
-      alert(`Test-Punktestand erfolgreich auf ${points} P gesetzt! ⚡`);
+      if (scoreBadge) scoreBadge.textContent = `${finalPoints} P`;
+      syncPointsPageSummary(finalPoints);
+      alert(`Test-Punktestand erfolgreich auf ${finalPoints} P gesetzt! ⚡`);
     }
   };
 
   window.handleCreateCampusDrop = async function() {
+    if (!isCurrentUserAdmin()) { alert('Zugriff verweigert: Nur für Admins.'); return; }
     const title = document.getElementById('admin-drop-title')?.value.trim();
     const rewardType = document.getElementById('admin-drop-reward-type')?.value;
     const rewardValue = document.getElementById('admin-drop-reward-value')?.value.trim();
@@ -829,22 +723,6 @@ function setupGlobalWindowHandlers() {
     if (typeof window.switchTab === 'function') window.switchTab('points');
   };
 
-  window.showAuthMsg = function(text, type) {
-    const msgBox = document.getElementById('auth-msg');
-    if (!msgBox) return;
-    msgBox.textContent = text;
-    msgBox.classList.remove('hidden');
-    if (type === 'error') {
-      msgBox.style.background = 'rgba(255, 77, 77, 0.1)';
-      msgBox.style.color = '#ff4d4d';
-      msgBox.style.border = '1px solid rgba(255, 77, 77, 0.2)';
-    } else {
-      msgBox.style.background = 'rgba(16, 185, 129, 0.1)';
-      msgBox.style.color = '#10b981';
-      msgBox.style.border = '1px solid rgba(16, 185, 129, 0.2)';
-    }
-  };
-
   window.openMorePointsModal = () => openAccessibleModalById('more-points-modal');
   window.closeMorePointsModal = () => closeAccessibleModalById('more-points-modal');
   window.openActiveSpotsModal = () => openAccessibleModalById('active-spots-modal');
@@ -871,13 +749,11 @@ function setupGlobalWindowHandlers() {
     if (!error) {
       applyAvatarPreview(avatarUrl);
       alert('Profil erfolgreich gespeichert! (+10 P)');
-      const { data: userData } = await safeAsyncAction(
-        () => _supabase.from('users').select('logic_score').eq('email', state.currentUserEmail).maybeSingle(),
+      const { data: newScore } = await safeAsyncAction(
+        () => _supabase.rpc('award_my_points', { p_action: 'profile_save' }),
         { silent: true }
       );
-      if (userData) {
-        const newScore = (userData.logic_score || 0) + 10;
-        await safeAsyncAction(() => _supabase.from('users').update({ logic_score: newScore }).eq('email', state.currentUserEmail), { silent: true });
+      if (typeof newScore === 'number') {
         const scoreBadge = document.getElementById('score');
         if (scoreBadge) scoreBadge.textContent = `${newScore} P`;
         syncPointsPageSummary(newScore);

@@ -1,7 +1,8 @@
-// js/state.js - Zentrales App-State-Management & Theme-Persistenz (4 Modes: dark, light-dark, soft-light, light)
+// js/state.js - Zentrales App-State-Management, Admin-Helper & Theme-Persistenz (4 Modes: dark, light-dark, soft-light, light)
 
 export const THEME_STORAGE_KEY = 'pure_logic_theme';
 export const THEME_MODES = ['dark', 'light-dark', 'soft-light', 'light'];
+export const MASTER_ADMIN_EMAILS = ['office@pure-logic.at', 'admin@pure-logic.at'];
 
 const THEME_META = {
   'dark': { icon: '🌑', label: 'Dark', statusColor: '#1a0512', isLight: false },
@@ -58,6 +59,16 @@ export const state = {
   liveSignalChannel: null,
   liveSignalingUnsubscribe: null
 };
+
+export function isMasterAdminEmail(email) {
+  const norm = String(email || '').trim().toLowerCase();
+  return Boolean(norm && MASTER_ADMIN_EMAILS.includes(norm));
+}
+
+export function isCurrentUserAdmin() {
+  if (!state.currentUserEmail) return false;
+  return Boolean(state.isAdminUser || isMasterAdminEmail(state.currentUserEmail));
+}
 
 export function setThemeMode(theme, persist = true) {
   const normalized = normalizeTheme(theme);
@@ -116,3 +127,5 @@ window.setThemeMode = setThemeMode;
 window.cycleTheme = cycleTheme;
 window.applyTheme = applyTheme;
 window.toggleTheme = toggleTheme;
+window.isMasterAdminEmail = isMasterAdminEmail;
+window.isCurrentUserAdmin = isCurrentUserAdmin;

@@ -1,4 +1,4 @@
-// js/features/live.js • PURE LOGIC Live-Stream (WebRTC + Canvas-Fallback, Audio-Only/Podcast Punkt 44, Mobile-Overlay, Inaktivität, Studio & Cheers, Monatsranking, Host/Mod-Controls, Auto-Redirect, Sanktionen via live-sanctions.js, E-Mail-Benachrichtigung Punkt 60, Straf-Datenbank Punkt 61, Entbannungsantrag Punkt 62, Geschenke/Sounds, Rubber-Stamp, PC-Chat, Offline-Schutz & Folgen-Button Punkt 47)
+/ js/features/live.js • PURE LOGIC Live-Stream (WebRTC + Canvas-Fallback, Audio-Only/Podcast Punkt 44, Mobile-Overlay, Inaktivität, Studio & Cheers, Monatsranking, Host/Mod-Controls, Auto-Redirect, Sanktionen via live-sanctions.js, E-Mail-Benachrichtigung Punkt 60, Straf-Datenbank Punkt 61, Entbannungsantrag Punkt 62, Geschenke/Sounds, Rubber-Stamp, PC-Chat, Offline-Schutz, Folgen-Button Punkt 47 & atomare Punkte-RPCs Punkt 65)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
@@ -257,18 +257,13 @@ function startLiveInactivityWatch(streamId, isHostSession) {
   }, 1000);
 }
 
-async function awardHostLogicPoints(hostEmail, pointsToAdd) {
-  const delta = Number(pointsToAdd) || 0;
-  if (!hostEmail || delta <= 0 || !canPollNetwork()) return;
+async function awardHostLikePoint(hostEmail) {
+  if (!hostEmail || !canPollNetwork()) return;
   try {
-    const { data: hostData } = await _supabase.from('users').select('logic_score').eq('email', hostEmail).maybeSingle();
-    if (hostData) {
-      const nextScore = (Number(hostData.logic_score) || 0) + delta;
-      await _supabase.from('users').update({ logic_score: nextScore }).eq('email', hostEmail);
-      if (state.currentUserEmail && state.currentUserEmail.toLowerCase() === hostEmail.toLowerCase()) {
-        const sb = document.getElementById('score'); if (sb) sb.textContent = `${nextScore} P`;
-        const pb = document.getElementById('points-page-score-badge'); if (pb) pb.textContent = `${nextScore} P`;
-      }
+    const { data: nextScore } = await _supabase.rpc('award_stream_like_point', { p_host_email: hostEmail });
+    if (typeof nextScore === 'number' && state.currentUserEmail && state.currentUserEmail.toLowerCase() === hostEmail.toLowerCase()) {
+      const sb = document.getElementById('score'); if (sb) sb.textContent = `${nextScore} P`;
+      const pb = document.getElementById('points-page-score-badge'); if (pb) pb.textContent = `${nextScore} P`;
     }
   } catch (_err) {}
 }
@@ -1158,7 +1153,7 @@ window.sendScreenTapLike = async function() {
     const newLikes = (data?.likes_count || 0) + 1;
     await _supabase.from('live_streams').update({ likes_count: newLikes }).eq('id', activeStreamId);
     const lSpan = document.getElementById('live-likes-count-num'); if (lSpan) lSpan.textContent = newLikes;
-    if (data?.host_email && !(state.currentUserEmail && state.currentUserEmail.toLowerCase() === data.host_email.toLowerCase())) await awardHostLogicPoints(data.host_email, 1);
+    if (data?.host_email && !(state.currentUserEmail && state.currentUserEmail.toLowerCase() === data.host_email.toLowerCase())) await awardHostLikePoint(data.host_email);
   } catch (e) { if (isNetworkError(e)) renderOfflineBanner(true); }
 };
 
@@ -1255,17 +1250,25 @@ function renderGiftsGrid(hostEmail) {
 export async function subscribeToCreator(creatorEmail) {
   resetLiveInactivityTimer();
   if (!state.currentUserEmail) { alert('Bitte logge dich ein, um einen Creator zu abonnieren.'); return; }
-  if (creatorEmail && state.currentUserEmail.toLowerCase() === creatorEmail.toLowerCase()) { alert('Du kannst deinen eigenen Kanal nicht abonnieren! 😉'); return; }
+  if (!creatorEmail) { alert('Kein Creator-Konto gefunden.'); return; }
+  if (state.currentUserEmail.toLowerCase() === creatorEmail.toLowerCase()) { alert('Du kannst deinen eigenen Kanal nicht abonnieren! 😉'); return; }
   if (!canPollNetwork()) { renderOfflineBanner(true); alert('Keine Internetverbindung. Abo aktuell nicht möglich.'); return; }
   if (!confirm(`Möchtest du diesen Creator für 1 Monat abonnieren? Kosten: ${SUBSCRIPTION_COST_POINTS} Campus-Punkte ⚡ (Streamer erhält ${SUBSCRIPTION_RANKING_POINTS.toLocaleString('de-AT')} Monatsranking-Punkte!)`)) return;
   try {
-    const { data: myData, error: myErr } = await _supabase.from('users').select('logic_score').eq('email', state.currentUserEmail).single();
-    if (myErr || !myData || (myData.logic_score || 0) < SUBSCRIPTION_COST_POINTS) { alert(`Du hast nicht genügend Campus-Punkte! Ein Abo kostet ${SUBSCRIPTION_COST_POINTS} P.`); return; }
-    const newMyScore = myData.logic_score - SUBSCRIPTION_COST_POINTS;
-    await _supabase.from('users').update({ logic_score: newMyScore }).eq('email', state.currentUserEmail);
-    const sb = document.getElementById('score'); if (sb) sb.textContent = `${newMyScore} P`;
-    const pb = document.getElementById('points-page-score-badge'); if (pb) pb.textContent = `${newMyScore} P`;
-    if (creatorEmail) await awardHostLogicPoints(creatorEmail, SUBSCRIPTION_COST_POINTS);
+    const { data: transferRes, error: rpcErr } = await _supabase.rpc('transfer_live_support_points', {
+      p_recipient_email: creatorEmail,
+      p_cost: SUBSCRIPTION_COST_POINTS,
+      p_recipient_bonus: SUBSCRIPTION_COST_POINTS
+    });
+    if (rpcErr) {
+      if (/nicht genügend punkte/i.test(rpcErr.message || '')) { alert(`Du hast nicht genügend Campus-Punkte! Ein Abo kostet ${SUBSCRIPTION_COST_POINTS} P.`); return; }
+      throw rpcErr;
+    }
+    const newMyScore = transferRes?.sender_score;
+    if (typeof newMyScore === 'number') {
+      const sb = document.getElementById('score'); if (sb) sb.textContent = `${newMyScore} P`;
+      const pb = document.getElementById('points-page-score-badge'); if (pb) pb.textContent = `${newMyScore} P`;
+    }
     const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
     await _supabase.from('channel_subscriptions').upsert([{ subscriber_email: state.currentUserEmail, creator_email: creatorEmail, monthly_points: SUBSCRIPTION_RANKING_POINTS, expires_at: expiresAt }], { onConflict: 'subscriber_email, creator_email' });
     if (activeStreamId) await _supabase.from('live_chat_messages').insert([{ id: crypto.randomUUID(), stream_id: activeStreamId, sender_email: state.currentUserEmail, message_text: `⭐ HAT DEN STREAMER ABONNIERT! (+${SUBSCRIPTION_RANKING_POINTS.toLocaleString('de-AT')} Monatsranking-P) 🎉`, created_at: new Date().toISOString() }]);
@@ -1276,16 +1279,24 @@ export async function subscribeToCreator(creatorEmail) {
 export async function sendLiveGift(giftName, cost, hostEmail, matchedGift = null) {
   resetLiveInactivityTimer(); getAudioContext();
   if (!state.currentUserEmail) { alert('Bitte logge dich ein, um Geschenke zu senden.'); return; }
-  if (hostEmail && state.currentUserEmail.toLowerCase() === hostEmail.toLowerCase()) { alert('Du kannst dir selbst keine Geschenke senden! 😉'); return; }
+  if (!hostEmail) { alert('Kein Empfänger-Streamer gefunden.'); return; }
+  if (state.currentUserEmail.toLowerCase() === hostEmail.toLowerCase()) { alert('Du kannst dir selbst keine Geschenke senden! 😉'); return; }
   if (!canPollNetwork()) { renderOfflineBanner(true); alert('Keine Internetverbindung. Geschenk kann aktuell nicht gesendet werden.'); return; }
   try {
-    const { data: myData, error: myErr } = await _supabase.from('users').select('logic_score').eq('email', state.currentUserEmail).single();
-    if (myErr || !myData || (myData.logic_score || 0) < cost) { alert(`Du hast nicht genügend Campus-Punkte! Dieses Geschenk kostet ${cost} P.`); return; }
-    const newMyScore = myData.logic_score - cost;
-    await _supabase.from('users').update({ logic_score: newMyScore }).eq('email', state.currentUserEmail);
-    const sb = document.getElementById('score'); if (sb) sb.textContent = `${newMyScore} P`;
-    const pb = document.getElementById('points-page-score-badge'); if (pb) pb.textContent = `${newMyScore} P`;
-    if (hostEmail) await awardHostLogicPoints(hostEmail, cost * 2);
+    const { data: transferRes, error: rpcErr } = await _supabase.rpc('transfer_live_support_points', {
+      p_recipient_email: hostEmail,
+      p_cost: cost,
+      p_recipient_bonus: cost * 2
+    });
+    if (rpcErr) {
+      if (/nicht genügend punkte/i.test(rpcErr.message || '')) { alert(`Du hast nicht genügend Campus-Punkte! Dieses Geschenk kostet ${cost} P.`); return; }
+      throw rpcErr;
+    }
+    const newMyScore = transferRes?.sender_score;
+    if (typeof newMyScore === 'number') {
+      const sb = document.getElementById('score'); if (sb) sb.textContent = `${newMyScore} P`;
+      const pb = document.getElementById('points-page-score-badge'); if (pb) pb.textContent = `${newMyScore} P`;
+    }
     closeGiftsGalleryModal();
     const giftMessageText = `🎁 HAT ${giftName.toUpperCase()} (${cost} P) GESENDET! 🎉`, giftMsgId = crypto.randomUUID();
     animatedGiftMsgIds.add(giftMsgId); playLiveGiftAnimation(giftMessageText, state.currentUserEmail || 'Du', matchedGift);

@@ -1,4 +1,4 @@
-// js/features/feed.js - Campus-Feed & Medien Modul (inkl. Engagement-Scoring, Hashtag-Suche, Offline-Fallback, A11y & Punkt 35/36/38/43/45/47/49/51)
+// js/features/feed.js - Campus-Feed & Medien Modul (inkl. Engagement-Scoring, Hashtag-Suche, Offline-Fallback, A11y & Punkt 35/36/38/43/45/47/49/51/65)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
@@ -259,20 +259,15 @@ export async function claimActiveDrop() {
     return;
   }
   try {
-    const { data: userData, error } = await _supabase.from('users').select('logic_score').eq('email', state.currentUserEmail).single();
+    const { data: newScore, error } = await _supabase.rpc('award_my_points', { p_action: 'flash_drop' });
     if (error) throw error;
-    if (userData) {
-      const newScore = (userData.logic_score || 0) + 50;
-      const { error: updErr } = await _supabase.from('users').update({ logic_score: newScore }).eq('email', state.currentUserEmail);
-      if (updErr) throw updErr;
-      const scoreBadge = document.getElementById('score');
-      if (scoreBadge) scoreBadge.textContent = `${newScore} P`;
-      const pointsPageBadge = document.getElementById('points-page-score-badge');
-      if (pointsPageBadge) pointsPageBadge.textContent = `${newScore} P`;
-      alert('🎉 Flash Drop erfolgreich eingesammelt! +50 Punkte ⚡');
-      const banner = document.getElementById('campus-drop-banner');
-      if (banner) banner.style.display = 'none';
-    }
+    const scoreBadge = document.getElementById('score');
+    if (scoreBadge) scoreBadge.textContent = `${newScore} P`;
+    const pointsPageBadge = document.getElementById('points-page-score-badge');
+    if (pointsPageBadge) pointsPageBadge.textContent = `${newScore} P`;
+    alert('🎉 Flash Drop erfolgreich eingesammelt! +50 Punkte ⚡');
+    const banner = document.getElementById('campus-drop-banner');
+    if (banner) banner.style.display = 'none';
   } catch (err) {
     console.error('Fehler beim Einlösen des Drops:', err);
     if (isNetworkError(err)) {
@@ -407,23 +402,10 @@ export async function uploadTrimmedMedia() {
 async function incrementPostView(postId) {
   if (!isDeviceOnline()) return;
   try {
-    const { data: post } = await _supabase.from('media_posts').select('views, author_email').eq('id', postId).single();
-    if (post) {
-      const nextViews = (post.views || 0) + 1;
-      await _supabase.from('media_posts').update({ views: nextViews }).eq('id', postId);
+    const { data: nextViews, error } = await _supabase.rpc('increment_post_view', { p_post_id: String(postId) });
+    if (!error && typeof nextViews === 'number') {
       const viewEl = document.getElementById(`view-count-${postId}`);
       if (viewEl) viewEl.textContent = `👁️ ${nextViews}`;
-      if (post.author_email) {
-        try {
-          await _supabase.from('creator_view_events').insert([{
-            content_type: 'post',
-            content_id: String(postId),
-            author_email: String(post.author_email).trim().toLowerCase(),
-            viewer_email: state.currentUserEmail ? String(state.currentUserEmail).trim().toLowerCase() : null,
-            viewed_at: new Date().toISOString()
-          }]);
-        } catch (_evErr) {}
-      }
     }
   } catch (err) {
     console.warn('View-Update fehlgeschlagen:', err);
