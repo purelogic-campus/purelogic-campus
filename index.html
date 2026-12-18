@@ -8,11 +8,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>PURE LOGIC • GenZ Campus</title>
-
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-512.png">
-
   <script>
     (function () {
       try {
@@ -29,48 +27,37 @@
       } catch (e) {}
     })();
   </script>
-
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-
-  <link rel="stylesheet" href="style.css?v=7" />
+  <link rel="stylesheet" href="style.css?v=8" />
 </head>
 <body>
-
 <div class="app-card">
-
   <header class="header" id="app-header">
     <div class="brand-banner-bar">
       <button type="button" class="logo" onclick="switchTab('reels')" title="Zur Startseite" aria-label="PURE LOGIC Startseite">PURE LOGIC</button>
     </div>
-
     <div class="header-right" id="header-right-container">
       <button type="button" class="header-top-link-btn hidden" id="header-admin-tab-btn" onclick="switchTab('admin')" aria-label="Admin-Dashboard öffnen" style="background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.4); color: var(--admin);">⚡ Admin</button>
-
       <button type="button" class="points-badge" id="score" onclick="switchTab('points')" aria-label="Punkte- und Campus-Hub-Seite öffnen">0 P</button>
-
       <button type="button" class="theme-toggle-btn" id="theme-toggle-btn" onclick="toggleTheme()" aria-label="Design-Modus wechseln (Dark, Light Dark, Soft Light, Light)" title="Design-Modus wechseln">
         <span class="theme-toggle-icon" id="theme-toggle-icon" aria-hidden="true">🌑</span>
         <span class="theme-toggle-label" id="theme-toggle-label">Dark</span>
       </button>
-
       <button type="button" class="header-profile-btn hidden" id="header-profile-btn" onclick="switchTab('profile')" aria-label="Eigenes Profil öffnen">
         <img id="header-avatar-preview" class="header-avatar-sm" src="" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'24\' height=\'24\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%2394a3b8\' stroke-width=\'2\'><path d=\'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2\'></path><circle cx=\'12\' cy=\'7\' r=\'4\'></circle></svg>'" alt="Profil">
         <span class="header-profile-text" data-i18n="tabProfile">Profil</span>
         <span id="header-activity-unread-badge" class="badge-count" data-activity-unread-badge style="display: none; background: #ec4899; color: #fff; font-size: 10px; font-weight: 900; padding: 1px 6px; border-radius: 999px;">0</span>
       </button>
-
       <button type="button" class="btn-logout hidden" id="logout-btn" onclick="resetUser()" title="Abmelden" aria-label="Abmelden">🚪 Logout</button>
-
       <div class="lang-switcher-wrap" id="lang-switcher-wrap" title="Sprache auswählen">
         <button type="button" class="lang-current-btn" id="lang-current-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Sprache auswählen" onclick="toggleLanguageMenu(event)">
           <img id="lang-flag-img" class="lang-flag-img" src="icons/flags/de.svg" alt="DE" onerror="this.style.display='none'">
           <span class="lang-code-badge" id="lang-code-badge">DE</span>
           <span class="lang-caret" aria-hidden="true">▾</span>
         </button>
-
         <div class="lang-dropdown-list hidden" id="lang-dropdown-list" role="listbox" aria-label="Sprache auswählen">
           <button type="button" class="lang-option-item active" role="option" aria-selected="true" data-lang="de" onclick="selectLanguageOption('de')"><img class="lang-flag-img" src="icons/flags/de.svg" alt="DE"><span class="lang-option-code">DE</span></button>
           <button type="button" class="lang-option-item" role="option" aria-selected="false" data-lang="en" onclick="selectLanguageOption('en')"><img class="lang-flag-img" src="icons/flags/en.svg" alt="EN"><span class="lang-option-code">EN</span></button>
@@ -98,20 +85,15 @@
         </button>
       </div>
       <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">Logge dich in dein Campus-Konto ein:</p>
-
       <div id="auth-msg" class="msg-box hidden" role="status" aria-live="polite"></div>
-
       <label for="email" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">E-Mail-Adresse:</label>
       <input type="email" id="email" placeholder="name@uni.ac.at" autocomplete="email">
-
       <label for="password" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Passwort:</label>
       <div class="password-container">
         <input type="password" id="password" placeholder="Dein Passwort" autocomplete="current-password">
         <button type="button" class="password-toggle" id="toggle-pw-btn" aria-label="Passwort anzeigen oder verbergen" onclick="togglePasswordVisibility()">👁️</button>
       </div>
-
       <button type="button" class="forgot-password" onclick="handleForgotPassword()">Passwort vergessen?</button>
-
       <button type="button" class="btn" onclick="handleLogin()">Einloggen</button>
       <button type="button" class="btn btn-secondary" onclick="openRegisterModal()" style="margin-top: 8px; background: rgba(99, 102, 241, 0.15); border: 1px solid rgba(99, 102, 241, 0.4); color: var(--primary-text); font-weight: 800;">+ Registrieren (Neuer Account)</button>
       <button type="button" class="btn btn-secondary hidden" id="install-app-auth-btn" onclick="installPWA()" style="margin-top: 10px; background: rgba(99, 102, 241, 0.15); border: 1px solid rgba(99, 102, 241, 0.4); color: var(--primary-text); font-weight: 800;">📲 App für Homescreen herunterladen</button>
@@ -127,7 +109,6 @@
         <button type="button" onclick="closeRegisterModal()" aria-label="Registrierung schließen" style="background: transparent; border: none; color: var(--text-muted); font-size: 16px; cursor: pointer;">✕</button>
       </div>
       <p data-i18n="regSubtitleMulti" style="font-size: 11px; color: var(--text-muted); margin-bottom: 12px; line-height: 1.4;">Wähle deinen Konto-Typ: Verifizierter Studenten-Account (.ac.at) oder regulärer Community-Account mit normaler E-Mail-Adresse.</p>
-
       <input type="hidden" id="reg-account-type" value="student">
       <div style="font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;" data-i18n="regAccountTypeLabel">Konto-Typ wählen:</div>
       <div class="reg-account-type-switch" role="group" aria-label="Konto-Typ wählen">
@@ -135,11 +116,9 @@
         <button type="button" id="reg-type-non-student-btn" class="reg-type-btn" data-account-type="non_student" aria-pressed="false" onclick="if(window.setRegistrationAccountType) window.setRegistrationAccountType('non_student')" data-i18n="regTypeNonStudentBtn">👤 Nicht-Studierende:r</button>
       </div>
       <div id="reg-non-student-hint" class="reg-non-student-hint hidden" data-i18n="regNonStudentHint">Du registrierst dich als Nicht-Studierende:r mit normaler E-Mail-Adresse. Studierende können dir jederzeit folgen.</div>
-
       <div id="reg-msg" class="msg-box hidden" role="status" aria-live="polite" style="margin-bottom: 10px;"></div>
       <label for="reg-fullname" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Dein Name:</label>
       <input type="text" id="reg-fullname" placeholder="Max Mustermann" autocomplete="name" style="margin-bottom: 10px;">
-
       <div id="reg-university-wrap" style="margin-bottom: 10px;">
         <label for="reg-university" style="font-size: 11px; font-weight: 600; color: var(--text-muted);" data-i18n="regUniversityLabel">Deine Hochschule:</label>
         <select id="reg-university" style="margin-bottom: 0;">
@@ -151,7 +130,6 @@
           <option value="FH Wien">FH Wien</option>
         </select>
       </div>
-
       <label for="reg-email" id="reg-email-label" data-i18n="regEmailStudentLabel" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Offizielle Uni-E-Mail-Adresse (.ac.at):</label>
       <input type="email" id="reg-email" placeholder="name@uni.ac.at" autocomplete="email" style="margin-bottom: 10px;">
       <label for="reg-password" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Passwort (min. 8 Zeichen, 1 Zahl, 1 Sonderzeichen):</label>
@@ -159,9 +137,7 @@
         <input type="password" id="reg-password" placeholder="••••••••" autocomplete="new-password">
         <button type="button" class="password-toggle" id="reg-toggle-pw-btn" aria-label="Registrierungs-Passwort anzeigen oder verbergen" onclick="toggleRegisterPasswordVisibility()">👁️</button>
       </div>
-      <div style="font-size: 10px; color: var(--text-muted); margin-bottom: 14px; line-height: 1.3;">
-        Muss mindestens 8 Zeichen lang sein sowie eine Zahl und ein Sonderzeichen enthalten.
-      </div>
+      <div style="font-size: 10px; color: var(--text-muted); margin-bottom: 14px; line-height: 1.3;">Muss mindestens 8 Zeichen lang sein sowie eine Zahl und ein Sonderzeichen enthalten.</div>
       <div style="display: flex; gap: 8px;">
         <button type="button" class="btn" onclick="submitRegistration()" style="margin-top: 0; background: var(--gradient-main); font-weight: 900;">Account erstellen 🚀</button>
         <button type="button" class="btn btn-secondary" onclick="closeRegisterModal()" style="margin-top: 0; width: auto;">Abbrechen</button>
@@ -286,9 +262,7 @@
         <div class="chat-container container-box" style="height: 100%; padding: 0; overflow: hidden; display: flex; flex-direction: column;">
           <div style="padding: 10px 14px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-shrink: 0; background: var(--surface-subtle);">
             <span style="font-size: 13px; font-weight: 800; color: var(--text);">⚡ Campus-Chat</span>
-            <button type="button" id="chat-group-chats-btn" data-open-group-chats onclick="if(typeof window.openLectureGroupChatsModal==='function'){window.openLectureGroupChatsModal();}" title="Vorlesungs- & Studiengang-Gruppenchats öffnen" style="background: rgba(99,102,241,0.18); border: 1px solid rgba(129,140,248,0.45); color: var(--primary-text); border-radius: 10px; padding: 6px 12px; font-size: 11px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;">
-              🎓 Gruppen
-            </button>
+            <button type="button" id="chat-group-chats-btn" data-open-group-chats onclick="if(typeof window.openLectureGroupChatsModal==='function'){window.openLectureGroupChatsModal();}" title="Vorlesungs- & Studiengang-Gruppenchats öffnen" style="background: rgba(99,102,241,0.18); border: 1px solid rgba(129,140,248,0.45); color: var(--primary-text); border-radius: 10px; padding: 6px 12px; font-size: 11px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;">🎓 Gruppen</button>
           </div>
           <div class="messages-list" id="global-chat-list" aria-live="polite">
             <p style="color: var(--text-muted); font-size: 12px; text-align:center; padding: 20px;">Lade Campus-Chat...</p>
@@ -312,11 +286,9 @@
                 <p style="color: var(--text-muted); font-size: 11px; text-align: center; padding: 14px;">Lade Konversationen...</p>
               </div>
             </div>
-
             <div id="dm-thread-pane" style="display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden;">
               <label for="dm-recipient" style="font-size: 10px; font-weight: 600; color: var(--text-muted); flex-shrink:0;">Empfänger (E-Mail):</label>
               <input type="email" id="dm-recipient" placeholder="kommilitone@uni.at" style="margin-bottom: 6px; flex-shrink:0; max-width: 400px;" onchange="loadDirectMessages()">
-
               <div class="messages-list" id="dm-chat-list" aria-live="polite">
                 <p style="color: var(--text-muted); font-size: 12px; text-align:center; padding: 20px;">Wähle links eine Konversation aus oder gib oben eine E-Mail ein.</p>
               </div>
@@ -342,7 +314,6 @@
               <button type="button" class="btn btn-secondary btn-sm" onclick="switchTab('reels')" data-i18n="backToFeedBtn">← Zurück</button>
             </div>
           </div>
-
           <div class="points-hub-stats-grid">
             <div class="points-hub-stat-card container-box">
               <span class="points-hub-stat-label" data-i18n="pointsHubCurrentScore">Dein aktueller Logic Score</span>
@@ -353,81 +324,28 @@
               <strong id="points-page-rank-badge" class="points-hub-rank-value">☕ Frischer Erstie</strong>
             </div>
           </div>
-
           <section class="container-box points-hub-section" aria-labelledby="points-hub-actions-heading">
             <h3 id="points-hub-actions-heading" class="points-hub-section-title" data-i18n="pointsHubActionsTitle">🧭 Campus-Funktionen & Services</h3>
             <div class="points-hub-actions-grid">
-              <button type="button" class="points-hub-tile" onclick="openStudyBuddyModal()">
-                <span class="points-hub-tile-title" data-i18n="studyBuddyMenuBtn">🤝 Study Buddy Finder</span>
-                <span class="points-hub-tile-desc" data-i18n="studyBuddyMenuDesc">Passende Lernpartner nach Fach, Uni & Lernstil finden</span>
-              </button>
-              <button type="button" class="points-hub-tile" onclick="openCampusCalendar()">
-                <span class="points-hub-tile-title">📅 Campus-Event-Kalender</span>
-                <span class="points-hub-tile-desc">Events entdecken, zusagen & als .ics exportieren</span>
-              </button>
-              <button type="button" class="points-hub-tile" onclick="openActiveSpotsModal()">
-                <span class="points-hub-tile-title" data-i18n="activeSpotsTitle">📍 Aktuelle Partner-Spots</span>
-                <span class="points-hub-tile-desc">Aktive GPS-Drops & Wiener Partner-Locations</span>
-              </button>
-              <button type="button" class="points-hub-tile" onclick="openProfGuideModal()">
-                <span class="points-hub-tile-title" data-i18n="profGuideTitle">📚 Prof-Rating & Survival Guide</span>
-                <span class="points-hub-tile-desc">Altklausuren-Tipps & Bewertungen (+15 P)</span>
-              </button>
-              <button type="button" class="points-hub-tile" onclick="openBlackboardModal()">
-                <span class="points-hub-tile-title">📌 Schwarzes Brett (Marktplatz)</span>
-                <span class="points-hub-tile-desc">WG-Zimmer, Skripten & Lernpartner finden</span>
-              </button>
-              <button type="button" class="points-hub-tile" onclick="openCampusJobsModal()">
-                <span class="points-hub-tile-title" data-i18n="jobsMenuBtn">💼 Job- & Praktikumsbörse</span>
-                <span class="points-hub-tile-desc">Werkstudentenjobs, Praktika & HiWi-Stellen</span>
-              </button>
-              <button type="button" class="points-hub-tile" onclick="openCampusMensaModal()">
-                <span class="points-hub-tile-title" data-i18n="mensaMenuBtn">🍽️ Uni-Mensa Speiseplan</span>
-                <span class="points-hub-tile-desc">Tagesmenüs, Studi-Preise & Allergene</span>
-              </button>
-              <button type="button" class="points-hub-tile" onclick="openCreatorAnalyticsModal()">
-                <span class="points-hub-tile-title" data-i18n="creatorStatsBtn">📊 Creator-Statistiken</span>
-                <span class="points-hub-tile-desc" data-i18n="creatorStatsBtnDesc">Aufrufe über Zeit, Reichweite & Top-Beiträge</span>
-              </button>
-              <button type="button" class="points-hub-tile" onclick="openStreamerModerationDbModal()">
-                <span class="points-hub-tile-title" data-i18n="modDbHubTitle">🛡️ Streamer Mute- & Bann-Datenbank</span>
-                <span class="points-hub-tile-desc" data-i18n="modDbHubDesc">Durchsuche alle ausgesprochenen Mutes, Timeouts & Bans inkl. Gründen</span>
-              </button>
-              <button type="button" class="points-hub-tile" onclick="openUnbanAppealModal()">
-                <span class="points-hub-tile-title" data-i18n="unbanAppealModalTitle">🙏 Entbannungsantrag stellen</span>
-                <span class="points-hub-tile-desc" data-i18n="unbanAppealModalSubtitle">Gib deine Fallnummer und eine sachliche Nachricht an den Streamer ein.</span>
-              </button>
-              <button type="button" class="points-hub-tile" onclick="openGdprExportModal()">
-                <span class="points-hub-tile-title" data-i18n="gdprBtn">📦 Meine Daten exportieren (DSGVO)</span>
-                <span class="points-hub-tile-desc" data-i18n="gdprBtnDesc">DSGVO Art. 15 / 20: Profil, Beiträge, Chats & Aktivitäten herunterladen</span>
-              </button>
-              <button type="button" class="points-hub-tile" data-open-group-chats onclick="openLectureGroupChatsModal()">
-                <span class="points-hub-tile-title">🎓 Vorlesungs-Gruppenchats</span>
-                <span class="points-hub-tile-desc">Chats für Studiengänge & Lehrveranstaltungen</span>
-              </button>
-              <button type="button" class="points-hub-tile" onclick="toggleLectureMode()">
-                <span class="points-hub-tile-title" data-i18n="lectureModeTitle">🎓 Lecture Mode (Fokus)</span>
-                <span class="points-hub-tile-desc">Ablenkungsfreie Notizen mit TXT/PDF-Export</span>
-              </button>
-              <button type="button" class="points-hub-tile" onclick="openCampusQuizModal()">
-                <span class="points-hub-tile-title">🧠 Tägliches Campus-Quiz</span>
-                <span class="points-hub-tile-desc">15 Sekunden pro Frage & +25 Bonuspunkte</span>
-              </button>
-              <button type="button" class="points-hub-tile" onclick="switchTab('ranking'); if(window.loadRankingData) loadRankingData();">
-                <span class="points-hub-tile-title">🏆 Wiener Uni-Duell & Top 100</span>
-                <span class="points-hub-tile-desc">Pro-Kopf-Hochschulwertung & Wall of Fame</span>
-              </button>
-              <button type="button" class="points-hub-tile points-hub-tile-accent" onclick="openMorePointsModal()">
-                <span class="points-hub-tile-title" data-i18n="morePointsTitle">🎁 Mehr Punkte sammeln</span>
-                <span class="points-hub-tile-desc">Alle Bonus-Aktionen im Überblick</span>
-              </button>
-              <button type="button" class="points-hub-tile points-hub-tile-install hidden" id="install-app-dropdown-btn" onclick="installPWA()">
-                <span class="points-hub-tile-title">📲 App auf Gerät installieren</span>
-                <span class="points-hub-tile-desc">PURE LOGIC direkt auf deinem Homescreen</span>
-              </button>
+              <button type="button" class="points-hub-tile" onclick="openStudyBuddyModal()"><span class="points-hub-tile-title" data-i18n="studyBuddyMenuBtn">🤝 Study Buddy Finder</span><span class="points-hub-tile-desc" data-i18n="studyBuddyMenuDesc">Passende Lernpartner nach Fach, Uni & Lernstil finden</span></button>
+              <button type="button" class="points-hub-tile" onclick="openCampusCalendar()"><span class="points-hub-tile-title">📅 Campus-Event-Kalender</span><span class="points-hub-tile-desc">Events entdecken, zusagen & als .ics exportieren</span></button>
+              <button type="button" class="points-hub-tile" onclick="openActiveSpotsModal()"><span class="points-hub-tile-title" data-i18n="activeSpotsTitle">📍 Aktuelle Partner-Spots</span><span class="points-hub-tile-desc">Aktive GPS-Drops & Wiener Partner-Locations</span></button>
+              <button type="button" class="points-hub-tile" onclick="openProfGuideModal()"><span class="points-hub-tile-title" data-i18n="profGuideTitle">📚 Prof-Rating & Survival Guide</span><span class="points-hub-tile-desc">Altklausuren-Tipps & Bewertungen (+15 P)</span></button>
+              <button type="button" class="points-hub-tile" onclick="openBlackboardModal()"><span class="points-hub-tile-title">📌 Schwarzes Brett (Marktplatz)</span><span class="points-hub-tile-desc">WG-Zimmer, Skripten & Lernpartner finden</span></button>
+              <button type="button" class="points-hub-tile" onclick="openCampusJobsModal()"><span class="points-hub-tile-title" data-i18n="jobsMenuBtn">💼 Job- & Praktikumsbörse</span><span class="points-hub-tile-desc">Werkstudentenjobs, Praktika & HiWi-Stellen</span></button>
+              <button type="button" class="points-hub-tile" onclick="openCampusMensaModal()"><span class="points-hub-tile-title" data-i18n="mensaMenuBtn">🍽️ Uni-Mensa Speiseplan</span><span class="points-hub-tile-desc">Tagesmenüs, Studi-Preise & Allergene</span></button>
+              <button type="button" class="points-hub-tile" onclick="openCreatorAnalyticsModal()"><span class="points-hub-tile-title" data-i18n="creatorStatsBtn">📊 Creator-Statistiken</span><span class="points-hub-tile-desc" data-i18n="creatorStatsBtnDesc">Aufrufe über Zeit, Reichweite & Top-Beiträge</span></button>
+              <button type="button" class="points-hub-tile" onclick="openStreamerModerationDbModal()"><span class="points-hub-tile-title" data-i18n="modDbHubTitle">🛡️ Streamer Mute- & Bann-Datenbank</span><span class="points-hub-tile-desc" data-i18n="modDbHubDesc">Durchsuche alle ausgesprochenen Mutes, Timeouts & Bans inkl. Gründen</span></button>
+              <button type="button" class="points-hub-tile" onclick="openUnbanAppealModal()"><span class="points-hub-tile-title" data-i18n="unbanAppealModalTitle">🙏 Entbannungsantrag stellen</span><span class="points-hub-tile-desc" data-i18n="unbanAppealModalSubtitle">Gib deine Fallnummer und eine sachliche Nachricht an den Streamer ein.</span></button>
+              <button type="button" class="points-hub-tile" onclick="openGdprExportModal()"><span class="points-hub-tile-title" data-i18n="gdprBtn">📦 Meine Daten exportieren (DSGVO)</span><span class="points-hub-tile-desc" data-i18n="gdprBtnDesc">DSGVO Art. 15 / 20: Profil, Beiträge, Chats & Aktivitäten herunterladen</span></button>
+              <button type="button" class="points-hub-tile" data-open-group-chats onclick="openLectureGroupChatsModal()"><span class="points-hub-tile-title">🎓 Vorlesungs-Gruppenchats</span><span class="points-hub-tile-desc">Chats für Studiengänge & Lehrveranstaltungen</span></button>
+              <button type="button" class="points-hub-tile" onclick="toggleLectureMode()"><span class="points-hub-tile-title" data-i18n="lectureModeTitle">🎓 Lecture Mode (Fokus)</span><span class="points-hub-tile-desc">Ablenkungsfreie Notizen mit TXT/PDF-Export</span></button>
+              <button type="button" class="points-hub-tile" onclick="openCampusQuizModal()"><span class="points-hub-tile-title">🧠 Tägliches Campus-Quiz</span><span class="points-hub-tile-desc">15 Sekunden pro Frage & +25 Bonuspunkte</span></button>
+              <button type="button" class="points-hub-tile" onclick="switchTab('ranking'); if(window.loadRankingData) loadRankingData();"><span class="points-hub-tile-title">🏆 Wiener Uni-Duell & Top 100</span><span class="points-hub-tile-desc">Pro-Kopf-Hochschulwertung & Wall of Fame</span></button>
+              <button type="button" class="points-hub-tile points-hub-tile-accent" onclick="openMorePointsModal()"><span class="points-hub-tile-title" data-i18n="morePointsTitle">🎁 Mehr Punkte sammeln</span><span class="points-hub-tile-desc">Alle Bonus-Aktionen im Überblick</span></button>
+              <button type="button" class="points-hub-tile points-hub-tile-install hidden" id="install-app-dropdown-btn" onclick="installPWA()"><span class="points-hub-tile-title">📲 App auf Gerät installieren</span><span class="points-hub-tile-desc">PURE LOGIC direkt auf deinem Homescreen</span></button>
             </div>
           </section>
-
           <section class="container-box points-hub-section" aria-labelledby="points-hub-earn-heading">
             <h3 id="points-hub-earn-heading" class="points-hub-section-title" data-i18n="pointsHubEarnTitle">⚡ Schnell-Überblick: Punkte verdienen</h3>
             <ul class="points-hub-earn-list">
@@ -454,7 +372,6 @@
               <button type="button" class="btn btn-secondary btn-sm" onclick="switchTab('reels')" data-i18n="backToFeedBtn">← Zurück</button>
             </div>
           </div>
-
           <div class="profile-header-card container-box" style="margin-bottom: 12px; max-width: 600px;">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
               <div style="display:flex; align-items:center; gap:12px; min-width:0;">
@@ -475,9 +392,7 @@
             </div>
             <div id="profile-staff-verification-box" style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;"></div>
           </div>
-
           <section id="my-profile-highlights-section" class="story-highlights-section container-box" aria-label="Story-Highlights" style="margin-bottom: 12px; max-width: 600px;"></section>
-
           <div class="container-box" id="profile-feed-search-box" style="margin-bottom: 12px; max-width: 600px;">
             <label for="feed-search-input" style="font-size: 11px; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: 6px;">🔍 Feed nach Beiträgen oder #Hashtags durchsuchen:</label>
             <div style="display: flex; align-items: center; gap: 8px;">
@@ -485,7 +400,6 @@
               <button type="button" class="btn btn-sm" onclick="if(window.runFeedSearch) window.runFeedSearch()" aria-label="Feed durchsuchen" style="margin: 0; padding: 9px 14px; font-size: 11px; flex-shrink: 0;">Suchen</button>
             </div>
           </div>
-
           <div class="container-box" style="background: linear-gradient(135deg, rgba(99,102,241,0.15), rgba(236,72,153,0.15)); margin-bottom: 12px; max-width: 600px; text-align: center;">
             <h4 style="font-size: 13px; font-weight: 800; margin-bottom: 4px; color: var(--text);">🚀 Zeig dein Campus-Level!</h4>
             <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">Teile deinen Status in deiner WhatsApp-Status oder Insta-Story und hol dir Extrapunkte!</p>
@@ -498,19 +412,14 @@
               <button type="button" class="btn btn-secondary" id="push-permission-btn" onclick="requestPushPermission()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">🔔 Push aktivieren</button>
             </div>
           </div>
-
           <section id="profile-privacy-settings-box" class="container-box hidden" aria-label="Datenschutz-Einstellungen" style="margin-bottom: 12px; max-width: 600px;"></section>
-
           <div id="profile-activity-feed" style="max-width: 600px; margin-bottom: 14px;"></div>
-
           <div class="container-box" style="max-width: 600px; margin-bottom: 20px;">
             <h4 style="font-size: 14px; font-weight: 800; margin-bottom: 10px; color: var(--primary-text);" data-i18n="profileEditSectionTitle">✏️ Profil bearbeiten</h4>
             <label for="profile-username" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Benutzername (Handle):</label>
             <input type="text" id="profile-username" placeholder="z. B. johndoe">
-
             <label for="profile-fullname" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Anzeigename:</label>
             <input type="text" id="profile-fullname" placeholder="z. B. John Doe">
-
             <label for="profile-university" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Deine Universität / Status:</label>
             <select id="profile-university">
               <option value="Universität Wien">Universität Wien</option>
@@ -521,18 +430,13 @@
               <option value="FH Wien">FH Wien</option>
               <option value="Community / Nicht-Studierend" data-i18n="uniCommunityLabel">Community / Nicht-Studierend</option>
             </select>
-
             <label for="profile-bio" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Bio / Über mich:</label>
             <textarea id="profile-bio" rows="2" placeholder="Dein Studiengang, Vibe, Hobbys..."></textarea>
-
             <label for="profile-avatar" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Profilbild URL:</label>
             <input type="text" id="profile-avatar" placeholder="https://beispiel.de/bild.jpg" oninput="document.getElementById('my-profile-avatar-preview').src = this.value; document.getElementById('header-avatar-preview').src = this.value;">
-
             <label for="profile-interests" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Interessen (mit Komma getrennt):</label>
             <input type="text" id="profile-interests" placeholder="Programmieren, Kaffee, Fitness, Musik">
-
             <button type="button" class="btn" onclick="saveMyProfile()" style="margin-bottom: 14px;">Profil speichern (+10 P)</button>
-
             <h4 style="font-size: 14px; font-weight: 800; margin-top: 14px; margin-bottom: 6px;">Deine Beiträge</h4>
             <div id="my-profile-posts-grid" class="profile-grid"></div>
           </div>
@@ -543,7 +447,6 @@
         <div class="container-box" style="max-width: 600px; padding-bottom: 20px;">
           <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 4px; color: var(--admin);">⚡ Admin-Interface: Campus-Drops & Test-Tools</h3>
           <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 12px;">Verwalte hier Drops und teste dein Punktekonto im Admin-Modus.</p>
-
           <div style="background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.3); border-radius: 12px; padding: 12px; margin-bottom: 14px;">
             <h4 style="font-size: 13px; font-weight: 800; color: var(--admin); margin-bottom: 4px;">🧪 Admin Test-Modus: Punkte simulieren</h4>
             <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 8px;">Da du als Admin bist, kannst du hier deinen Test-Punktestand direkt anpassen:</p>
@@ -552,70 +455,46 @@
               <button type="button" class="btn" onclick="adminSetTestPoints()" style="margin: 0; width: auto; background: var(--admin); color: #000; font-weight: 800; padding: 0 14px;">Punkte setzen</button>
             </div>
           </div>
-
           <div style="background: rgba(99,102,241,0.1); border: 1px solid rgba(99,102,241,0.35); border-radius: 12px; padding: 12px; margin-bottom: 14px;">
             <h4 style="font-size: 13px; font-weight: 800; color: var(--primary-text); margin-bottom: 4px;">🛡️ Datenbank-Integritätsprüfung (Test-Profile)</h4>
             <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 8px;">Prüft alle Profile in <code>users</code> auf ungültige E-Mails, Duplikate sowie fehlende Pflichtfelder.</p>
             <button type="button" id="admin-integrity-check-btn" class="btn" onclick="runTestProfileIntegrityCheck()" style="margin: 0; background: var(--primary); color: #fff; font-weight: 800; padding: 9px 14px; font-size: 12px;">🔍 Test-Profile &amp; DB-Integrität prüfen</button>
             <div id="admin-integrity-report-box" class="hidden" role="status" aria-live="polite" style="margin-top: 10px; font-size: 11px; line-height: 1.45; padding: 10px; border-radius: 8px; background: var(--surface-subtle); border: 1px solid var(--border);"></div>
           </div>
-
           <div id="admin-staff-verification-section" class="admin-staff-panel" style="background: rgba(14, 165, 233, 0.08); border: 1px solid rgba(14, 165, 233, 0.35); border-radius: 12px; padding: 12px; margin-bottom: 14px;"></div>
-
           <div id="admin-moderation-log-section" class="admin-mod-panel" style="background: rgba(239, 68, 68, 0.06); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 12px; padding: 12px; margin-bottom: 14px;"></div>
-
           <h4 style="font-size: 14px; font-weight: 800; margin-bottom: 6px; color: var(--admin);">📍 Neuen Campus-Drop erstellen</h4>
           <label for="admin-drop-title" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Drop Titel / Info:</label>
           <input type="text" id="admin-drop-title" placeholder="z. B. 50 Punkte im Lokal X!">
-
           <label for="admin-drop-reward-type" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Belohnungs-Typ:</label>
-          <select id="admin-drop-reward-type">
-            <option value="points">Punkte (z. B. 50)</option>
-            <option value="badge">Spezial-Badge</option>
-          </select>
-
+          <select id="admin-drop-reward-type"><option value="points">Punkte (z. B. 50)</option><option value="badge">Spezial-Badge</option></select>
           <label for="admin-drop-reward-value" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Wert (Punktzahl oder Badge-Name):</label>
           <input type="text" id="admin-drop-reward-value" placeholder="50">
-
           <label for="admin-drop-start-time" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Startzeitpunkt (Datum & Uhrzeit):</label>
           <input type="datetime-local" id="admin-drop-start-time">
-
           <label style="font-size: 11px; font-weight: 600; color: var(--text-muted); display: block; margin-top: 6px;">📍 Spot auf Karte auswählen (Klick setzt Marker):</label>
           <div id="admin-map" style="width: 100%; height: 220px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 8px; z-index: 1;"></div>
-
           <div style="display: flex; gap: 8px;">
-            <div style="flex: 1;">
-              <label for="admin-drop-lat" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Latitude (Breitengrad):</label>
-              <input type="number" step="any" id="admin-drop-lat" placeholder="48.2082">
-            </div>
-            <div style="flex: 1;">
-              <label for="admin-drop-lng" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Longitude (Längengrad):</label>
-              <input type="number" step="any" id="admin-drop-lng" placeholder="16.3738">
-            </div>
+            <div style="flex: 1;"><label for="admin-drop-lat" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Latitude (Breitengrad):</label><input type="number" step="any" id="admin-drop-lat" placeholder="48.2082"></div>
+            <div style="flex: 1;"><label for="admin-drop-lng" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Longitude (Längengrad):</label><input type="number" step="any" id="admin-drop-lng" placeholder="16.3738"></div>
           </div>
-
           <label for="admin-drop-radius" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Radius in Metern (z. B. 100m vor Ort):</label>
           <input type="number" id="admin-drop-radius" placeholder="100" value="100">
-
           <button type="button" class="btn" onclick="handleCreateCampusDrop()" style="background: var(--admin); color: #000; font-weight: 900;">Drop mit GPS-Bindung freigeben 🚀</button>
         </div>
       </div>
-
     </main>
 
     <div class="bottom-controls-wrapper">
       <nav class="nav-tabs" id="bottom-nav-bar" aria-label="Hauptnavigation">
         <button type="button" class="tab-btn active" aria-current="page" onclick="switchTab('reels')" id="btn-tab-reels">✨ Feed</button>
         <button type="button" class="tab-btn" onclick="switchTab('feed')" id="btn-tab-feed">💬 Treffen</button>
-
         <div class="tab-btn-action-container">
           <button type="button" class="tab-btn-action" onclick="openUploadModal(); if(window.injectNewPostPollOption) injectNewPostPollOption();" title="Beitrag erstellen" aria-label="Neuen Beitrag erstellen">+</button>
         </div>
-
         <button type="button" class="tab-btn" onclick="switchTab('global')" id="btn-tab-global">⚡ Chat</button>
         <button type="button" class="tab-btn" onclick="switchTab('inbox')" id="btn-tab-inbox">📬 Postfach</button>
       </nav>
-
       <div class="footer-links">
         <button type="button" class="footer-link-btn" onclick="openReportModal()">🚨 Inhalt melden</button>
         <span aria-hidden="true">•</span>
@@ -626,7 +505,6 @@
         <button type="button" class="footer-link-btn" onclick="openReportModal()" style="color: var(--danger); font-weight: 700;">⚠️ Fehler melden</button>
       </div>
     </div>
-
   </div>
 
   <!-- Modals -->
@@ -652,34 +530,13 @@
       <h3 id="more-points-modal-title" style="margin-bottom: 4px; font-weight: 900; color: var(--primary);">🎁 Mehr Punkte sammeln</h3>
       <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 14px; line-height: 1.4;">Wähle eine Methode, um deinen Punktestand und dein Uni-Ranking zu pushen:</p>
       <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px;">
-        <button type="button" onclick="closeMorePointsModal(); openCampusQuizModal();" style="text-align: left; width: 100%; background: rgba(99,102,241,0.15); border: 1px solid rgba(99,102,241,0.3); padding: 12px; border-radius: 12px; cursor: pointer;">
-          <div style="font-weight: 800; font-size: 13px; color: var(--primary-text); margin-bottom: 2px;">🧠 Tägliches Campus- & Allgemein-Quiz</div>
-          <div style="font-size: 11px; color: var(--text-muted);">Teste dein Wissen in 15 Sek. pro Frage & hol dir Bonuspunkte!</div>
-        </button>
-        <button type="button" onclick="closeMorePointsModal(); openActiveSpotsModal();" style="text-align: left; width: 100%; background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.3); padding: 12px; border-radius: 12px; cursor: pointer;">
-          <div style="font-weight: 800; font-size: 13px; color: var(--admin); margin-bottom: 2px;">📍 Vor-Ort Campus-Drops</div>
-          <div style="font-size: 11px; color: var(--text-muted);">Checke aktive Partner-Spots in Wien ab.</div>
-        </button>
-        <button type="button" onclick="closeMorePointsModal(); openBlackboardModal();" style="text-align: left; width: 100%; background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.3); padding: 12px; border-radius: 12px; cursor: pointer;">
-          <div style="font-weight: 800; font-size: 13px; color: var(--success); margin-bottom: 2px;">📌 Schwarzes Brett (Marktplatz)</div>
-          <div style="font-size: 11px; color: var(--text-muted);">Finde WG-Zimmer, Lernpartner und Skripten.</div>
-        </button>
-        <button type="button" onclick="closeMorePointsModal(); openStudyBuddyModal();" style="text-align: left; width: 100%; background: rgba(99,102,241,0.12); border: 1px solid rgba(99,102,241,0.35); padding: 12px; border-radius: 12px; cursor: pointer;">
-          <div style="font-weight: 800; font-size: 13px; color: var(--primary-text); margin-bottom: 2px;" data-i18n="studyBuddyMenuBtn">🤝 Study Buddy Finder</div>
-          <div style="font-size: 11px; color: var(--text-muted);" data-i18n="studyBuddyMenuDesc">Passende Lernpartner nach Fach, Uni & Lernstil finden</div>
-        </button>
-        <button type="button" onclick="closeMorePointsModal(); openCampusJobsModal();" style="text-align: left; width: 100%; background: rgba(56,189,248,0.15); border: 1px solid rgba(56,189,248,0.3); padding: 12px; border-radius: 12px; cursor: pointer;">
-          <div style="font-weight: 800; font-size: 13px; color: var(--primary-text); margin-bottom: 2px;" data-i18n="jobsMenuBtn">💼 Job- & Praktikumsbörse</div>
-          <div style="font-size: 11px; color: var(--text-muted);">Finde Werkstudentenjobs, Praktika & HiWi-Stellen.</div>
-        </button>
-        <button type="button" onclick="closeMorePointsModal(); openCampusMensaModal();" style="text-align: left; width: 100%; background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3); padding: 12px; border-radius: 12px; cursor: pointer;">
-          <div style="font-weight: 800; font-size: 13px; color: var(--success); margin-bottom: 2px;" data-i18n="mensaMenuBtn">🍽️ Uni-Mensa Speiseplan</div>
-          <div style="font-size: 11px; color: var(--text-muted);">Checke tägliche Menüs, Preise & Allergene deiner Mensa.</div>
-        </button>
-        <button type="button" onclick="closeMorePointsModal(); switchTab('profile');" style="text-align: left; width: 100%; background: rgba(236,72,153,0.15); border: 1px solid rgba(236,72,153,0.3); padding: 12px; border-radius: 12px; cursor: pointer;">
-          <div style="font-weight: 800; font-size: 13px; color: var(--accent); margin-bottom: 2px;">📲 Profil & Social Sharing</div>
-          <div style="font-size: 11px; color: var(--text-muted);">Teile deine Erfolge in WhatsApp / Insta für Hype-Punkte.</div>
-        </button>
+        <button type="button" onclick="closeMorePointsModal(); openCampusQuizModal();" style="text-align: left; width: 100%; background: rgba(99,102,241,0.15); border: 1px solid rgba(99,102,241,0.3); padding: 12px; border-radius: 12px; cursor: pointer;"><div style="font-weight: 800; font-size: 13px; color: var(--primary-text); margin-bottom: 2px;">🧠 Tägliches Campus- & Allgemein-Quiz</div><div style="font-size: 11px; color: var(--text-muted);">Teste dein Wissen in 15 Sek. pro Frage & hol dir Bonuspunkte!</div></button>
+        <button type="button" onclick="closeMorePointsModal(); openActiveSpotsModal();" style="text-align: left; width: 100%; background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.3); padding: 12px; border-radius: 12px; cursor: pointer;"><div style="font-weight: 800; font-size: 13px; color: var(--admin); margin-bottom: 2px;">📍 Vor-Ort Campus-Drops</div><div style="font-size: 11px; color: var(--text-muted);">Checke aktive Partner-Spots in Wien ab.</div></button>
+        <button type="button" onclick="closeMorePointsModal(); openBlackboardModal();" style="text-align: left; width: 100%; background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.3); padding: 12px; border-radius: 12px; cursor: pointer;"><div style="font-weight: 800; font-size: 13px; color: var(--success); margin-bottom: 2px;">📌 Schwarzes Brett (Marktplatz)</div><div style="font-size: 11px; color: var(--text-muted);">Finde WG-Zimmer, Lernpartner und Skripten.</div></button>
+        <button type="button" onclick="closeMorePointsModal(); openStudyBuddyModal();" style="text-align: left; width: 100%; background: rgba(99,102,241,0.12); border: 1px solid rgba(99,102,241,0.35); padding: 12px; border-radius: 12px; cursor: pointer;"><div style="font-weight: 800; font-size: 13px; color: var(--primary-text); margin-bottom: 2px;" data-i18n="studyBuddyMenuBtn">🤝 Study Buddy Finder</div><div style="font-size: 11px; color: var(--text-muted);" data-i18n="studyBuddyMenuDesc">Passende Lernpartner nach Fach, Uni & Lernstil finden</div></button>
+        <button type="button" onclick="closeMorePointsModal(); openCampusJobsModal();" style="text-align: left; width: 100%; background: rgba(56,189,248,0.15); border: 1px solid rgba(56,189,248,0.3); padding: 12px; border-radius: 12px; cursor: pointer;"><div style="font-weight: 800; font-size: 13px; color: var(--primary-text); margin-bottom: 2px;" data-i18n="jobsMenuBtn">💼 Job- & Praktikumsbörse</div><div style="font-size: 11px; color: var(--text-muted);">Finde Werkstudentenjobs, Praktika & HiWi-Stellen.</div></button>
+        <button type="button" onclick="closeMorePointsModal(); openCampusMensaModal();" style="text-align: left; width: 100%; background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3); padding: 12px; border-radius: 12px; cursor: pointer;"><div style="font-weight: 800; font-size: 13px; color: var(--success); margin-bottom: 2px;" data-i18n="mensaMenuBtn">🍽️ Uni-Mensa Speiseplan</div><div style="font-size: 11px; color: var(--text-muted);">Checke tägliche Menüs, Preise & Allergene deiner Mensa.</div></button>
+        <button type="button" onclick="closeMorePointsModal(); switchTab('profile');" style="text-align: left; width: 100%; background: rgba(236,72,153,0.15); border: 1px solid rgba(236,72,153,0.3); padding: 12px; border-radius: 12px; cursor: pointer;"><div style="font-weight: 800; font-size: 13px; color: var(--accent); margin-bottom: 2px;">📲 Profil & Social Sharing</div><div style="font-size: 11px; color: var(--text-muted);">Teile deine Erfolge in WhatsApp / Insta für Hype-Punkte.</div></button>
       </div>
       <button type="button" class="btn btn-secondary" onclick="closeMorePointsModal()">Schließen</button>
     </div>
@@ -699,23 +556,11 @@
         <div style="display: flex; gap: 8px; margin-bottom: 6px;">
           <div style="flex: 1;">
             <label for="prof-rating-select" style="font-size: 10px; color: var(--text-muted);">Bewertung:</label>
-            <select id="prof-rating-select" style="margin: 2px 0 6px 0;">
-              <option value="5">⭐⭐⭐⭐⭐ (Top)</option>
-              <option value="4">⭐⭐⭐⭐ (Gut)</option>
-              <option value="3">⭐⭐⭐ (Okay)</option>
-              <option value="2">⭐⭐ (Schwer)</option>
-              <option value="1">⭐ (Vorsicht!)</option>
-            </select>
+            <select id="prof-rating-select" style="margin: 2px 0 6px 0;"><option value="5">⭐⭐⭐⭐⭐ (Top)</option><option value="4">⭐⭐⭐⭐ (Gut)</option><option value="3">⭐⭐⭐ (Okay)</option><option value="2">⭐⭐ (Schwer)</option><option value="1">⭐ (Vorsicht!)</option></select>
           </div>
           <div style="flex: 1;">
             <label for="prof-difficulty-select" style="font-size: 10px; color: var(--text-muted);">Schwierigkeit:</label>
-            <select id="prof-difficulty-select" style="margin: 2px 0 6px 0;">
-              <option value="1">1 - Chillig</option>
-              <option value="2">2 - Machbar</option>
-              <option value="3">3 - Mittel</option>
-              <option value="4">4 - Anspruchsvoll</option>
-              <option value="5">5 - Killer-Klausur</option>
-            </select>
+            <select id="prof-difficulty-select" style="margin: 2px 0 6px 0;"><option value="1">1 - Chillig</option><option value="2">2 - Machbar</option><option value="3">3 - Mittel</option><option value="4">4 - Anspruchsvoll</option><option value="5">5 - Killer-Klausur</option></select>
           </div>
         </div>
         <textarea id="prof-comment-input" rows="3" aria-label="Erfahrungsbericht und Tipps" placeholder="Insider-Tipps, Altklausuren..." style="margin-bottom: 8px; resize: none;"></textarea>
@@ -792,10 +637,7 @@
         </label>
         <div id="new-post-poll-builder" class="hidden" style="margin-top: 10px; display: flex; flex-direction: column; gap: 6px;">
           <label for="new-post-poll-context" class="sr-only">Umfrage-Bereich wählen</label>
-          <select id="new-post-poll-context" style="margin: 0; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text); font-size: 11px;">
-            <option value="post">📝 Im Beitrag / Feed anzeigen</option>
-            <option value="story">⚡ In Stories anzeigen</option>
-          </select>
+          <select id="new-post-poll-context" style="margin: 0; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text); font-size: 11px;"><option value="post">📝 Im Beitrag / Feed anzeigen</option><option value="story">⚡ In Stories anzeigen</option></select>
           <input type="text" id="new-post-poll-question" aria-label="Umfragefrage" placeholder="Umfragefrage eingeben *" style="margin: 0; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text); font-size: 11px;">
           <input type="text" id="new-post-poll-opt-1" aria-label="Antwortoption 1" placeholder="Antwortoption 1 *" style="margin: 0; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text); font-size: 11px;">
           <input type="text" id="new-post-poll-opt-2" aria-label="Antwortoption 2" placeholder="Antwortoption 2 *" style="margin: 0; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text); font-size: 11px;">
@@ -823,24 +665,12 @@
         </div>
       </div>
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px;">
-        <div style="background: var(--surface-subtle); border: 1px solid var(--border); padding: 10px; border-radius: 10px; text-align: center;">
-          <div style="font-size: 10px; color: var(--text-muted);">Universität</div>
-          <div id="pub-profile-uni" style="font-size: 12px; font-weight: 700; color: var(--text); margin-top: 2px;">-</div>
-        </div>
-        <div style="background: var(--surface-subtle); border: 1px solid var(--border); padding: 10px; border-radius: 10px; text-align: center;">
-          <div style="font-size: 10px; color: var(--text-muted);">Logic Score</div>
-          <div id="pub-profile-score" style="font-size: 12px; font-weight: 800; color: var(--primary-text); margin-top: 2px;">0 P</div>
-        </div>
+        <div style="background: var(--surface-subtle); border: 1px solid var(--border); padding: 10px; border-radius: 10px; text-align: center;"><div style="font-size: 10px; color: var(--text-muted);">Universität</div><div id="pub-profile-uni" style="font-size: 12px; font-weight: 700; color: var(--text); margin-top: 2px;">-</div></div>
+        <div style="background: var(--surface-subtle); border: 1px solid var(--border); padding: 10px; border-radius: 10px; text-align: center;"><div style="font-size: 10px; color: var(--text-muted);">Logic Score</div><div id="pub-profile-score" style="font-size: 12px; font-weight: 800; color: var(--primary-text); margin-top: 2px;">0 P</div></div>
       </div>
-      <div style="margin-bottom: 20px;">
-        <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px;">Bio</div>
-        <p id="pub-profile-bio" style="font-size: 13px; color: var(--text); background: var(--surface-subtle); padding: 10px; border-radius: 8px; border: 1px solid var(--border); margin: 0; min-height: 40px;">-</p>
-      </div>
+      <div style="margin-bottom: 20px;"><div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px;">Bio</div><p id="pub-profile-bio" style="font-size: 13px; color: var(--text); background: var(--surface-subtle); padding: 10px; border-radius: 8px; border: 1px solid var(--border); margin: 0; min-height: 40px;">-</p></div>
       <section id="pub-profile-highlights-section" class="story-highlights-section hidden" aria-label="Story-Highlights" style="margin-bottom: 16px;"></section>
-      <div>
-        <div style="font-size: 12px; font-weight: 700; color: var(--text); margin-bottom: 10px;">Beiträge von diesem Nutzer</div>
-        <div id="pub-profile-posts-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;"></div>
-      </div>
+      <div><div style="font-size: 12px; font-weight: 700; color: var(--text); margin-bottom: 10px;">Beiträge von diesem Nutzer</div><div id="pub-profile-posts-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;"></div></div>
     </div>
   </div>
 
@@ -894,12 +724,8 @@
         <h3 id="content-report-modal-title" data-i18n="modModalTitle" style="font-size: 17px; font-weight: 900; color: var(--danger); margin: 0;">🚨 Beitrag oder Kommentar melden</h3>
         <button type="button" onclick="closeContentReportModal()" aria-label="Melde-Fenster schließen" style="background: transparent; border: none; color: var(--text-muted); font-size: 16px; cursor: pointer;">✕</button>
       </div>
-      <p data-i18n="modModalSubtitle" style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px; line-height: 1.4;">
-        Jede Meldung wird direkt im Moderations-Log protokolliert und von unserem Team überprüft.
-      </p>
-
+      <p data-i18n="modModalSubtitle" style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px; line-height: 1.4;">Jede Meldung wird direkt im Moderations-Log protokolliert und von unserem Team überprüft.</p>
       <div id="content-report-preview" class="mod-report-preview-box" style="margin-bottom: 12px;"></div>
-
       <label for="content-report-reason" data-i18n="modReasonLabel" style="font-size: 11px; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: 4px;">Meldegrund *</label>
       <select id="content-report-reason" style="margin-bottom: 10px;">
         <option value="hate_speech" data-i18n="modReasonHateSpeech">Hassrede / Diskriminierung</option>
@@ -909,19 +735,15 @@
         <option value="misinformation" data-i18n="modReasonMisinformation">Falschinformation</option>
         <option value="other" data-i18n="modReasonOther">Sonstiger Verstoß</option>
       </select>
-
       <label for="content-report-details" data-i18n="modDetailsLabel" style="font-size: 11px; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: 4px;">Zusätzliche Hinweise (optional):</label>
       <textarea id="content-report-details" rows="3" data-i18n-placeholder="modDetailsPlaceholder" placeholder="Warum verstößt dieser Inhalt gegen die Campus-Regeln?" style="margin-bottom: 10px; resize: vertical;"></textarea>
-
       <div id="content-report-msg" class="msg-box hidden" role="status" aria-live="polite" style="margin-bottom: 10px;"></div>
-
       <div style="display: flex; gap: 8px;">
         <button type="button" id="content-report-submit-btn" class="btn" onclick="submitContentReport()" data-i18n="modSubmitBtn" style="margin-top: 0; background: var(--danger); font-weight: 800;">Meldung absenden 🚨</button>
         <button type="button" class="btn btn-secondary" onclick="closeContentReportModal()" data-i18n="cancelBtn" style="margin-top: 0; width: auto;">Abbrechen</button>
       </div>
     </div>
   </div>
-
 </div>
 
 <script type="module" src="js/config.js"></script>
@@ -962,16 +784,16 @@
   import { state } from './js/state.js';
 
   const LANG_META = {
-    de:  { icon: 'icons/flags/de.svg',  code: 'DE' },
-    en:  { icon: 'icons/flags/en.svg',  code: 'EN' },
-    it:  { icon: 'icons/flags/it.svg',  code: 'IT' },
+    de: { icon: 'icons/flags/de.svg', code: 'DE' },
+    en: { icon: 'icons/flags/en.svg', code: 'EN' },
+    it: { icon: 'icons/flags/it.svg', code: 'IT' },
     bks: { icon: 'icons/flags/bks.svg', code: 'BKS' },
-    tr:  { icon: 'icons/flags/tr.svg',  code: 'TR' },
-    es:  { icon: 'icons/flags/es.svg',  code: 'ES' },
-    fr:  { icon: 'icons/flags/fr.svg',  code: 'FR' },
-    pl:  { icon: 'icons/flags/pl.svg',  code: 'PL' },
-    hu:  { icon: 'icons/flags/hu.svg',  code: 'HU' },
-    uk:  { icon: 'icons/flags/uk.svg',  code: 'UK' }
+    tr: { icon: 'icons/flags/tr.svg', code: 'TR' },
+    es: { icon: 'icons/flags/es.svg', code: 'ES' },
+    fr: { icon: 'icons/flags/fr.svg', code: 'FR' },
+    pl: { icon: 'icons/flags/pl.svg', code: 'PL' },
+    hu: { icon: 'icons/flags/hu.svg', code: 'HU' },
+    uk: { icon: 'icons/flags/uk.svg', code: 'UK' }
   };
 
   function updateLanguageBadge(lang) {
@@ -979,14 +801,8 @@
     const codeEl = document.getElementById('lang-code-badge');
     const key = (lang || 'de').toLowerCase();
     const meta = LANG_META[key] || LANG_META.de;
-
-    if (flagImg) {
-      flagImg.style.display = 'inline-block';
-      flagImg.src = meta.icon;
-      flagImg.alt = meta.code;
-    }
+    if (flagImg) { flagImg.style.display = 'inline-block'; flagImg.src = meta.icon; flagImg.alt = meta.code; }
     if (codeEl) codeEl.textContent = meta.code;
-
     document.querySelectorAll('.lang-option-item').forEach((item) => {
       const isSelected = item.getAttribute('data-lang') === key;
       item.classList.toggle('active', isSelected);
@@ -1006,30 +822,21 @@
 
   window.selectLanguageOption = function(lang) {
     const key = (lang || 'de').toLowerCase();
-    try {
-      localStorage.setItem('pure_logic_lang', key);
-      localStorage.setItem('lang', key);
-    } catch (e) {}
-
+    try { localStorage.setItem('pure_logic_lang', key); localStorage.setItem('lang', key); } catch (e) {}
     updateLanguageBadge(key);
-
     const list = document.getElementById('lang-dropdown-list');
     const btn = document.getElementById('lang-current-btn');
     if (list) list.classList.add('hidden');
     if (btn) btn.setAttribute('aria-expanded', 'false');
-
     if (typeof window.changeLanguage === 'function') window.changeLanguage(key);
     else if (typeof window.handleLanguageChange === 'function') window.handleLanguageChange(key);
-
     if (typeof window.refreshFeedFeedbackLanguage === 'function') window.refreshFeedFeedbackLanguage();
     if (typeof window.refreshGdprExportLanguage === 'function') window.refreshGdprExportLanguage();
     if (typeof window.refreshRegistrationAccountTypeUi === 'function') window.refreshRegistrationAccountTypeUi();
     if (typeof window.refreshPrivacySettingsLanguage === 'function') window.refreshPrivacySettingsLanguage();
   };
 
-  window.handleLanguageChange = function(lang) {
-    window.selectLanguageOption(lang);
-  };
+  window.handleLanguageChange = function(lang) { window.selectLanguageOption(lang); };
 
   document.addEventListener('click', (event) => {
     const wrap = document.getElementById('lang-switcher-wrap');
@@ -1046,13 +853,11 @@
     const logoutBtn = document.getElementById('logout-btn');
     const wrap = document.getElementById('lang-switcher-wrap');
     if (!headerRight || !wrap) return;
-
     if (logoutBtn && logoutBtn.parentElement === headerRight) {
       if (logoutBtn.nextElementSibling !== wrap) logoutBtn.insertAdjacentElement('afterend', wrap);
     } else if (wrap.parentElement !== headerRight) {
       headerRight.appendChild(wrap);
     }
-
     const savedLang = localStorage.getItem('pure_logic_lang') || localStorage.getItem('lang') || 'de';
     updateLanguageBadge(savedLang);
   }
@@ -1062,23 +867,12 @@
     if (bar) {
       let specialsRow = bar.querySelector('.feed-specials-row');
       let tabsRow = bar.querySelector('.feed-tabs-row');
-
-      if (!specialsRow) {
-        specialsRow = document.createElement('div');
-        specialsRow.className = 'feed-specials-row';
-        bar.prepend(specialsRow);
-      }
-      if (!tabsRow) {
-        tabsRow = document.createElement('div');
-        tabsRow.className = 'feed-tabs-row';
-        bar.appendChild(tabsRow);
-      }
-
+      if (!specialsRow) { specialsRow = document.createElement('div'); specialsRow.className = 'feed-specials-row'; bar.prepend(specialsRow); }
+      if (!tabsRow) { tabsRow = document.createElement('div'); tabsRow.className = 'feed-tabs-row'; bar.appendChild(tabsRow); }
       ['subtab-foryou', 'subtab-discover', 'subtab-following', 'subtab-live'].forEach((id) => {
         const el = document.getElementById(id);
         if (el && el.parentElement !== tabsRow) tabsRow.appendChild(el);
       });
-
       let duellBtn = document.getElementById('subtab-uni-duell');
       if (!duellBtn) {
         duellBtn = document.createElement('button');
@@ -1093,7 +887,6 @@
         };
       }
       if (duellBtn.parentElement !== specialsRow) specialsRow.prepend(duellBtn);
-
       let matchBtn = document.getElementById('subtab-match-mittwoch');
       if (!matchBtn) {
         matchBtn = document.createElement('button');
@@ -1102,19 +895,14 @@
         matchBtn.className = 'feed-subtab-btn feed-subtab-match';
         matchBtn.title = 'Match Mittwoch & Crush Radar öffnen';
         matchBtn.textContent = '💖 Match Mittwoch';
-        matchBtn.onclick = function () {
-          if (typeof window.openCrushModal === 'function') window.openCrushModal();
-        };
+        matchBtn.onclick = function () { if (typeof window.openCrushModal === 'function') window.openCrushModal(); };
       }
       if (matchBtn.parentElement !== specialsRow) specialsRow.appendChild(matchBtn);
     }
-
     document.querySelectorAll('button, div, a').forEach((el) => {
       if (el.id === 'subtab-uni-duell' || el.id === 'subtab-match-mittwoch') return;
       const txt = (el.textContent || '').trim();
-      if (txt.includes('Zum Wiener Uni-Duell & Rangliste') || txt.includes('MATCH-MITTWOCH • FIND YOUR CRUSH!')) {
-        el.remove();
-      }
+      if (txt.includes('Zum Wiener Uni-Duell & Rangliste') || txt.includes('MATCH-MITTWOCH • FIND YOUR CRUSH!')) el.remove();
     });
   }
 
@@ -1133,10 +921,7 @@
       syncFeedSpecialButtons();
       if (typeof window.injectNewPostPollOption === 'function') window.injectNewPostPollOption();
     }, 300);
-    setTimeout(() => {
-      placeLanguageSwitcherRightOfLogout();
-      syncFeedSpecialButtons();
-    }, 1000);
+    setTimeout(() => { placeLanguageSwitcherRightOfLogout(); syncFeedSpecialButtons(); }, 1000);
   });
 
   window.openReportModal = function() {
@@ -1150,42 +935,24 @@
     const details = document.getElementById('bug-report-details')?.value.trim();
     const fileInput = document.getElementById('bug-report-screenshot');
     const msgBox = document.getElementById('bug-report-msg');
-
-    if (!email || !details) {
-      alert('Bitte gib deine E-Mail und eine kurze Beschreibung ein.');
-      return;
-    }
-
+    if (!email || !details) { alert('Bitte gib deine E-Mail und eine kurze Beschreibung ein.'); return; }
     let screenshotUrl = null;
-
     if (fileInput && fileInput.files[0]) {
       const file = fileInput.files[0];
       const fileExt = file.name.split('.').pop();
       const fileName = `bug_${Date.now()}_${Math.random().toString(36).substring(2)}.${fileExt}`;
       const filePath = `bug-reports/${fileName}`;
-
       try {
         const { error: uploadError } = await _supabase.storage.from('media').upload(filePath, file);
         if (!uploadError) {
           const { data: publicURLData } = _supabase.storage.from('media').getPublicUrl(filePath);
           screenshotUrl = publicURLData.publicUrl;
         }
-      } catch (err) {
-        console.warn('Screenshot-Upload fehlgeschlagen:', err);
-      }
+      } catch (err) { console.warn('Screenshot-Upload fehlgeschlagen:', err); }
     }
-
     try {
-      await _supabase.from('bug_reports').insert([{
-        email: email,
-        details: details,
-        screenshot_url: screenshotUrl,
-        created_at: new Date().toISOString()
-      }]);
-    } catch (e) {
-      console.log('Bug-Report DB Fallback:', e);
-    }
-
+      await _supabase.from('bug_reports').insert([{ email: email, details: details, screenshot_url: screenshotUrl, created_at: new Date().toISOString() }]);
+    } catch (e) { console.log('Bug-Report DB Fallback:', e); }
     if (state.currentUserEmail) {
       try {
         const { data: newScore } = await _supabase.rpc('award_my_points', { p_action: 'bug_report' });
@@ -1195,22 +962,14 @@
           const pointsPageBadge = document.getElementById('points-page-score-badge');
           if (pointsPageBadge) pointsPageBadge.textContent = `${newScore} P`;
         }
-      } catch (err) {
-        console.warn('Punkte-Gutschrift Fehler:', err);
-      }
+      } catch (err) { console.warn('Punkte-Gutschrift Fehler:', err); }
     }
-
     if (msgBox) msgBox.classList.remove('hidden');
-
     const mailSubject = encodeURIComponent(`Fehlermeldung von ${email}`);
     const mailBody = encodeURIComponent(`Anliegen:\n${details}\n\nScreenshot: ${screenshotUrl || 'Keiner'}`);
-
-    setTimeout(() => {
-      window.location.href = `mailto:office@pure-logic.at?subject=${mailSubject}&body=${mailBody}`;
-    }, 1500);
+    setTimeout(() => { window.location.href = `mailto:office@pure-logic.at?subject=${mailSubject}&body=${mailBody}`; }, 1500);
   };
 </script>
-
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
