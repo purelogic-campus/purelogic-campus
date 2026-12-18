@@ -1,11 +1,13 @@
-const CACHE_NAME = 'pure-logic-v2.2.12';
+const CACHE_NAME = 'pure-logic-v2.2.14';
 
-// Definition aller statischen Assets inkl. aller 10 Länderflaggen mit relativen Pfaden
+// Definition aller statischen Assets inkl. Icons, 10 Länderflaggen und aller Module
 const STATIC_ASSETS = [
   './',
   './index.html',
-  './style.css?v=6',
+  './style.css?v=7',
   './manifest.json',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
   './icons/flags/bks.svg',
   './icons/flags/de.svg',
   './icons/flags/en.svg',
@@ -25,6 +27,8 @@ const STATIC_ASSETS = [
   './js/auth.js',
   './js/network.js',
   './js/main.js',
+  './js/features/avatarUpload.js',
+  './js/features/profile.js',
   './js/features/notifications.js',
   './js/features/staff-verification.js',
   './js/features/lecture.js',

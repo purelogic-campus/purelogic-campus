@@ -35,7 +35,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
-  <link rel="stylesheet" href="style.css?v=6" />
+  <link rel="stylesheet" href="style.css?v=7" />
 </head>
 <body>
 
@@ -233,7 +233,7 @@
             <button type="button" role="tab" aria-selected="false" class="feed-subtab-btn" style="font-size: 12px; font-weight: 800; cursor: pointer; color: var(--danger);" id="subtab-live" onclick="switchTab('live')">🔴 LIVE</button>
           </div>
         </div>
-        <div class="reel-card-wrapper" id="reels-list" style="flex: 1; overflow-y: auto; scroll-snap-type: y mandatory; padding: 0 12px 10px 12px;">
+        <div class="reel-card-wrapper" id="reels-list">
           <p style="color: var(--text-muted); font-size: 12px; text-align:center; padding: 20px;">Lade Campus-Feeds...</p>
         </div>
       </div>
@@ -597,7 +597,7 @@
           <label for="admin-drop-radius" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Radius in Metern (z. B. 100m vor Ort):</label>
           <input type="number" id="admin-drop-radius" placeholder="100" value="100">
 
-          <button type="button" class="btn" onclick="handleCreateCampusDrop()" style="background: var(--admin); color: #000; font-weight: 900;">Drop mit GPS-Bindung freigegeben 🚀</button>
+          <button type="button" class="btn" onclick="handleCreateCampusDrop()" style="background: var(--admin); color: #000; font-weight: 900;">Drop mit GPS-Bindung freigeben 🚀</button>
         </div>
       </div>
 

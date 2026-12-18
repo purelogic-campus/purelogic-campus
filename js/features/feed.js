@@ -1,4 +1,4 @@
-// js/features/feed.js - Campus-Feed & Medien Modul (inkl. Batch-Queries Punkt 67, Engagement-Scoring, Hashtag-Suche, Offline-Fallback, A11y & Punkt 35/36/38/43/45/47/49/51/65)
+// js/features/feed.js - Campus-Feed & Medien Modul (TikTok-Snap-Feed, Cyberpunk-Fokus, Batch-Queries Punkt 67, Hashtag-Suche, Offline-Fallback & Punkt 35/36/38/43/45/47/49/51/65)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
@@ -19,6 +19,7 @@ let observer = null;
 let activeCommentPostId = null;
 let activeSearchQuery = '';
 let searchListenersInitialized = false;
+let keyboardNavInitialized = false;
 
 function isDeviceOnline() {
   return typeof navigator === 'undefined' || navigator.onLine !== false;
@@ -130,7 +131,7 @@ function ensureActiveSearchBanner() {
     banner = document.createElement('div');
     banner.id = 'feed-active-search-banner';
     banner.className = 'hidden';
-    banner.style.cssText = 'display: none; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 12px; padding: 8px 12px; border-radius: 12px; background: rgba(99, 102, 241, 0.16); border: 1px solid rgba(129, 140, 248, 0.45); color: #fff; font-size: 12px; font-weight: 700;';
+    banner.style.cssText = 'display: none; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 12px 2px; padding: 8px 12px; border-radius: 12px; background: rgba(124, 58, 237, 0.16); border: 1px solid var(--cyber-border-neon); color: var(--text); font-size: 12px; font-weight: 700; flex-shrink: 0;';
     feedList.parentElement.insertBefore(banner, feedList);
   }
 
@@ -143,19 +144,106 @@ function ensureActiveSearchBanner() {
 
   const isTag = activeSearchQuery.startsWith('#') && activeSearchQuery.length > 1;
   const labelText = isTag
-    ? `Hashtag-Filter aktiv: <span style="color: #818cf8; font-weight: 900;">${escapeHtmlText(activeSearchQuery)}</span>`
-    : `Suchfilter aktiv: <span style="color: #818cf8; font-weight: 900;">"${escapeHtmlText(activeSearchQuery)}"</span>`;
+    ? `Hashtag-Filter aktiv: <span style="color: var(--primary-text); font-weight: 900;">${escapeHtmlText(activeSearchQuery)}</span>`
+    : `Suchfilter aktiv: <span style="color: var(--primary-text); font-weight: 900;">"${escapeHtmlText(activeSearchQuery)}"</span>`;
 
   banner.innerHTML = `
     <span>🔎 ${labelText}</span>
-    <button type="button" onclick="window.clearFeedSearch()" aria-label="Suchfilter zurücksetzen" style="background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.25); color: #fff; border-radius: 8px; padding: 4px 10px; font-size: 11px; font-weight: 800; cursor: pointer; flex-shrink: 0;">✕ Filter löschen</button>
+    <button type="button" onclick="window.clearFeedSearch()" aria-label="Suchfilter zurücksetzen" style="background: var(--surface-subtle); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 4px 10px; font-size: 11px; font-weight: 800; cursor: pointer; flex-shrink: 0;">✕ Filter löschen</button>
   `;
   banner.classList.remove('hidden');
   banner.style.display = 'flex';
   return banner;
 }
 
+function syncFeedNoticeBanners(feedList, { isOfflineFallback = false, showPrivacyNotice = false } = {}) {
+  if (!feedList || !feedList.parentElement) return;
+
+  let offlineBanner = document.getElementById('feed-offline-notice-banner');
+  if (!isOfflineFallback) {
+    offlineBanner?.remove();
+  } else {
+    if (!offlineBanner) {
+      offlineBanner = document.createElement('div');
+      offlineBanner.id = 'feed-offline-notice-banner';
+      offlineBanner.className = 'offline-fallback-box';
+      offlineBanner.style.margin = '6px 12px 2px';
+      feedList.parentElement.insertBefore(offlineBanner, feedList);
+    }
+    offlineBanner.innerHTML = `
+      <div class="offline-fallback-title">📡 Offline-Feed (zwischengespeicherte Beiträge)</div>
+      <div class="offline-fallback-desc">Du bist aktuell offline. Neue Beiträge und Interaktionen stehen wieder bereit, sobald eine Verbindung besteht.</div>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="window.retryNetworkSync && window.retryNetworkSync()">Neu verbinden 🔄</button>
+    `;
+  }
+
+  let privacyBanner = document.getElementById('feed-privacy-notice-banner');
+  if (!showPrivacyNotice) {
+    privacyBanner?.remove();
+  } else {
+    if (!privacyBanner) {
+      privacyBanner = document.createElement('div');
+      privacyBanner.id = 'feed-privacy-notice-banner';
+      privacyBanner.className = 'privacy-feedback-box is-info';
+      privacyBanner.style.cssText = 'margin: 6px 12px 2px; flex-shrink: 0;';
+      feedList.parentElement.insertBefore(privacyBanner, feedList);
+    }
+    privacyBanner.textContent = getPrivacyLabel('privacyFeedFilteredNotice');
+  }
+}
+
+function scrollToReelSlide(targetIndex) {
+  const feedContainer = document.getElementById('reels-list');
+  if (!feedContainer) return;
+  const slides = Array.from(feedContainer.querySelectorAll('.reel-snap-slide, .feed-feedback-card'));
+  const clamped = Math.max(0, Math.min(slides.length - 1, targetIndex));
+  const target = slides[clamped];
+  if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function initFeedKeyboardNavigation() {
+  if (keyboardNavInitialized) return;
+  keyboardNavInitialized = true;
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'PageDown' && event.key !== 'PageUp') return;
+
+    const reelsTab = document.getElementById('tab-reels');
+    if (!reelsTab || reelsTab.classList.contains('hidden')) return;
+
+    const activeEl = document.activeElement;
+    if (activeEl && /^(INPUT|TEXTAREA|SELECT)$/.test(activeEl.tagName)) return;
+
+    const openModal = document.querySelector('#comments-modal:not(.hidden), #dynamic-info-modal:not(.hidden), #public-profile-modal:not(.hidden), #media-upload-modal:not(.hidden), #content-report-modal:not(.hidden), #crush-modal:not(.hidden)');
+    if (openModal) return;
+
+    const feedContainer = document.getElementById('reels-list');
+    if (!feedContainer) return;
+    const slides = Array.from(feedContainer.querySelectorAll('.reel-snap-slide, .feed-feedback-card'));
+    if (slides.length <= 1) return;
+
+    const containerTop = feedContainer.scrollTop;
+    let currentIndex = 0;
+    let bestDistance = Infinity;
+    slides.forEach((slide, idx) => {
+      const dist = Math.abs(slide.offsetTop - containerTop);
+      if (dist < bestDistance) {
+        bestDistance = dist;
+        currentIndex = idx;
+      }
+    });
+
+    const isNext = event.key === 'ArrowDown' || event.key === 'PageDown';
+    const nextIndex = isNext ? currentIndex + 1 : currentIndex - 1;
+    if (nextIndex >= 0 && nextIndex < slides.length) {
+      event.preventDefault();
+      scrollToReelSlide(nextIndex);
+    }
+  });
+}
+
 export function initFeedSearchControls() {
+  initFeedKeyboardNavigation();
   if (searchListenersInitialized) return;
   const searchInput = document.getElementById('feed-search-input');
   if (!searchInput) return;
@@ -202,7 +290,7 @@ export function parseHashtagsInText(text) {
   const safeText = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   return safeText.replace(/#([a-zA-Z0-9_äöüÄÖÜß]+)/g, (_match, tagName) => {
     const safeTag = escapeHtmlAttr(`#${tagName}`);
-    return `<button type="button" class="hashtag-link" onclick="searchByHashtag('${safeTag}')" aria-label="Nach Hashtag ${safeTag} suchen" style="background: transparent; border: none; padding: 0 2px; border-radius: 4px; color: #818cf8; font-weight: 700; font-size: inherit; cursor: pointer; display: inline;">#${tagName}</button>`;
+    return `<button type="button" class="hashtag-link" onclick="searchByHashtag('${safeTag}')" aria-label="Nach Hashtag ${safeTag} suchen" style="background: transparent; border: none; padding: 0 2px; border-radius: 4px; color: var(--cyber-cyan); font-weight: 800; font-size: inherit; cursor: pointer; display: inline;">#${tagName}</button>`;
   });
 }
 
@@ -504,7 +592,7 @@ window.openLikesModal = async function(postId) {
       item.style.cssText = 'display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.04); padding: 8px; border-radius: 10px; cursor: pointer; border: none; width: 100%; text-align: left; flex-wrap: wrap;';
       item.setAttribute('aria-label', `Profil von ${safeName} öffnen`);
       item.onclick = () => { modal.classList.add('hidden'); window.openPublicProfile(email); };
-      item.innerHTML = `<img src="${avatar}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover;" alt="Avatar von ${safeName}"><span style="font-size: 12px; font-weight: 700; color: #fff;">${safeName}</span>${staffBadge}`;
+      item.innerHTML = `<img src="${avatar}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover;" alt="Avatar von ${safeName}"><span style="font-size: 12px; font-weight: 700; color: var(--text);">${safeName}</span>${staffBadge}`;
       listContainer.appendChild(item);
     }
   } catch (err) {
@@ -569,7 +657,7 @@ async function loadCommentsForPost(postId) {
 
       const staffBadge = renderStaffBadgeHtml(c.author_email, { compact: true, clickable: true });
       const commentItem = document.createElement('div');
-      commentItem.style.cssText = 'display: flex; gap: 10px; background: rgba(255,255,255,0.04); padding: 10px; border-radius: 10px; align-items: flex-start;';
+      commentItem.style.cssText = 'display: flex; gap: 10px; background: var(--surface-subtle); border: 1px solid var(--border); padding: 10px; border-radius: 10px; align-items: flex-start;';
       commentItem.innerHTML = `
         <button type="button" onclick="document.getElementById('comments-modal').classList.add('hidden'); window.openPublicProfile('${escapeHtmlAttr(c.author_email)}')" aria-label="Profil von ${escapeHtmlAttr(authorName)} öffnen" style="background: transparent; border: none; padding: 0; border-radius: 50%; cursor: pointer; flex-shrink: 0;">
           <img src="${authorAvatar}" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 1px solid var(--primary); display: block;" alt="Avatar von ${escapeHtmlAttr(authorName)}">
@@ -577,7 +665,7 @@ async function loadCommentsForPost(postId) {
         <div style="display: flex; flex-direction: column; gap: 2px; flex: 1;">
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;">
             <div style="display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-              <button type="button" onclick="document.getElementById('comments-modal').classList.add('hidden'); window.openPublicProfile('${escapeHtmlAttr(c.author_email)}')" style="background: transparent; border: none; padding: 0; font-size: 12px; font-weight: 800; color: #818cf8; cursor: pointer; text-align: left;">${escapeHtmlText(authorName)}</button>
+              <button type="button" onclick="document.getElementById('comments-modal').classList.add('hidden'); window.openPublicProfile('${escapeHtmlAttr(c.author_email)}')" style="background: transparent; border: none; padding: 0; font-size: 12px; font-weight: 800; color: var(--primary-text); cursor: pointer; text-align: left;">${escapeHtmlText(authorName)}</button>
               ${staffBadge}
             </div>
             <div style="display: inline-flex; align-items: center; gap: 6px;">
@@ -585,7 +673,7 @@ async function loadCommentsForPost(postId) {
               <button type="button" class="mod-report-inline-btn mod-report-comment-btn" aria-label="Kommentar melden" title="Kommentar melden">🚩</button>
             </div>
           </div>
-          <p style="font-size: 12px; color: #fff; margin: 0; word-break: break-word;">${parseHashtagsInText(c.comment_text)}</p>
+          <p style="font-size: 12px; color: var(--text); margin: 0; word-break: break-word;">${parseHashtagsInText(c.comment_text)}</p>
         </div>
       `;
 
@@ -667,14 +755,14 @@ function createCommentsModal() {
   modalDiv.className = 'hidden';
   modalDiv.style.cssText = 'position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.8); z-index: 9999; display: flex; justify-content: center; align-items: center; backdrop-filter: blur(5px);';
   modalDiv.innerHTML = `
-    <div style="background: var(--card); border: 1px solid var(--border); width: 90%; max-width: 450px; height: 80vh; border-radius: 16px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+    <div style="background: var(--card); border: 1px solid var(--cyber-border-neon); width: 90%; max-width: 450px; height: 80vh; border-radius: 16px; display: flex; flex-direction: column; overflow: hidden; box-shadow: var(--shadow-auth);">
       <div style="padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
-        <h3 style="font-size: 15px; font-weight: 900; color: #fff; margin: 0;">Beitrag Kommentare 💬</h3>
+        <h3 style="font-size: 15px; font-weight: 900; color: var(--text); margin: 0;">Beitrag Kommentare 💬</h3>
         <button type="button" onclick="document.getElementById('comments-modal').classList.add('hidden')" aria-label="Kommentare schließen" style="background: none; border: none; color: var(--text-muted); font-size: 18px; cursor: pointer;">✕</button>
       </div>
       <div id="comments-list-container" style="flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px;"></div>
-      <div style="padding: 12px 16px; border-top: 1px solid var(--border); display: flex; gap: 8px; background: rgba(0,0,0,0.2);">
-        <input type="text" id="new-comment-input" placeholder="Schreibe einen Kommentar..." aria-label="Kommentar eingeben" style="flex: 1; background: rgba(255,255,255,0.06); border: 1px solid var(--border); padding: 10px 14px; border-radius: 25px; color: #fff; font-size: 12px; outline: none; margin: 0;">
+      <div style="padding: 12px 16px; border-top: 1px solid var(--border); display: flex; gap: 8px; background: var(--surface-subtle);">
+        <input type="text" id="new-comment-input" placeholder="Schreibe einen Kommentar..." aria-label="Kommentar eingeben" style="flex: 1; background: var(--input-bg); border: 1px solid var(--border); padding: 10px 14px; border-radius: 25px; color: var(--text); font-size: 12px; outline: none; margin: 0;">
         <button type="button" onclick="window.submitNewComment()" class="btn" style="width: auto; padding: 8px 16px; font-size: 12px; font-weight: 800; background: var(--gradient-main); margin: 0;">Senden</button>
       </div>
     </div>
@@ -689,9 +777,9 @@ function createInfoModal() {
   modalDiv.className = 'hidden';
   modalDiv.style.cssText = 'position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.8); z-index: 9999; display: flex; justify-content: center; align-items: center; backdrop-filter: blur(5px);';
   modalDiv.innerHTML = `
-    <div style="background: var(--card); border: 1px solid var(--border); width: 90%; max-width: 400px; max-height: 70vh; border-radius: 16px; display: flex; flex-direction: column; overflow: hidden;">
+    <div style="background: var(--card); border: 1px solid var(--cyber-border-neon); width: 90%; max-width: 400px; max-height: 70vh; border-radius: 16px; display: flex; flex-direction: column; overflow: hidden;">
       <div style="padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
-        <h3 id="dynamic-modal-title" style="font-size: 14px; font-weight: 900; color: #fff; margin: 0;">Info</h3>
+        <h3 id="dynamic-modal-title" style="font-size: 14px; font-weight: 900; color: var(--text); margin: 0;">Info</h3>
         <button type="button" onclick="document.getElementById('dynamic-info-modal').classList.add('hidden')" aria-label="Info-Fenster schließen" style="background: none; border: none; color: var(--text-muted); font-size: 18px; cursor: pointer;">✕</button>
       </div>
       <div id="dynamic-modal-content" style="flex: 1; overflow-y: auto; padding: 16px;"></div>
@@ -810,6 +898,11 @@ async function renderFeedPostsList(feedContainer, postsList, options = {}) {
     return allowed;
   });
 
+  syncFeedNoticeBanners(feedContainer, {
+    isOfflineFallback,
+    showPrivacyNotice: hiddenByPrivacyCount > 0 && !isCurrentUserStudent()
+  });
+
   if (processedPosts.length === 0) {
     const emptyMsg = hiddenByPrivacyCount > 0 && !isCurrentUserStudent()
       ? escapeHtmlText(getPrivacyLabel('privacyFeedFilteredNotice'))
@@ -822,31 +915,13 @@ async function renderFeedPostsList(feedContainer, postsList, options = {}) {
   }
 
   const followLabels = getFollowButtonLabels();
+  const totalPosts = processedPosts.length;
   feedContainer.innerHTML = '';
-
-  if (isOfflineFallback) {
-    const offlineNotice = document.createElement('div');
-    offlineNotice.className = 'offline-fallback-box';
-    offlineNotice.style.margin = '0 0 12px 0';
-    offlineNotice.innerHTML = `
-      <div class="offline-fallback-title">📡 Offline-Feed (zwischengespeicherte Beiträge)</div>
-      <div class="offline-fallback-desc">Du bist aktuell offline. Neue Beiträge und Interaktionen stehen wieder bereit, sobald eine Verbindung besteht.</div>
-      <button type="button" class="btn btn-secondary btn-sm" onclick="window.retryNetworkSync && window.retryNetworkSync()">Neu verbinden 🔄</button>
-    `;
-    feedContainer.appendChild(offlineNotice);
-  }
-
-  if (hiddenByPrivacyCount > 0 && !isCurrentUserStudent()) {
-    const privacyInfo = document.createElement('div');
-    privacyInfo.className = 'privacy-feedback-box is-info';
-    privacyInfo.style.marginBottom = '12px';
-    privacyInfo.textContent = getPrivacyLabel('privacyFeedFilteredNotice');
-    feedContainer.appendChild(privacyInfo);
-  }
+  feedContainer.scrollTop = 0;
 
   setupFeedObserver();
 
-  for (const post of processedPosts) {
+  processedPosts.forEach((post, index) => {
     const authorEmail = post.author_email || 'student@uni.at';
     const normalizedAuthorEmail = authorEmail.trim().toLowerCase();
     const safeAuthorEmail = escapeHtmlAttr(authorEmail);
@@ -880,33 +955,38 @@ async function renderFeedPostsList(feedContainer, postsList, options = {}) {
       ? `<button type="button" class="inline-follow-btn inline-follow-btn--overlay ${isFollowingAuthor ? 'is-following' : ''}" data-follow-email="${escapeHtmlAttr(normalizedAuthorEmail)}" data-follow-name="${safeAuthorNameAttr}" aria-pressed="${isFollowingAuthor}" aria-label="${isFollowingAuthor ? `${safeAuthorNameAttr} nicht mehr folgen` : `${safeAuthorNameAttr} folgen`}" onclick="event.stopPropagation(); window.handleInlineFollowToggle('${safeAuthorEmail}', this)">${isFollowingAuthor ? followLabels.following : followLabels.follow}</button>`
       : '';
 
+    const slide = document.createElement('div');
+    slide.className = 'reel-snap-slide';
+
     const card = document.createElement('div');
     card.className = 'reel-card';
     card.dataset.postId = post.id;
-    card.style.cssText = 'position: relative; background: #000; border-radius: 16px; overflow: hidden; margin-bottom: 16px; border: 1px solid var(--border); box-shadow: 0 4px 20px rgba(0,0,0,0.4);';
 
     const mediaHtml = post.media_type === 'video'
-      ? `<video src="${post.media_url}" loop muted playsinline style="width: 100%; max-height: 70vh; object-fit: contain; display: block; background: #000;"></video>`
-      : `<img src="${post.media_url}" style="width: 100%; max-height: 70vh; object-fit: contain; display: block; background: #000;" alt="Beitrag von ${safeAuthorName}">`;
+      ? `<video class="reel-card-media" src="${post.media_url}" loop muted playsinline></video>`
+      : `<img class="reel-card-media" src="${post.media_url}" alt="Beitrag von ${safeAuthorName}">`;
 
     card.innerHTML = `
       ${mediaHtml}
-      <div style="position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(transparent, rgba(0,0,0,0.9)); padding: 30px 16px 14px; display: flex; flex-direction: column; gap: 6px;">
-        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-          <button type="button" onclick="window.openPublicProfile('${safeAuthorEmail}')" aria-label="Profil von ${safeAuthorName} öffnen" style="display: inline-flex; align-items: center; gap: 8px; background: transparent; border: none; padding: 0; cursor: pointer;">
-            <img src="${authorAvatar}" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--primary); display: block;" alt="Avatar von ${safeAuthorName}">
-            <span style="font-size: 13px; font-weight: 800; color: #fff;">@${safeAuthorName}</span>
+      <span class="reel-swipe-hint">${index + 1} / ${totalPosts}</span>
+      <div class="reel-card-overlay">
+        <div class="reel-card-author-row">
+          <button type="button" class="reel-card-author-btn" onclick="window.openPublicProfile('${safeAuthorEmail}')" aria-label="Profil von ${safeAuthorName} öffnen">
+            <img class="reel-card-avatar" src="${authorAvatar}" alt="Avatar von ${safeAuthorName}">
+            <span class="reel-card-author-name">@${safeAuthorName}</span>
           </button>
           ${communityBadgeHtml}
           ${staffBadgeHtml}
           ${followBtnHtml}
         </div>
-        <p style="font-size: 12px; color: #e2e8f0; margin: 0; line-height: 1.35;">${parseHashtagsInText(post.caption || '')}</p>
-        <div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 4px; flex-wrap: wrap;">
-          <span id="view-count-${safePostId}" style="background: rgba(0, 0, 0, 0.55); border: 1px solid rgba(255, 255, 255, 0.14); color: #e2e8f0; padding: 3px 10px; border-radius: 16px; backdrop-filter: blur(6px); font-size: 11px; font-weight: 700;">👁️ ${viewsCount}</span>
-          <button type="button" id="comment-count-${safePostId}" onclick="window.openCommentsModal('${safePostId}')" aria-label="Kommentare öffnen, aktuell ${commentCount} Kommentare" style="cursor: pointer; background: rgba(99, 102, 241, 0.25); border: 1px solid rgba(99, 102, 241, 0.45); color: #818cf8; padding: 3px 10px; border-radius: 16px; backdrop-filter: blur(6px); box-shadow: 0 2px 8px rgba(0,0,0,0.3); font-size: 11px; font-weight: 700;">${commentCount} 💬</button>
-          <button type="button" id="like-count-${safePostId}" onclick="window.likePost('${safePostId}')" oncontextmenu="event.preventDefault(); window.openLikesModal('${safePostId}');" aria-label="Beitrag liken, aktuell ${likesCount} Likes" style="cursor: pointer; background: rgba(236, 72, 153, 0.25); border: 1px solid rgba(236, 72, 153, 0.45); color: #ec4899; padding: 3px 10px; border-radius: 16px; backdrop-filter: blur(6px); box-shadow: 0 2px 8px rgba(0,0,0,0.3); font-size: 11px; font-weight: 700;" title="Klicken zum Liken | Rechtsklick für Liker-Liste">${likesCount} ❤️</button>
-          <button type="button" class="mod-report-post-btn" aria-label="Beitrag von ${safeAuthorName} melden" title="Beitrag melden">🚩</button>
+        <p class="reel-card-caption">${parseHashtagsInText(post.caption || '')}</p>
+        <div class="reel-card-actions">
+          <div class="reel-card-actions-group">
+            <span id="view-count-${safePostId}" class="reel-action-pill reel-action-pill--views">👁️ ${viewsCount}</span>
+            <button type="button" id="comment-count-${safePostId}" class="reel-action-pill reel-action-pill--comments" onclick="window.openCommentsModal('${safePostId}')" aria-label="Kommentare öffnen, aktuell ${commentCount} Kommentare">${commentCount} 💬</button>
+            <button type="button" id="like-count-${safePostId}" class="reel-action-pill reel-action-pill--likes" onclick="window.likePost('${safePostId}')" oncontextmenu="event.preventDefault(); window.openLikesModal('${safePostId}');" aria-label="Beitrag liken, aktuell ${likesCount} Likes" title="Klicken zum Liken | Rechtsklick für Liker-Liste">${likesCount} ❤️</button>
+            <button type="button" class="mod-report-post-btn" aria-label="Beitrag von ${safeAuthorName} melden" title="Beitrag melden">🚩</button>
+          </div>
         </div>
       </div>
     `;
@@ -922,11 +1002,40 @@ async function renderFeedPostsList(feedContainer, postsList, options = {}) {
       });
     });
 
-    feedContainer.appendChild(card);
-    if (observer) observer.observe(card);
-  }
+    if (post.media_type === 'video') {
+      const videoEl = card.querySelector('video');
+      videoEl?.addEventListener('click', () => {
+        if (videoEl.paused) videoEl.play().catch(() => {});
+        else videoEl.pause();
+      });
+    }
 
-  appendFeedFeedbackWidget(feedContainer, { filter: state.currentReelFilter || 'foryou', searchQuery: activeSearchQuery });
+    const navControls = document.createElement('div');
+    navControls.className = 'reel-nav-controls';
+    navControls.setAttribute('aria-label', 'Feed-Beitragsnavigation');
+    navControls.innerHTML = `
+      <button type="button" class="reel-nav-btn reel-nav-prev" ${index === 0 ? 'disabled' : ''} aria-label="Vorheriger Beitrag" title="Vorheriger Beitrag (↑)">▲</button>
+      <span class="reel-nav-counter">${index + 1}/${totalPosts}</span>
+      <button type="button" class="reel-nav-btn reel-nav-next" aria-label="Nächster Beitrag" title="Nächster Beitrag (↓)">▼</button>
+    `;
+    navControls.querySelector('.reel-nav-prev')?.addEventListener('click', () => scrollToReelSlide(index - 1));
+    navControls.querySelector('.reel-nav-next')?.addEventListener('click', () => scrollToReelSlide(index + 1));
+
+    slide.appendChild(card);
+    slide.appendChild(navControls);
+    feedContainer.appendChild(slide);
+    if (observer) observer.observe(card);
+  });
+
+  const feedbackEl = appendFeedFeedbackWidget(feedContainer, { filter: state.currentReelFilter || 'foryou', searchQuery: activeSearchQuery });
+  if (!feedbackEl) {
+    feedContainer.querySelectorAll('.reel-snap-slide').forEach((slideEl, idx, list) => {
+      if (idx === list.length - 1) {
+        const nextBtn = slideEl.querySelector('.reel-nav-next');
+        if (nextBtn) nextBtn.disabled = true;
+      }
+    });
+  }
 }
 
 export async function loadCampusFeed(filter = 'foryou') {
@@ -947,8 +1056,9 @@ export async function loadCampusFeed(filter = 'foryou') {
     if (cached.length > 0) {
       await renderFeedPostsList(feedContainer, cached, { isOfflineFallback: true });
     } else {
+      syncFeedNoticeBanners(feedContainer, { isOfflineFallback: false, showPrivacyNotice: false });
       feedContainer.innerHTML = `
-        <div class="offline-fallback-box" style="margin: 16px 0;">
+        <div class="offline-fallback-box" style="margin: 16px;">
           <div class="offline-fallback-title">📡 Du bist aktuell offline</div>
           <div class="offline-fallback-desc">Es sind noch keine zwischengespeicherten Beiträge vorhanden. Bitte stelle eine Internetverbindung her.</div>
           <button type="button" class="btn btn-secondary btn-sm" onclick="window.retryNetworkSync && window.retryNetworkSync()">Erneut versuchen 🔄</button>
@@ -958,6 +1068,7 @@ export async function loadCampusFeed(filter = 'foryou') {
     return;
   }
 
+  syncFeedNoticeBanners(feedContainer, { isOfflineFallback: false, showPrivacyNotice: false });
   feedContainer.innerHTML = '<p style="text-align: center; color: var(--text-muted); font-size: 13px; padding: 30px;">Lade Campus-Feed...</p>';
 
   try {
