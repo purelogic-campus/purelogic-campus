@@ -1,8 +1,8 @@
 # 🗺️ PROJEKT_MAP.md — PURE LOGIC • GenZ Campus
 
-**Stand:** Vollständiger Abgleich mit der aktuellen Codebasis & Master-To-Do-Liste (**PURE LOGIC v2.2** • Map-Stand 3.10)  
+**Stand:** Vollständiger Abgleich mit der aktuellen Codebasis & Master-To-Do-Liste (**PURE LOGIC v2.2** • Map-Stand 3.11)  
 **Plattform:** Progressive Web App (PWA) • Vanilla ES-Module (HTML5 / CSS3 / JavaScript) + Supabase (Auth, PostgreSQL, Storage, Realtime, Edge Functions / `pg_net`) + WebRTC  
-**Gesamtstatus To-Do-Liste:** **68 / 68 Technik-Punkte (✅)** • **DESIGN-Roadmap: 2 / 8 erledigt (✅), 6 offen (❌)**
+**Gesamtstatus To-Do-Liste:** **68 / 68 Technik-Punkte (✅)** • **DESIGN-Roadmap: 4 / 8 erledigt (✅), 4 offen (❌)**
 
 ---
 
@@ -11,8 +11,8 @@
 **PURE LOGIC** ist eine mobile-first und desktop-fähige Campus-Plattform für Studierende in Österreich (mit Fokus auf Wiener Hochschulen) sowie Community-Mitglieder. Die Anwendung läuft ohne Build-Step direkt über native ES-Module im Browser und nutzt Supabase als Backend-as-a-Service.
 
 ### Technische Hauptkomponenten
-- **App-Shell & Styling:** `index.html`, `style.css?v=7` (4 Themes: `dark`, `light-dark`, `soft-light`, `light` mit Cyberpunk-Neon-Tokens & TikTok-Snap-Feed)
-- **PWA & Offline-Layer:** `manifest.json`, `sw.js` (Cache `pure-logic-v2.2.15`), `js/network.js`
+- **App-Shell & Styling:** `index.html`, `style.css?v=9` (4 Themes: `dark`, `light-dark`, `soft-light`, `light` mit Cyberpunk-Neon-Tokens, Cyber-Glass-Header, Neon-Sidebar, Cyberpunk-Login & TikTok-Snap-Feed)
+- **PWA & Offline-Layer:** `manifest.json`, `sw.js` (Cache `pure-logic-v2.2.17`), `js/network.js`
 - **Core-Logik (`js/`):** `config.js`, `state.js`, `i18n.js`, `auth.js`, `network.js`, `main.js`
 - **Feature-Module (`js/features/`):** 44 spezialisierte ES-Module für Konto-Typen/Nicht-Studierende (`account-type-i18n.js`), studentische Datenschutz-Einstellungen für Kontakt & Beitragsausspielung (`privacy-settings.js`, `privacy-settings-i18n.js`), TikTok-Swipe-Feed (inkl. Batch-Abfragen ohne N+1-Queries), Feed-Feedback-Widget (Anzeige nach jedem 25. Login, inkl. 10-Sprachen-i18n), DSGVO-Datenexport (inkl. 10-Sprachen-i18n), Creator-Statistiken, Story-Highlights, QR-Visitenkarte, Job- & Praktikumsbörse, Uni-Mensa-Speisepläne, Lernpartner-Matching (Study Buddy Finder), Hochschul-Mitarbeiter-Verifizierung, Moderations-Log & Melde-System, Live-Streaming, Audio-Only / Podcast-Räume, Live-Moderation, Live-Sanktionen (Timeout/Mute/Ban), durchsuchbare Streamer-Moderationsdatenbank, Entbannungsanträge mit Fallnummer, automatische Streamer-Mail-Benachrichtigung, Creator-Vergütung, Chats, Gruppen, Umfragen beim Beitrag-Erstellen, Kalender, Profil, Gamification und Campus-Tools
 - **Datenbank, Edge Functions & Tooling:** `schema.sql`, `supabase/functions/send-moderation-email/index.ts` (optionales Edge-Function-Relay), `setup-test-accounts.js`, `check-project.mjs` (lokales Konsistenz-, Syntax-, Import/Export-, DOM- & SW-Cache-Prüfskript)
@@ -28,10 +28,10 @@
 
 ```text
 /
-├── index.html                      # App-Shell (style.css?v=7), Header, Auth-Gate, Registrierungs-Modal, Tabs (inkl. #tab-reels ohne Inline-Padding, #tab-live, #tab-points & #tab-profile), Modals, einheitliche ES-Modul-Einbindung ohne ?v=-Konflikte, Admin & Bug-Report-Flow
-├── style.css                       # Globales Cyberpunk-Design-System (4 Themes + --cyber-*-Tokens), TikTok-Snap-Feed (.reel-snap-slide/.reel-card/.reel-nav-controls), Desktop-Sidebar-Grid, Modals & A11y
+├── index.html                      # App-Shell (style.css?v=9), Header, Auth-Gate, Registrierungs-Modal, Tabs (inkl. #tab-reels ohne Inline-Padding, #tab-live, #tab-points & #tab-profile), Modals, einheitliche ES-Modul-Einbindung ohne ?v=-Konflikte, Admin & Bug-Report-Flow
+├── style.css                       # Globales Cyberpunk-Design-System (4 Themes + --cyber-*-Tokens + --autofill-bg), einzeiliger Cyber-Glass-Header (Desktop), Neon-Sidebar, Cyberpunk-Login-Aura & Autofill-Fix, TikTok-Snap-Feed (.reel-snap-slide/.reel-card/.reel-nav-controls), Desktop-Sidebar-Grid, Modals & A11y
 ├── manifest.json                   # PWA-Konfiguration (Standalone, Portrait, Icons)
-├── sw.js                           # Service Worker (pure-logic-v2.2.15: Pre-Caching inkl. style.css?v=7, Icons, 10 SVG-Flaggen, aller Core- & 44 Feature-Module ohne JS-Query-Strings, Network-First & Offline-Fallback)
+├── sw.js                           # Service Worker (pure-logic-v2.2.17: Pre-Caching inkl. style.css?v=9, Icons, 10 SVG-Flaggen, aller Core- & 44 Feature-Module ohne JS-Query-Strings, Network-First & Offline-Fallback)
 ├── schema.sql                      # Datenbankschema (users inkl. is_admin, account_type, is_verified_student, allow_non_student_contact, allow_non_student_posts, login_count & last_feed_feedback_login_count, Spaltenschutz-Trigger & atomare SECURITY DEFINER-RPCs, is_app_admin()-RLS-Härtung, Trigger trg_enforce_non_student_dm_privacy, Funktion can_viewer_see_author_posts() & media_posts_non_student_privacy, follows, live_events, campus_events, campus_polls, campus_poll_votes, moderation_reports/logs, campus_jobs, campus_job_bookmarks, mensa_menus, mensa_menu_votes, study_buddy_profiles, study_buddy_matches, creator_view_events, feed_feedback, live_streams, live_podcast_speakers, live_stream_moderations, live_stream_unban_appeals, moderation_mail_settings, streamer_moderation_email_notifications, pg_net-Mail-Trigger, Auth-Trigger)
 ├── setup-test-accounts.js          # Admin-Seed-Skript für 8 Test-Accounts, Altlasten-Cleanup & DB-Integrität
 ├── check-project.mjs               # Qualitätsprüfskript (node check-project.mjs) für JS-/ESM-Syntax, Copy-Paste-Marker, Import/Export- & Query-String-Konsistenz, sw.js-Pre-Cache-Vollständigkeit, zentrale DOM-IDs & globale Handler (Punkt 68)
@@ -109,10 +109,10 @@
 3. Detaillierte Modul- & Datei-Referenz
 3.1 Root-Dateien, PWA-Layer & Edge Functions
 Datei	Verantwortung & zentrale Funktionen
-index.html	Definiert Header, Auth-Gate, Registrierungs-Modal (inkl. Konto-Typ-Auswahl Studierende .ac.at vs. Nicht-Studierende), Haupt-Tabs (inkl. tab-reels ohne Inline-Padding, tab-feed, tab-live, tab-points, tab-profile, tab-admin), #more-points-modal, Melde-Modal, bindet style.css?v=7 und alle ES-Module ohne ?v=-Query-Strings ein.
-style.css	CSS-Custom-Properties für alle 4 Themes (dark, light-dark, soft-light, light) inkl. Cyberpunk-Neon-Tokens, TikTok-Swipe-Feed (.reel-snap-slide, .reel-card, .reel-nav-controls), Barrierefreiheit, Desktop-Sidebar-Grid, Responsive Modals, .moddb-*, .appeal-*, .study-buddy-* / .sb-*, .feed-feedback-*, .gdpr-*, .reg-account-type-* / .account-type-badge*, .privacy-* / .dm-privacy-banner, Kalender-Grid, Offline-Banner & Match-Mittwoch-Animationen.
+index.html	Definiert Header, Auth-Gate, Registrierungs-Modal (inkl. Konto-Typ-Auswahl Studierende .ac.at vs. Nicht-Studierende), Haupt-Tabs (inkl. tab-reels ohne Inline-Padding, tab-feed, tab-live, tab-points, tab-profile, tab-admin), #more-points-modal, Melde-Modal, bindet style.css?v=9 und alle ES-Module ohne ?v=-Query-Strings ein.
+style.css	CSS-Custom-Properties für alle 4 Themes (dark, light-dark, soft-light, light) inkl. Cyberpunk-Neon-Tokens & --autofill-bg, einzeiliger Cyber-Glass-Header auf Desktop, aktive Sidebar-Tabs mit Neon-Akzent & überarbeiteter + Neuer Beitrag +-Button, #auth-gate mit Cyberpunk-Aura & Neon-Glass-Rahmen, Browser-Autofill-Fix (:-webkit-autofill / :autofill), TikTok-Swipe-Feed (.reel-snap-slide, .reel-card, .reel-nav-controls), Barrierefreiheit, Responsive Modals, .moddb-*, .appeal-*, .study-buddy-* / .sb-*, .feed-feedback-*, .gdpr-*, .reg-account-type-* / .account-type-badge*, .privacy-* / .dm-privacy-banner, Kalender-Grid, Offline-Banner & Match-Mittwoch-Animationen.
 manifest.json	PWA-Manifest für iOS/Android (PURE LOGIC • GenZ Campus, display: "standalone", orientation: "portrait", start_url: "/purelogic-campus/index.html", Icons 192x192 & 512x512).
-sw.js	Service Worker (pure-logic-v2.2.15): Pre-Caching aller statischen Assets inkl. style.css?v=7, PWA-Icons, 10 SVG-Flaggen, aller Core- und 44 Feature-Module (ohne JS-Query-Strings); Network-First-Strategie mit Cache- & Offline-Fallback.
+sw.js	Service Worker (pure-logic-v2.2.17): Pre-Caching aller statischen Assets inkl. style.css?v=9, PWA-Icons, 10 SVG-Flaggen, aller Core- und 44 Feature-Module (ohne JS-Query-Strings); Network-First-Strategie mit Cache- & Offline-Fallback.
 schema.sql	PostgreSQL-Grundstruktur inkl. is_app_admin()-RLS-Härtung (Punkt 64), users-Spaltenschutztrigger & atomaren SECURITY DEFINER-RPCs (Punkt 65), trg_enforce_non_student_dm_privacy, can_viewer_see_author_posts(), follows, live_events, campus_events, campus_polls, campus_poll_votes, moderation_reports, moderation_logs, campus_jobs, mensa_menus, study_buddy_*, creator_view_events, feed_feedback, live_streams, live_podcast_speakers, live_stream_moderations, live_stream_unban_appeals, moderation_mail_settings & streamer_moderation_email_notifications.
 supabase/functions/send-moderation-email/index.ts	Optionale Supabase Edge Function (Deno/TypeScript) für den E-Mail-Versand via Resend-API oder SMTP-Webhook-Relay inkl. DB-Webhook-Unterstützung & db_queue-Fallback.
 setup-test-accounts.js	Node.js-Skript (Service Role) zur Validierung, Altlasten-Bereinigung (manuels@pure-logic-at), Auth-Erstellung & users-Upsert für 8 definierte Test-Accounts inkl. verifyDatabaseIntegrity().
@@ -193,12 +193,12 @@ Live-Streaming, Moderation & Creator: Punkt 18 (WebRTC-Übertragung & Canvas-Fal
 6. DESIGN (Cyberpunk-Redesign & UI-Roadmap)
 Gewählte Stil-Richtung: Cyberpunk / GenZ-Neon (Neon-Violett, Magenta & Cyan-Akzente, dunkle Cyber-Bühne mit Glas-Overlays – vollständig kompatibel mit allen 4 Themes dark, light-dark, soft-light & light).
 Arbeitsweise: Schrittweise „Button für Button / Bereich für Bereich“.
-✅ Bereits umgesetzte DESIGN-Punkte (2 / 8)
-Design-Punkt 1 (TikTok-Swipe-Feed & Fokus ohne Überbreite): Überbreite Desktop-Feed-Karten entfernt; zentrierte .reel-snap-slide + .reel-card (max-width: 460px, scroll-snap-type: y mandatory, scroll-snap-stop: always) mit Cyberpunk-Neon-Rahmen, Glows sowie Desktop-▲/▼-Buttons & Pfeiltasten-Navigation (style.css?v=7, js/features/feed.js, index.html).
-Design-Punkt 2 (Umfrage-Boxen aus Tabs entfernt): #campus-story-polls-box und #campus-post-polls-box aus #tab-reels und #tab-feed entfernt; Umfragen erscheinen nur noch beim Erstellen eines neuen Beitrags im Upload-Modal (js/features/polls.js, sw.js v2.2.15).
-❌ Offene DESIGN-Punkte / To-Dos (6 / 8)
-Design-Punkt 3 (Header & Desktop-Sidebar): Doppelten Balken oben auf Desktop zu einem einzeiligen Cyber-Glass-Header zusammenführen (Logo links, Aktions-Pills rechts) sowie aktive Tabs in der linken Desktop-Sidebar mit leuchtendem Neon-Akzent und überarbeitetem + Neuer Beitrag +-Button stylen.
-Design-Punkt 4 (Login-Screen & Autofill-Fix): #auth-gate mit Cyberpunk-Aura-Hintergrund und Neon-Glass-Rahmen veredeln sowie Browser-Autofill (input:-webkit-autofill) sauber an alle 4 Themes anpassen (keine weißen Autofill-Kästen auf dunklen Karten).
+✅ Bereits umgesetzte DESIGN-Punkte (4 / 8)
+Design-Punkt 1 (TikTok-Swipe-Feed & Fokus ohne Überbreite) ✅: Überbreite Desktop-Feed-Karten entfernt; zentrierte .reel-snap-slide + .reel-card (max-width: 460px, scroll-snap-type: y mandatory, scroll-snap-stop: always) mit Cyberpunk-Neon-Rahmen, Glows sowie Desktop-▲/▼-Buttons & Pfeiltasten-Navigation (style.css?v=9, js/features/feed.js, index.html).
+Design-Punkt 2 (Umfrage-Boxen aus Tabs entfernt) ✅: #campus-story-polls-box und #campus-post-polls-box aus #tab-reels und #tab-feed entfernt; Umfragen erscheinen nur noch beim Erstellen eines neuen Beitrags im Upload-Modal (js/features/polls.js, sw.js v2.2.17).
+Design-Punkt 3 (Header & Desktop-Sidebar) ✅: Doppelten Balken oben auf Desktop (>= 768px) zu einem einzeiligen Cyber-Glass-Header zusammengeführt (Logo links, Aktions-Pills rechts), aktive Tabs in der linken Desktop-Sidebar mit leuchtendem Neon-Akzent und Cyan-Kantenindikator gestylt sowie den + Neuer Beitrag +-Button mit Cyber-Gradient und Hover-Glow überarbeitet (style.css?v=9, index.html, sw.js v2.2.17).
+Design-Punkt 4 (Login-Screen & Autofill-Fix) ✅: #auth-gate mit mehrschichtigem Cyberpunk-Aura-Hintergrund und Neon-Glass-Rahmen veredelt sowie Browser-Autofill (input:-webkit-autofill / :autofill über --autofill-bg) sauber an alle 4 Themes angepasst, sodass keine weißen Autofill-Kästen auf dunklen Karten entstehen (style.css?v=9, index.html, sw.js v2.2.17).
+❌ Offene DESIGN-Punkte / To-Dos (4 / 8)
 Design-Punkt 5 (Feed-Karten-Feinschliff – Ambient-Backdrop): Bei Querformat-Medien in .reel-card statt harter schwarzer Balken einen dezenten, weichgezeichneten Ambient-/Cyber-Backdrop hinter Bild bzw. Video legen.
 Design-Punkt 6 (Bereich „Treffen“ #tab-feed): Aufgeräumtere Cyber-Glass-Toolbar für Study Buddy, Mensa, Jobs, Kalender & + Erstellen sowie modernere Treffen-Karten.
 Design-Punkt 7 (Bereich „Chat“ #tab-global & „Postfach“ #tab-inbox): Einheitliche Cyber-Glass-Sprechblasen (Gradient für eigene Nachrichten, Glass-Card für andere) und verbesserte Mobile-Navigation zwischen Konversationsliste und Chat-Thread.

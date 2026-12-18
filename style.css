@@ -25,6 +25,7 @@ body.theme-dark {
   --header-bg: rgba(11, 16, 30, 0.92);
   --nav-bg: rgba(11, 16, 30, 0.96);
   --input-bg: rgba(255, 255, 255, 0.04);
+  --autofill-bg: #161f38;
   --surface-subtle: rgba(255, 255, 255, 0.035);
   --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.48);
   --shadow-auth: 0 18px 42px rgba(0, 0, 0, 0.78);
@@ -57,6 +58,7 @@ body.theme-light-dark {
   --header-bg: rgba(26, 38, 64, 0.94);
   --nav-bg: rgba(26, 38, 64, 0.98);
   --input-bg: rgba(255, 255, 255, 0.05);
+  --autofill-bg: #223154;
   --surface-subtle: rgba(255, 255, 255, 0.05);
   --shadow-card: 0 8px 22px rgba(9, 13, 22, 0.34);
   --shadow-auth: 0 15px 32px rgba(9, 13, 22, 0.48);
@@ -89,6 +91,7 @@ body.theme-soft-light {
   --header-bg: rgba(43, 63, 102, 0.96);
   --nav-bg: rgba(43, 63, 102, 0.98);
   --input-bg: rgba(255, 255, 255, 0.07);
+  --autofill-bg: #344c7a;
   --surface-subtle: rgba(255, 255, 255, 0.07);
   --shadow-card: 0 8px 20px rgba(9, 13, 22, 0.25);
   --shadow-auth: 0 14px 30px rgba(9, 13, 22, 0.36);
@@ -121,6 +124,7 @@ body.theme-light {
   --header-bg: rgba(255, 255, 255, 0.96);
   --nav-bg: rgba(255, 255, 255, 0.98);
   --input-bg: #f8fafc;
+  --autofill-bg: #f1f5f9;
   --surface-subtle: rgba(15, 23, 42, 0.04);
   --shadow-card: 0 8px 24px rgba(15, 23, 42, 0.08);
   --shadow-auth: 0 15px 35px rgba(15, 23, 42, 0.14);
@@ -236,19 +240,49 @@ body.theme-light .feed-subtab-match { color: #9d174d; background: rgba(219, 39, 
 #campus-story-polls-box { background: var(--card) !important; border: 1px solid var(--cyber-border-neon) !important; box-shadow: 0 6px 20px var(--cyber-glow-primary); max-width: 680px; width: calc(100% - 24px); margin: 8px auto 4px auto !important; color: var(--text) !important; max-height: 150px !important; }
 #campus-story-polls-box span, #campus-story-polls-box div { color: var(--text); }
 
-.auth-gate-container { display: flex; justify-content: center; align-items: center; flex: 1; width: 100%; height: 100%; position: relative; background: var(--bg); z-index: 100; padding: 20px; }
-.auth-gate-container > div { width: 100%; max-width: 420px; background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 28px; box-shadow: var(--shadow-auth); box-sizing: border-box; }
+/* Login-Screen: Cyberpunk-Aura & Neon-Glass-Card */
+.auth-gate-container { display: flex; justify-content: center; align-items: center; flex: 1; width: 100%; height: 100%; position: relative; background: radial-gradient(circle at 20% 22%, var(--cyber-glow-primary) 0%, transparent 48%), radial-gradient(circle at 82% 78%, var(--cyber-glow-accent) 0%, transparent 46%), radial-gradient(circle at 50% 50%, rgba(34, 211, 238, 0.08) 0%, transparent 62%), var(--bg); z-index: 100; padding: 20px; overflow-y: auto; }
+.auth-gate-container > div { width: 100%; max-width: 420px; background: var(--header-bg); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1.5px solid var(--cyber-border-neon); border-radius: 22px; padding: 28px; box-shadow: var(--shadow-auth), 0 0 32px var(--cyber-glow-primary), 0 0 18px var(--cyber-glow-accent); box-sizing: border-box; position: relative; }
+body.theme-light .auth-gate-container > div { background: rgba(255, 255, 255, 0.9); }
+
 .tab-content { display: flex; flex-direction: column; width: 100%; height: 100%; overflow-y: auto; padding: 12px; box-sizing: border-box; }
 .msg-box { padding: 10px; border-radius: 8px; font-size: 12px; margin-bottom: 12px; }
 .password-container { position: relative; display: flex; align-items: center; width: 100%; }
 .password-container input { width: 100%; padding-right: 40px !important; margin: 0 !important; }
-.password-toggle { position: absolute; right: 12px; background: transparent; border: none; cursor: pointer; font-size: 16px; padding: 0; color: var(--text-muted); }
+.password-toggle { position: absolute; right: 12px; background: transparent; border: none; cursor: pointer; font-size: 16px; padding: 0; color: var(--text-muted); z-index: 2; }
 .forgot-password { display: inline-block; align-self: flex-end; background: transparent; border: none; padding: 2px 4px; border-radius: 6px; font-size: 12px; color: var(--primary-text); text-align: right; margin-bottom: 16px; cursor: pointer; }
 body.light-mode .forgot-password, body.theme-light .forgot-password { color: #3730a3; }
 .forgot-password:hover { text-decoration: underline; }
 
-input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="search"], input[type="datetime-local"], input[type="date"], select, textarea { width: 100%; background: var(--input-bg); border: 1px solid var(--border); color: var(--text); padding: 12px 16px; border-radius: 12px; font-size: 13px; outline: none; margin-bottom: 12px; transition: border 0.2s, background-color 0.2s, color 0.2s; }
-input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="search"], input[type="datetime-local"], input[type="date"], select, textarea { width: 100%; background: var(--input-bg); border: 1px solid var(--border); color: var(--text); padding: 12px 16px; border-radius: 12px; font-size: 13px; outline: none; margin-bottom: 12px; transition: border-color 0.2s, background-color 0.2s, color 0.2s, box-shadow 0.2s; }
+input:focus, select:focus, textarea:focus { border-color: var(--cyber-border-neon); box-shadow: 0 0 0 3px var(--focus-glow); }
+
+/* Browser-Autofill-Fix für alle 4 Themes (verhindert weiße Kästen auf dunklen Karten) */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus,
+select:-webkit-autofill,
+select:-webkit-autofill:hover,
+select:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text) !important;
+  caret-color: var(--text);
+  -webkit-box-shadow: 0 0 0 1000px var(--autofill-bg) inset !important;
+  box-shadow: 0 0 0 1000px var(--autofill-bg) inset !important;
+  border-color: var(--cyber-border-neon) !important;
+  transition: background-color 9999s ease-in-out 0s;
+}
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill:focus,
+select:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px var(--autofill-bg) inset, 0 0 0 3px var(--focus-glow) !important;
+  box-shadow: 0 0 0 1000px var(--autofill-bg) inset, 0 0 0 3px var(--focus-glow) !important;
+}
+input:autofill, textarea:autofill, select:autofill { background-color: var(--autofill-bg) !important; color: var(--text) !important; }
+
 .btn { width: 100%; background: var(--gradient-main); color: #fff; border: none; padding: 14px; border-radius: 12px; font-weight: 800; font-size: 14px; cursor: pointer; margin-top: 8px; transition: opacity 0.2s, transform 0.1s; }
 .btn:active { transform: scale(0.98); }
 .btn-secondary { background: var(--card); border: 1px solid var(--border); color: var(--text); }
