@@ -1,4 +1,4 @@
-/ js/features/live.js • PURE LOGIC Live-Stream (WebRTC + Canvas-Fallback, Audio-Only/Podcast Punkt 44, Mobile-Overlay, Inaktivität, Studio & Cheers, Monatsranking, Host/Mod-Controls, Auto-Redirect, Sanktionen via live-sanctions.js, E-Mail-Benachrichtigung Punkt 60, Straf-Datenbank Punkt 61, Entbannungsantrag Punkt 62, Geschenke/Sounds, Rubber-Stamp, PC-Chat, Offline-Schutz, Folgen-Button Punkt 47 & atomare Punkte-RPCs Punkt 65)
+// js/features/live.js • PURE LOGIC Live-Stream (WebRTC + Canvas-Fallback, Audio-Only/Podcast Punkt 44, Mobile-Overlay, Inaktivität, Studio & Cheers, Monatsranking, Host/Mod-Controls, Auto-Redirect, Sanktionen via live-sanctions.js, E-Mail-Benachrichtigung Punkt 60, Straf-Datenbank Punkt 61, Entbannungsantrag Punkt 62, Geschenke/Sounds, Rubber-Stamp, PC-Chat, Offline-Schutz, Folgen-Button Punkt 47 & atomare Punkte-RPCs Punkt 65)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
@@ -494,7 +494,7 @@ function initWebRtcSignaling(streamId, isHost) {
     if (String(payload.type || '').startsWith('podcast-')) { await handlePodcastSignal(payload); return; }
     if (isHost) {
       if (payload.type === 'viewer-join' && payload.from) { await createHostPeerForViewer(payload.from); return; }
-      if (payload.type === 'answer' && payload.from && payload.sdp) { const pc = hostPeerConnections.get(payload.from); if (pc) { try { await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp)); await flushPendingIceCandidates(pc, hostPendingCandidates.get(payload.from)); } catch (err) { console.warn('Host setRemoteDescription Fehler:', err); } } return; }
+      if (payload.type === 'answer' && payload.from && payload.sdp) { const pc = hostPeerConnections.get(payload.from); if (pc) { try { await pc.setRemoteDescription(new RTCIceDescription ? new RTCSessionDescription(payload.sdp) : new RTCSessionDescription(payload.sdp)); await flushPendingIceCandidates(pc, hostPendingCandidates.get(payload.from)); } catch (err) { console.warn('Host setRemoteDescription Fehler:', err); } } return; }
       if (payload.type === 'ice' && payload.from && payload.candidate) { const pc = hostPeerConnections.get(payload.from); if (!pc) return; if (pc.remoteDescription) { try { await pc.addIceCandidate(new RTCIceCandidate(payload.candidate)); } catch (_e) {} } else { const q = hostPendingCandidates.get(payload.from) || []; q.push(payload.candidate); hostPendingCandidates.set(payload.from, q); } return; }
       if (payload.type === 'viewer-leave' && payload.from) { closeHostPeerConnection(payload.from); return; }
     } else {
