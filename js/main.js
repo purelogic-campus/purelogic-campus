@@ -5,7 +5,7 @@ import { checkPasswordRecoveryFlow } from './auth.js';
 import { initNetworkMonitor, safeAsyncAction, renderOfflineBanner, removeOfflineFallbackNotice } from './network.js';
 import { requestPushPermission, initRealtimePushListeners, updatePushStatusUi } from './features/notifications.js';
 import { loadCampusFeed, loadMyProfilePosts, setReelFilter, setFilter, claimActiveDrop } from './features/feed.js';
-import { flushPendingFeedFeedback } from './features/feed-feedback.js';
+import { flushPendingFeedFeedback, loadFeedFeedbackLoginState, recordUserLoginForFeedFeedback, resetFeedFeedbackLoginState } from './features/feed-feedback.js';
 import { loadLiveStreams, setLiveFilter, handlePreLiveCheck, closeLiveFullscreen, sendLiveChatMessage } from './features/live.js';
 import { toggleLectureMode, saveLectureNotesToFile } from './features/lecture.js';
 import { openCampusQuizModal, closeCampusQuizModal } from './features/quiz.js';
@@ -150,6 +150,8 @@ window.retryNetworkSync = async function() {
       state.allowNonStudentContact = refreshedUser.allow_non_student_contact !== false;
       state.allowNonStudentPosts = refreshedUser.allow_non_student_posts !== false;
     }
+
+    await loadFeedFeedbackLoginState(refreshedUser || state.currentUserEmail);
 
     await Promise.all([
       flushPendingUnbanAppeals().catch(() => {}),
@@ -422,6 +424,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   window.resetUser = async function() {
     await safeAsyncAction(() => _supabase.auth.signOut(), { silent: true });
+    resetFeedFeedbackLoginState();
     state.currentUserEmail = null;
     state.accountType = 'student';
     state.isVerifiedStudent = false;
@@ -595,8 +598,9 @@ function setupAuthFormHandlers() {
     }
 
     try {
-      const { error } = await _supabase.auth.signInWithPassword({ email, password });
+      const { data, error } = await _supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
+      await recordUserLoginForFeedFeedback(data?.user?.email || email);
       window.location.reload();
     } catch (err) {
       window.showAuthMsg('Login-Fehler: ' + err.message, 'error');
@@ -675,6 +679,7 @@ async function initMainAppSession() {
     }
   }
 
+  await loadFeedFeedbackLoginState(userData || state.currentUserEmail);
   await loadMyPrivacySettings(userData || null);
   await loadMyStaffBadgeStatus(userData || null);
   bindProfileAvatarClick();

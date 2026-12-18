@@ -3,6 +3,7 @@ import { state } from './state.js';
 import { loadCampusFeed, loadMyProfilePosts } from './features/feed.js';
 import { loadLiveStreams } from './features/live.js';
 import { getAccountTypeLabel } from './features/account-type-i18n.js';
+import { recordUserLoginForFeedFeedback, loadFeedFeedbackLoginState, resetFeedFeedbackLoginState } from './features/feed-feedback.js';
 
 function isValidEmailFormat(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim());
@@ -37,6 +38,7 @@ export async function handleLogin() {
 
     state.currentUserEmail = data.user.email;
     await checkAndCreateUserRecord(data.user.email, data.user.user_metadata || {});
+    await recordUserLoginForFeedFeedback(data.user.email);
     await initMainApp();
   } catch (err) {
     showAuthMsg('Login-Fehler: ' + err.message, 'error');
@@ -138,7 +140,7 @@ export async function checkAndCreateUserRecord(email, meta = {}) {
     if (!existingUser) {
       await _supabase.from('users').insert([{
         id: crypto.randomUUID(),
-        email: email,
+        email,
         username: email.split('@')[0],
         full_name: resolved.fullName,
         university: resolved.university,
@@ -231,6 +233,7 @@ export function togglePasswordVisibility() {
 
 export function resetUser() {
   _supabase.auth.signOut({ scope: 'global' });
+  resetFeedFeedbackLoginState();
   state.currentUserEmail = null;
   state.accountType = 'student';
   state.isVerifiedStudent = false;
@@ -259,6 +262,7 @@ export async function initMainApp() {
     if (scoreBadge) scoreBadge.classList.add('admin-badge');
   }
 
+  let loadedUserData = null;
   try {
     const { data: userData } = await _supabase
       .from('users')
@@ -267,6 +271,7 @@ export async function initMainApp() {
       .single();
 
     if (userData) {
+      loadedUserData = userData;
       const scoreBadge = document.getElementById('score');
       if (scoreBadge) scoreBadge.textContent = `${userData.logic_score || 0} P`;
 
@@ -289,6 +294,8 @@ export async function initMainApp() {
   } catch (err) {
     console.error('Fehler beim Laden der User-Daten:', err);
   }
+
+  await loadFeedFeedbackLoginState(loadedUserData || state.currentUserEmail);
 
   loadCampusFeed('foryou');
   loadLiveStreams();

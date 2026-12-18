@@ -11,6 +11,8 @@ CREATE TABLE IF NOT EXISTS users (
   is_verified_student BOOLEAN NOT NULL DEFAULT false,
   allow_non_student_contact BOOLEAN NOT NULL DEFAULT true,
   allow_non_student_posts BOOLEAN NOT NULL DEFAULT true,
+  login_count INT NOT NULL DEFAULT 0,
+  last_feed_feedback_login_count INT NOT NULL DEFAULT 0,
   logic_score INT DEFAULT 0,
   is_admin BOOLEAN DEFAULT false,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
@@ -24,6 +26,8 @@ ALTER TABLE public.users ADD COLUMN IF NOT EXISTS account_type TEXT NOT NULL DEF
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS is_verified_student BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS allow_non_student_contact BOOLEAN NOT NULL DEFAULT true;
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS allow_non_student_posts BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS login_count INT NOT NULL DEFAULT 0;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS last_feed_feedback_login_count INT NOT NULL DEFAULT 0;
 
 DO $$
 BEGIN
