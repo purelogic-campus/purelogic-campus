@@ -294,14 +294,51 @@ input:autofill, textarea:autofill, select:autofill { background-color: var(--aut
 .cat-pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
 .cat-pill:hover { background: var(--card-hover); }
 
-/* TikTok-Wisch-Feed & Cyberpunk Fokus-Bühne */
+/* Design-Punkt 6: Bereich „Treffen“ (#tab-feed) Cyber-Glass Toolbar & Treffen-Karten */
+#tab-feed { background: radial-gradient(circle at 20% 18%, var(--cyber-glow-primary) 0%, transparent 48%), radial-gradient(circle at 82% 84%, var(--cyber-glow-accent) 0%, transparent 46%), var(--bg); }
+.meetup-toolbar-card { width: 100%; max-width: 880px; margin: 0 auto 12px auto; padding: 14px 16px; border-radius: 18px; background: var(--header-bg); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1.5px solid var(--cyber-border-neon); box-shadow: var(--shadow-card), 0 0 22px var(--cyber-glow-primary); flex-shrink: 0; }
+body.theme-light .meetup-toolbar-card { background: rgba(255, 255, 255, 0.9); }
+.meetup-toolbar-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.meetup-toolbar-title { font-size: 17px; font-weight: 900; letter-spacing: -0.2px; background: var(--gradient-main); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin: 0; }
+.meetup-toolbar-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.meetup-tool-btn { width: auto; margin-top: 0; padding: 6px 11px; font-size: 11px; font-weight: 800; border-radius: 999px; background: var(--surface-subtle); border: 1px solid var(--border); color: var(--text); white-space: nowrap; transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.14s ease; }
+.meetup-tool-btn:hover { background: var(--card-hover); border-color: var(--cyber-border-neon); box-shadow: 0 0 12px var(--cyber-glow-primary); transform: translateY(-1px); }
+.meetup-create-btn { width: auto; margin-top: 0; padding: 7px 14px; font-size: 11.5px; font-weight: 900; border-radius: 999px; white-space: nowrap; box-shadow: 0 4px 16px var(--cyber-glow-primary), 0 0 12px var(--cyber-glow-accent); transition: transform 0.15s ease, box-shadow 0.18s ease, filter 0.18s ease; }
+.meetup-create-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 20px var(--cyber-glow-primary), 0 0 16px var(--cyber-glow-accent); filter: brightness(1.06); }
+.meetup-filter-group { margin-bottom: 0; padding-bottom: 2px; gap: 7px; scrollbar-width: none; }
+.meetup-filter-group::-webkit-scrollbar { display: none; }
+.meetup-filter-group .cat-pill { border-radius: 999px; padding: 6px 13px; background: var(--surface-subtle); transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease; }
+.meetup-filter-group .cat-pill:hover { border-color: var(--cyber-border-neon); color: var(--text); }
+.meetup-filter-group .cat-pill.active { background: var(--gradient-main); border-color: transparent; color: #ffffff; box-shadow: 0 0 14px var(--cyber-glow-primary); }
+.meetup-feed-list { flex: 1; min-height: 0; overflow-y: auto; width: 100%; max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; padding-bottom: 16px; }
+.meetup-feed-list > p { background: var(--surface-subtle); border: 1px dashed var(--cyber-border-neon); border-radius: 16px; padding: 24px 16px !important; backdrop-filter: blur(8px); }
+.meetup-feed-list .campus-card,
+.meetup-feed-list .meetup-card,
+.meetup-feed-list .container-box { background: var(--header-bg); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid var(--cyber-border-neon); border-radius: 16px; padding: 14px 16px; box-shadow: var(--shadow-card), 0 0 16px rgba(124, 58, 237, 0.12); transition: transform 0.16s ease, border-color 0.18s ease, box-shadow 0.18s ease; }
+body.theme-light .meetup-feed-list .campus-card,
+body.theme-light .meetup-feed-list .meetup-card,
+body.theme-light .meetup-feed-list .container-box { background: rgba(255, 255, 255, 0.92); }
+.meetup-feed-list .campus-card:hover,
+.meetup-feed-list .meetup-card:hover,
+.meetup-feed-list .container-box:hover { transform: translateY(-2px); box-shadow: var(--shadow-card), 0 0 22px var(--cyber-glow-primary); }
+@media (max-width: 640px) {
+  .meetup-toolbar-card { padding: 12px; border-radius: 16px; }
+  .meetup-toolbar-actions { width: 100%; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; padding-bottom: 2px; }
+  .meetup-toolbar-actions::-webkit-scrollbar { display: none; }
+}
+
+/* TikTok-Wisch-Feed & Cyberpunk Fokus-Bühne mit Ambient-Backdrop */
 #tab-reels { padding: 0 !important; overflow: hidden !important; position: relative; background: radial-gradient(circle at 50% 24%, var(--cyber-glow-primary) 0%, transparent 54%), radial-gradient(circle at 76% 78%, var(--cyber-glow-accent) 0%, transparent 48%), var(--bg); }
 #reels-list { flex: 1; min-height: 0; height: 100%; width: 100%; padding: 0 !important; scroll-snap-type: y mandatory; overflow-y: auto; scroll-behavior: smooth; -webkit-overflow-scrolling: touch; scrollbar-width: none; position: relative; }
 #reels-list::-webkit-scrollbar { display: none; }
 .reel-snap-slide { width: 100%; height: 100%; min-height: 100%; max-height: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: flex; align-items: center; justify-content: center; gap: 16px; padding: 8px 10px; position: relative; flex-shrink: 0; box-sizing: border-box; }
-.reel-card { position: relative; width: 100%; max-width: 460px; height: 100%; max-height: 820px; border-radius: 22px; overflow: hidden; background: #050811; border: 1.5px solid var(--cyber-border-neon); box-shadow: 0 18px 46px rgba(0, 0, 0, 0.62), 0 0 26px var(--cyber-glow-primary), 0 0 16px var(--cyber-glow-accent); display: flex; align-items: center; justify-content: center; transition: border-color 0.2s ease, box-shadow 0.2s ease; }
+.reel-card { position: relative; width: 100%; max-width: 460px; height: 100%; max-height: 820px; border-radius: 22px; overflow: hidden; background: radial-gradient(circle at 50% 30%, var(--cyber-glow-primary), transparent 65%), #090d1a; border: 1.5px solid var(--cyber-border-neon); box-shadow: 0 18px 46px rgba(0, 0, 0, 0.62), 0 0 26px var(--cyber-glow-primary), 0 0 16px var(--cyber-glow-accent); display: flex; align-items: center; justify-content: center; transition: border-color 0.2s ease, box-shadow 0.2s ease; }
 body.theme-light .reel-card { box-shadow: 0 16px 40px rgba(15, 23, 42, 0.2), 0 0 24px var(--cyber-glow-primary); }
-.reel-card-media { width: 100%; height: 100%; object-fit: contain; display: block; background: #050811; }
+.reel-card-ambient-backdrop { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: radial-gradient(circle at 25% 22%, rgba(124, 58, 237, 0.34), transparent 55%), radial-gradient(circle at 78% 72%, rgba(236, 72, 153, 0.26), transparent 55%), radial-gradient(circle at 50% 50%, rgba(34, 211, 238, 0.14), transparent 65%), #0b1020; }
+.reel-card-ambient-backdrop::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(7, 10, 19, 0.28) 0%, rgba(7, 10, 19, 0.16) 48%, rgba(7, 10, 19, 0.45) 100%); }
+.reel-card-ambient-backdrop--video { background: radial-gradient(circle at 28% 24%, rgba(124, 58, 237, 0.42), transparent 58%), radial-gradient(circle at 74% 68%, rgba(236, 72, 153, 0.32), transparent 56%), radial-gradient(circle at 50% 48%, rgba(34, 211, 238, 0.2), transparent 62%), #0b1020; }
+.reel-card-ambient-img { width: 100%; height: 100%; object-fit: cover; display: block; filter: blur(26px) saturate(1.28) brightness(0.66); transform: scale(1.18); opacity: 0.92; }
+.reel-card-media { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: contain; display: block; background: transparent; filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.55)); }
 .reel-card-overlay { position: absolute; bottom: 0; left: 0; right: 0; padding: 62px 16px 16px; background: linear-gradient(180deg, transparent 0%, rgba(5, 8, 17, 0.72) 38%, rgba(5, 8, 17, 0.96) 100%); display: flex; flex-direction: column; gap: 8px; z-index: 3; }
 .reel-card-author-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .reel-card-author-btn { display: inline-flex; align-items: center; gap: 8px; background: transparent; border: none; padding: 0; cursor: pointer; }
@@ -377,8 +414,8 @@ body.theme-light .reel-card { box-shadow: 0 16px 40px rgba(15, 23, 42, 0.2), 0 0
 ::-webkit-scrollbar-thumb:hover { background: var(--primary); }
 
 .section-stack { display: flex; flex-direction: column; gap: 10px; }
-.campus-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow-card); transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease; }
-.campus-card:hover { border-color: var(--primary); }
+.campus-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px; box-shadow: var(--shadow-card); transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease; }
+.campus-card:hover { border-color: var(--cyber-border-neon); box-shadow: var(--shadow-card), 0 0 16px var(--cyber-glow-primary); }
 .campus-card-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .campus-card-title { font-size: 13px; font-weight: 800; color: var(--text); }
 .campus-card-meta { font-size: 11px; color: var(--text-muted); }

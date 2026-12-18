@@ -1,4 +1,4 @@
-// js/features/dm.js - Direct Messaging (DM) Modul mit Konversationsliste, Ungelesen-Zähler, Lesebestätigung, Smiley-Picker, bis zu 5 Bildern, Offline-Fallback, Bottom-Bar-Steuerung & Kontakt-Datenschutz (Punkt 50)
+// js/features/dm.js - Direct Messaging (DM) Modul mit Cyber-Glass-Sprechblasen, Mobile-List/Thread-Navigation, Ungelesen-Zähler, Lesebestätigung, Smiley-Picker, bis zu 5 Bildern, Offline-Fallback & Kontakt-Datenschutz (Punkt 50 & Design-Punkt 7)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
@@ -32,11 +32,10 @@ let isSendingDm = false;
 let isLoadingConversations = false;
 let isLoadingMessages = false;
 let pendingDmImageDrafts = [];
+let dmMobileView = 'list';
 const resolvedProfileNames = new Map();
 
-function isDeviceOnline() {
-  return typeof navigator === 'undefined' || navigator.onLine !== false;
-}
+function isDeviceOnline() { return typeof navigator === 'undefined' || navigator.onLine !== false; }
 
 function getDmCacheStorageKey(currentEmail) {
   return `${DM_CACHE_STORAGE_PREFIX}${String(currentEmail || '').trim().toLowerCase()}`;
@@ -49,22 +48,16 @@ function readCachedDmMessages(currentEmail) {
     const raw = localStorage.getItem(getDmCacheStorageKey(normalized));
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed : [];
-  } catch (_e) {
-    return [];
-  }
+  } catch (_e) { return []; }
 }
 
 function writeCachedDmMessages(currentEmail, rows) {
   const normalized = String(currentEmail || '').trim().toLowerCase();
   if (!normalized || !Array.isArray(rows)) return;
-  try {
-    localStorage.setItem(getDmCacheStorageKey(normalized), JSON.stringify(rows.slice(0, 200)));
-  } catch (_e) {}
+  try { localStorage.setItem(getDmCacheStorageKey(normalized), JSON.stringify(rows.slice(0, 200))); } catch (_e) {}
 }
 
-function isMobileViewport() {
-  return typeof window !== 'undefined' && window.innerWidth <= MOBILE_BREAKPOINT_PX;
-}
+function isMobileViewport() { return typeof window !== 'undefined' && window.innerWidth <= MOBILE_BREAKPOINT_PX; }
 
 function getBottomBarTargets() {
   const targets = [];
@@ -106,15 +99,21 @@ function syncBottomBarVisibility() {
   setBottomBarHiddenForMobileInbox(isTabCurrentlyOpen('tab-global') || isTabCurrentlyOpen('tab-inbox'));
 }
 
+function setDmMobileView(mode = 'list') {
+  dmMobileView = mode === 'thread' ? 'thread' : 'list';
+  const shell = document.getElementById('dm-inbox-shell');
+  if (!shell) return;
+  shell.classList.toggle('is-mobile-thread', dmMobileView === 'thread');
+  shell.classList.toggle('is-mobile-list', dmMobileView !== 'thread');
+}
+
 function installInboxAndVisibilityWatchers() {
   if (window.__plBottomBarWatcherInstalled) return;
   window.__plBottomBarWatcherInstalled = true;
-
   const runSync = () => {
     syncBottomBarVisibility();
     requestAnimationFrame(syncBottomBarVisibility);
   };
-
   if (typeof window.switchTab === 'function' && !window.switchTab.__plWrapped) {
     const origSwitchTab = window.switchTab;
     const wrappedSwitchTab = function (tabName, ...args) {
@@ -126,18 +125,12 @@ function installInboxAndVisibilityWatchers() {
     wrappedSwitchTab.__plWrapped = true;
     window.switchTab = wrappedSwitchTab;
   }
-
   const observer = new MutationObserver(() => runSync());
   ['tab-global', 'tab-inbox'].forEach((id) => {
     const el = document.getElementById(id);
     if (el) observer.observe(el, { attributes: true, attributeFilter: ['class', 'style'] });
   });
-
-  document.addEventListener('click', () => {
-    setTimeout(runSync, 0);
-    setTimeout(runSync, 50);
-  }, true);
-
+  document.addEventListener('click', () => { setTimeout(runSync, 0); setTimeout(runSync, 50); }, true);
   window.addEventListener('resize', runSync);
   window.addEventListener('hashchange', runSync);
   window.addEventListener('popstate', runSync);
@@ -178,9 +171,7 @@ function parseTimestamp(isoDate) {
 function parseAttachmentsArray(raw) {
   if (!raw) return [];
   let list = raw;
-  if (typeof raw === 'string') {
-    try { list = JSON.parse(raw); } catch (_err) { return []; }
-  }
+  if (typeof raw === 'string') { try { list = JSON.parse(raw); } catch (_err) { return []; } }
   if (!Array.isArray(list)) return [];
   return list.slice(0, MAX_IMAGES_PER_MESSAGE).map((item) => {
     if (!item) return null;
@@ -202,9 +193,7 @@ function encodeMessageWithAttachments(text, attachments = []) {
       .filter((a) => a.url);
     if (compact.length === 0) return cleanText;
     return `${cleanText}\n[attachments:${JSON.stringify(compact)}]`.trim();
-  } catch (_err) {
-    return cleanText;
-  }
+  } catch (_err) { return cleanText; }
 }
 
 function decodeDmRow(msg) {
@@ -225,7 +214,6 @@ function applyDmPrivacyBannerUi(permResult) {
   const smileyBtn = document.getElementById('dm-smiley-btn');
   const imageBtn = document.getElementById('dm-image-btn');
   const sendBtn = document.querySelector('#tab-inbox .chat-input-area button.btn');
-
   const isBlocked = Boolean(permResult && permResult.allowed === false);
 
   if (banner) {
@@ -237,7 +225,6 @@ function applyDmPrivacyBannerUi(permResult) {
       banner.classList.add('hidden');
     }
   }
-
   if (dmInput) {
     dmInput.disabled = isBlocked;
     dmInput.placeholder = isBlocked ? getPrivacyLabel('privacyDmBlockedPlaceholder') : 'Direktnachricht...';
@@ -250,7 +237,6 @@ function applyDmPrivacyBannerUi(permResult) {
 function ensureDmImagePreviewOverlay() {
   let overlay = document.getElementById('dm-chat-image-lightbox');
   if (overlay) return overlay;
-
   overlay = document.createElement('div');
   overlay.id = 'dm-chat-image-lightbox';
   overlay.style.cssText = 'position: fixed; inset: 0; background: rgba(5, 8, 16, 0.92); z-index: 9999; display: none; align-items: center; justify-content: center; padding: 16px;';
@@ -260,7 +246,6 @@ function ensureDmImagePreviewOverlay() {
       <img id="dm-lightbox-img" src="" alt="Vorschau" style="max-width: 90vw; max-height: 80vh; border-radius: 12px; object-fit: contain; box-shadow: 0 18px 45px rgba(0,0,0,0.75);">
     </div>
   `;
-
   overlay.querySelector('#dm-lightbox-close')?.addEventListener('click', () => { overlay.style.display = 'none'; });
   overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.style.display = 'none'; });
   document.body.appendChild(overlay);
@@ -279,44 +264,30 @@ function openDmImageLightbox(url) {
 function renderPendingDmAttachmentsBar() {
   const bar = document.getElementById('dm-chat-attachments-bar');
   if (!bar) return;
-
-  if (pendingDmImageDrafts.length === 0) {
-    bar.style.display = 'none';
-    bar.innerHTML = '';
-    return;
-  }
-
+  if (pendingDmImageDrafts.length === 0) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
   bar.style.display = 'flex';
   bar.innerHTML = '';
-
   pendingDmImageDrafts.forEach((draft, idx) => {
     const chip = document.createElement('div');
-    chip.style.cssText = 'position: relative; width: 58px; height: 58px; border-radius: 10px; overflow: hidden; border: 1px solid rgba(129, 140, 248, 0.55); background: rgba(0, 0, 0, 0.35); flex-shrink: 0;';
-
+    chip.style.cssText = 'position: relative; width: 58px; height: 58px; border-radius: 10px; overflow: hidden; border: 1px solid var(--cyber-border-neon); background: rgba(0, 0, 0, 0.35); flex-shrink: 0;';
     const img = document.createElement('img');
     img.src = draft.previewUrl;
     img.alt = draft.name || `Bild ${idx + 1}`;
     img.style.cssText = 'width: 100%; height: 100%; object-fit: cover; cursor: pointer;';
     img.addEventListener('click', () => openDmImageLightbox(draft.previewUrl));
-
     const removeBtn = document.createElement('button');
     removeBtn.type = 'button';
     removeBtn.textContent = '✕';
     removeBtn.title = 'Bild entfernen';
     removeBtn.setAttribute('aria-label', 'Bild entfernen');
     removeBtn.style.cssText = 'position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border-radius: 999px; border: none; background: rgba(15, 23, 42, 0.85); color: #fff; font-size: 10px; font-weight: 900; cursor: pointer; display: flex; align-items: center; justify-content: center; line-height: 1;';
-    removeBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      removePendingDmImage(draft.id);
-    });
-
+    removeBtn.addEventListener('click', (e) => { e.stopPropagation(); removePendingDmImage(draft.id); });
     chip.appendChild(img);
     chip.appendChild(removeBtn);
     bar.appendChild(chip);
   });
-
   const infoTag = document.createElement('span');
-  infoTag.style.cssText = 'font-size: 10px; font-weight: 700; color: #a5b4fc; align-self: center; margin-left: 4px;';
+  infoTag.style.cssText = 'font-size: 10px; font-weight: 700; color: var(--primary-text); align-self: center; margin-left: 4px;';
   infoTag.textContent = `${pendingDmImageDrafts.length}/${MAX_IMAGES_PER_MESSAGE} Bilder`;
   bar.appendChild(infoTag);
 }
@@ -345,22 +316,13 @@ function clearPendingDmImages() {
 function handleDmImageSelection(filesList) {
   const incoming = Array.from(filesList || []).filter((f) => f && String(f.type || '').startsWith('image/'));
   if (incoming.length === 0) return;
-
   const availableSlots = MAX_IMAGES_PER_MESSAGE - pendingDmImageDrafts.length;
-  if (availableSlots <= 0) {
-    alert(`Du kannst maximal ${MAX_IMAGES_PER_MESSAGE} Bilder pro Nachricht hinzufügen.`);
-    return;
-  }
-
+  if (availableSlots <= 0) { alert(`Du kannst maximal ${MAX_IMAGES_PER_MESSAGE} Bilder pro Nachricht hinzufügen.`); return; }
   if (incoming.length > availableSlots) {
     alert(`Es sind maximal ${MAX_IMAGES_PER_MESSAGE} Bilder pro Nachricht erlaubt. Es wurden ${availableSlots} Bild(er) hinzugefügt.`);
   }
-
   for (const file of incoming.slice(0, availableSlots)) {
-    if (file.size > MAX_IMAGE_BYTES) {
-      alert(`"${file.name}" ist größer als 5 MB und wurde übersprungen.`);
-      continue;
-    }
+    if (file.size > MAX_IMAGE_BYTES) { alert(`"${file.name}" ist größer als 5 MB und wurde übersprungen.`); continue; }
     pendingDmImageDrafts.push({
       id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       file,
@@ -368,7 +330,6 @@ function handleDmImageSelection(filesList) {
       previewUrl: URL.createObjectURL(file)
     });
   }
-
   const fileInput = document.getElementById('dm-chat-image-input');
   if (fileInput) fileInput.value = '';
   renderPendingDmAttachmentsBar();
@@ -377,7 +338,6 @@ function handleDmImageSelection(filesList) {
 function insertDmSmileyAtCursor(smiley) {
   const input = document.getElementById('dm-input');
   if (!input || input.disabled) return;
-
   const start = typeof input.selectionStart === 'number' ? input.selectionStart : input.value.length;
   const end = typeof input.selectionEnd === 'number' ? input.selectionEnd : input.value.length;
   input.value = `${input.value.slice(0, start)}${smiley}${input.value.slice(end)}`;
@@ -401,13 +361,8 @@ function fileToCompressedDataUrl(file, maxDimension = 1024, quality = 0.78) {
       img.onload = () => {
         let { width, height } = img;
         if (width > maxDimension || height > maxDimension) {
-          if (width >= height) {
-            height = Math.round((height * maxDimension) / width);
-            width = maxDimension;
-          } else {
-            width = Math.round((width * maxDimension) / height);
-            height = maxDimension;
-          }
+          if (width >= height) { height = Math.round((height * maxDimension) / width); width = maxDimension; }
+          else { width = Math.round((width * maxDimension) / height); height = maxDimension; }
         }
         const canvas = document.createElement('canvas');
         canvas.width = width;
@@ -428,23 +383,19 @@ function fileToCompressedDataUrl(file, maxDimension = 1024, quality = 0.78) {
 async function uploadDmDraftImages() {
   if (pendingDmImageDrafts.length === 0) return [];
   const uploaded = [];
-
   for (const draft of pendingDmImageDrafts.slice(0, MAX_IMAGES_PER_MESSAGE)) {
     const ext = (draft.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
     const uniquePath = `dm-chat/${Date.now()}_${Math.random().toString(36).slice(2, 9)}.${ext}`;
     let finalUrl = '';
-
     try {
       const { error: uploadError } = await _supabase.storage
         .from(STORAGE_BUCKET)
         .upload(uniquePath, draft.file, { contentType: draft.file.type || 'image/jpeg', upsert: false });
-
       if (!uploadError) {
         const { data: pubData } = _supabase.storage.from(STORAGE_BUCKET).getPublicUrl(uniquePath);
         if (pubData?.publicUrl) finalUrl = pubData.publicUrl;
       }
     } catch (_storageErr) {}
-
     if (!finalUrl) finalUrl = await fileToCompressedDataUrl(draft.file);
     if (finalUrl) uploaded.push({ url: finalUrl, name: draft.name });
   }
@@ -454,25 +405,25 @@ async function uploadDmDraftImages() {
 function enhanceDmInputRowWithSmileyAndImages(inputArea) {
   if (!inputArea || inputArea.dataset.dmMediaToolbarBound) return;
   inputArea.dataset.dmMediaToolbarBound = '1';
-
   inputArea.style.position = 'relative';
   inputArea.style.flexWrap = 'wrap';
   inputArea.style.gap = '6px';
 
   const previewBar = document.createElement('div');
   previewBar.id = 'dm-chat-attachments-bar';
-  previewBar.style.cssText = 'display: none; width: 100%; flex-direction: row; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border); overflow-x: auto;';
+  previewBar.style.cssText = 'display: none; width: 100%; flex-direction: row; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: var(--surface-subtle); border: 1px solid var(--border); overflow-x: auto;';
   inputArea.insertBefore(previewBar, inputArea.firstChild);
 
   const picker = document.createElement('div');
   picker.id = 'dm-smiley-picker';
-  picker.style.cssText = 'display: none; position: absolute; bottom: calc(100% + 8px); left: 8px; grid-template-columns: repeat(8, 1fr); gap: 4px; padding: 8px; border-radius: 12px; background: rgba(15, 20, 36, 0.98); border: 1px solid rgba(129, 140, 248, 0.5); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65); z-index: 60;';
+  picker.className = 'chat-smiley-picker';
+  picker.style.display = 'none';
 
   QUICK_SMILEYS.forEach((emoji) => {
     const eBtn = document.createElement('button');
     eBtn.type = 'button';
     eBtn.textContent = emoji;
-    eBtn.style.cssText = 'width: 30px; height: 30px; border: none; border-radius: 8px; background: transparent; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center;';
+    eBtn.className = 'chat-smiley-option';
     eBtn.addEventListener('click', (e) => { e.stopPropagation(); insertDmSmileyAtCursor(emoji); });
     picker.appendChild(eBtn);
   });
@@ -490,19 +441,19 @@ function enhanceDmInputRowWithSmileyAndImages(inputArea) {
   const smileyBtn = document.createElement('button');
   smileyBtn.type = 'button';
   smileyBtn.id = 'dm-smiley-btn';
+  smileyBtn.className = 'chat-media-icon-btn';
   smileyBtn.textContent = '😊';
   smileyBtn.title = 'Smiley einfügen';
   smileyBtn.setAttribute('aria-label', 'Smiley einfügen');
-  smileyBtn.style.cssText = 'width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.06); color: #fff; font-size: 17px; cursor: pointer; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;';
   smileyBtn.addEventListener('click', toggleDmSmileyPicker);
 
   const imageBtn = document.createElement('button');
   imageBtn.type = 'button';
   imageBtn.id = 'dm-image-btn';
+  imageBtn.className = 'chat-media-icon-btn';
   imageBtn.textContent = '🖼️';
   imageBtn.title = `Bis zu ${MAX_IMAGES_PER_MESSAGE} Bilder hinzufügen`;
   imageBtn.setAttribute('aria-label', `Bis zu ${MAX_IMAGES_PER_MESSAGE} Bilder hinzufügen`);
-  imageBtn.style.cssText = 'width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.06); color: #fff; font-size: 16px; cursor: pointer; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;';
   imageBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     if (pendingDmImageDrafts.length >= MAX_IMAGES_PER_MESSAGE) {
@@ -540,9 +491,7 @@ function getReadTimestampsMap(currentEmail) {
     if (!raw) return {};
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch (_err) {
-    return {};
-  }
+  } catch (_err) { return {}; }
 }
 
 function saveReadTimestampsMap(currentEmail, mapObj) {
@@ -582,17 +531,14 @@ export async function markConversationAsRead(partnerEmail, referenceIsoDate = nu
   const currentEmail = String(state.currentUserEmail || '').trim().toLowerCase();
   const partner = String(partnerEmail || '').trim().toLowerCase();
   if (!currentEmail || !partner) return;
-
   const nextIso = setLocalReadTimestamp(currentEmail, partner, referenceIsoDate);
   if (!supportsDbReadColumn || !isDeviceOnline()) return;
-
   try {
     const { error } = await _supabase
       .from('direct_messages')
       .update({ recipient_last_read_at: nextIso })
       .eq('sender_email', partner)
       .eq('recipient_email', currentEmail);
-
     if (error) {
       const msgText = String(error.message || '').toLowerCase();
       if (msgText.includes('recipient_last_read_at') || msgText.includes('column')) supportsDbReadColumn = false;
@@ -615,6 +561,7 @@ function ensureInboxLayout() {
   if (inputArea) enhanceDmInputRowWithSmileyAndImages(inputArea);
 
   let shell = document.getElementById('dm-inbox-shell');
+  let sidebar = document.getElementById('dm-conversations-sidebar');
   let convList = document.getElementById('dm-conversations-list');
   let threadPane = document.getElementById('dm-thread-pane');
 
@@ -624,33 +571,36 @@ function ensureInboxLayout() {
 
     shell = document.createElement('div');
     shell.id = 'dm-inbox-shell';
-    shell.style.cssText = 'display: grid; grid-template-columns: minmax(210px, 280px) minmax(0, 1fr); gap: 12px; flex: 1; min-height: 0; overflow: hidden;';
 
-    const sidebar = document.createElement('div');
+    sidebar = document.createElement('div');
     sidebar.id = 'dm-conversations-sidebar';
-    sidebar.style.cssText = 'display: flex; flex-direction: column; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; min-height: 0;';
     sidebar.innerHTML = `
-      <div style="padding: 10px 12px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-shrink: 0;">
-        <span style="font-size: 12px; font-weight: 800; color: #fff;">💬 Konversationen</span>
-        <button type="button" onclick="window.loadConversationsList(false)" aria-label="Konversationen aktualisieren" style="background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: var(--text-muted); border-radius: 8px; padding: 3px 8px; font-size: 10px; font-weight: 700; cursor: pointer;">↻</button>
+      <div class="dm-sidebar-header">
+        <div class="dm-sidebar-title-group">
+          <button type="button" id="dm-mobile-exit-btn" class="dm-mobile-only-btn dm-nav-chip-btn" aria-label="Zurück zum Feed">← Feed</button>
+          <span class="dm-sidebar-title">💬 Konversationen</span>
+        </div>
+        <div class="dm-sidebar-header-actions">
+          <button type="button" id="dm-mobile-new-chat-btn" class="dm-mobile-only-btn dm-nav-chip-btn dm-nav-chip-btn--accent" aria-label="Neue Direktnachricht schreiben">✉️ Neu</button>
+          <button type="button" class="dm-refresh-btn" onclick="window.loadConversationsList(false)" aria-label="Konversationen aktualisieren">↻</button>
+        </div>
       </div>
-      <div id="dm-conversations-list" style="flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px;">
+      <div id="dm-conversations-list" class="dm-conversations-list">
         <p style="color: var(--text-muted); font-size: 11px; text-align: center; padding: 14px;">Lade Chats...</p>
       </div>
     `;
 
     threadPane = document.createElement('div');
     threadPane.id = 'dm-thread-pane';
-    threadPane.style.cssText = 'display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden;';
 
     const activePartnerHeader = document.createElement('div');
     activePartnerHeader.id = 'dm-active-partner-header';
-    activePartnerHeader.style.cssText = 'display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; margin-bottom: 8px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border); border-radius: 12px; flex-shrink: 0;';
     activePartnerHeader.innerHTML = `
-      <div style="min-width: 0;">
-        <div style="font-size: 10px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.4px;">Konversation mit</div>
-        <div id="dm-active-partner-name" style="font-size: 14px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Kein Gesprächspartner gewählt</div>
-        <div id="dm-active-partner-email" style="font-size: 11px; color: #818cf8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">–</div>
+      <button type="button" id="dm-mobile-back-btn" class="dm-mobile-only-btn dm-nav-chip-btn" aria-label="Zurück zur Konversationsliste">← Chats</button>
+      <div class="dm-active-partner-meta">
+        <div class="dm-active-partner-kicker">Konversation mit</div>
+        <div id="dm-active-partner-name" class="dm-active-partner-name">Kein Gesprächspartner gewählt</div>
+        <div id="dm-active-partner-email" class="dm-active-partner-email">–</div>
       </div>
     `;
 
@@ -667,6 +617,70 @@ function ensureInboxLayout() {
     convList = document.getElementById('dm-conversations-list');
   }
 
+  // Falls #dm-inbox-shell schon aus index.html stammt: fehlende Mobile-Buttons & Header nachrüsten
+  if (sidebar) {
+    sidebar.classList.add('dm-conversations-sidebar');
+    const sbHeader = sidebar.firstElementChild;
+    if (sbHeader && !sbHeader.classList.contains('dm-sidebar-header')) {
+      sbHeader.classList.add('dm-sidebar-header');
+      sbHeader.removeAttribute('style');
+      sbHeader.innerHTML = `
+        <div class="dm-sidebar-title-group">
+          <button type="button" id="dm-mobile-exit-btn" class="dm-mobile-only-btn dm-nav-chip-btn" aria-label="Zurück zum Feed">← Feed</button>
+          <span class="dm-sidebar-title">💬 Konversationen</span>
+        </div>
+        <div class="dm-sidebar-header-actions">
+          <button type="button" id="dm-mobile-new-chat-btn" class="dm-mobile-only-btn dm-nav-chip-btn dm-nav-chip-btn--accent" aria-label="Neue Direktnachricht schreiben">✉️ Neu</button>
+          <button type="button" class="dm-refresh-btn" onclick="window.loadConversationsList(false)" aria-label="Konversationen aktualisieren">↻</button>
+        </div>
+      `;
+    }
+  }
+
+  if (threadPane && !document.getElementById('dm-active-partner-header')) {
+    const activePartnerHeader = document.createElement('div');
+    activePartnerHeader.id = 'dm-active-partner-header';
+    activePartnerHeader.innerHTML = `
+      <button type="button" id="dm-mobile-back-btn" class="dm-mobile-only-btn dm-nav-chip-btn" aria-label="Zurück zur Konversationsliste">← Chats</button>
+      <div class="dm-active-partner-meta">
+        <div class="dm-active-partner-kicker">Konversation mit</div>
+        <div id="dm-active-partner-name" class="dm-active-partner-name">Kein Gesprächspartner gewählt</div>
+        <div id="dm-active-partner-email" class="dm-active-partner-email">–</div>
+      </div>
+    `;
+    threadPane.insertBefore(activePartnerHeader, threadPane.firstChild);
+  }
+
+  shell.classList.add('dm-inbox-shell');
+  shell.removeAttribute('style');
+  sidebar?.removeAttribute('style');
+  threadPane?.removeAttribute('style');
+  convList?.classList.add('dm-conversations-list');
+  convList?.removeAttribute('style');
+
+  const backBtn = document.getElementById('dm-mobile-back-btn');
+  if (backBtn && backBtn.dataset.bound !== '1') {
+    backBtn.dataset.bound = '1';
+    backBtn.addEventListener('click', () => setDmMobileView('list'));
+  }
+
+  const newChatBtn = document.getElementById('dm-mobile-new-chat-btn');
+  if (newChatBtn && newChatBtn.dataset.bound !== '1') {
+    newChatBtn.dataset.bound = '1';
+    newChatBtn.addEventListener('click', () => {
+      setDmMobileView('thread');
+      requestAnimationFrame(() => recipientInput?.focus());
+    });
+  }
+
+  const exitBtn = document.getElementById('dm-mobile-exit-btn');
+  if (exitBtn && exitBtn.dataset.bound !== '1') {
+    exitBtn.dataset.bound = '1';
+    exitBtn.addEventListener('click', () => {
+      if (typeof window.switchTab === 'function') window.switchTab('reels');
+    });
+  }
+
   if (threadPane && !document.getElementById('dm-privacy-blocked-banner')) {
     const privacyBanner = document.createElement('div');
     privacyBanner.id = 'dm-privacy-blocked-banner';
@@ -676,23 +690,15 @@ function ensureInboxLayout() {
     threadPane.insertBefore(privacyBanner, chatList);
   }
 
-  const applyResponsiveColumns = () => {
-    if (!shell) return;
-    if (window.innerWidth <= 720) {
-      shell.style.gridTemplateColumns = '1fr';
-      shell.style.gridTemplateRows = 'minmax(110px, 155px) minmax(0, 1fr)';
-    } else {
-      shell.style.gridTemplateColumns = 'minmax(210px, 280px) minmax(0, 1fr)';
-      shell.style.gridTemplateRows = '1fr';
-    }
-    syncBottomBarVisibility();
-  };
+  setDmMobileView(dmMobileView);
 
   if (!shell.dataset.resizeBound) {
     shell.dataset.resizeBound = '1';
-    window.addEventListener('resize', applyResponsiveColumns);
+    window.addEventListener('resize', () => {
+      setDmMobileView(dmMobileView);
+      syncBottomBarVisibility();
+    });
   }
-  applyResponsiveColumns();
 
   return { shell, convList };
 }
@@ -700,18 +706,13 @@ function ensureInboxLayout() {
 function getStableDisplayName(email, profile = null) {
   const normalized = String(email || '').trim().toLowerCase();
   const fallback = normalized.split('@')[0] || normalized;
-
   if (profile) {
     const candidate = String(profile.full_name || profile.username || '').trim();
     if (candidate) {
-      resolvedProfileNames.set(normalized, {
-        displayName: candidate,
-        username: String(profile.username || '').replace(/^@+/, '').trim()
-      });
+      resolvedProfileNames.set(normalized, { displayName: candidate, username: String(profile.username || '').replace(/^@+/, '').trim() });
       return candidate;
     }
   }
-
   const cached = resolvedProfileNames.get(normalized);
   return cached?.displayName || fallback;
 }
@@ -719,14 +720,12 @@ function getStableDisplayName(email, profile = null) {
 function getStableHeaderLabel(email, profile = null) {
   const normalized = String(email || '').trim().toLowerCase();
   const fallback = normalized.split('@')[0] || normalized;
-
   if (profile) {
     const displayName = String(profile.full_name || profile.username || fallback).trim();
     const rawHandle = String(profile.username || '').replace(/^@+/, '').trim();
     resolvedProfileNames.set(normalized, { displayName, username: rawHandle });
     return rawHandle ? `${displayName} (@${rawHandle})` : displayName;
   }
-
   const cached = resolvedProfileNames.get(normalized);
   if (cached?.displayName) return cached.username ? `${cached.displayName} (@${cached.username})` : cached.displayName;
   return fallback;
@@ -737,7 +736,6 @@ async function fetchProfilesMap(emails) {
   if (!isDeviceOnline()) return map;
   const uniqueEmails = [...new Set((emails || []).map((e) => String(e || '').trim().toLowerCase()).filter(Boolean))];
   if (uniqueEmails.length === 0) return map;
-
   try {
     const { data, error } = await _supabase.from('users').select('email, full_name, username, avatar_url').in('email', uniqueEmails);
     if (!error && Array.isArray(data)) {
@@ -746,12 +744,7 @@ async function fetchProfilesMap(emails) {
           const key = String(u.email).toLowerCase();
           map.set(key, u);
           const candidate = String(u.full_name || u.username || '').trim();
-          if (candidate) {
-            resolvedProfileNames.set(key, {
-              displayName: candidate,
-              username: String(u.username || '').replace(/^@+/, '').trim()
-            });
-          }
+          if (candidate) resolvedProfileNames.set(key, { displayName: candidate, username: String(u.username || '').replace(/^@+/, '').trim() });
         }
       });
     }
@@ -789,7 +782,6 @@ async function updateActivePartnerHeader(partnerEmail) {
 function updateInboxTabBadge(totalUnread) {
   const inboxBtn = document.getElementById('btn-tab-inbox');
   if (!inboxBtn) return;
-
   let badge = document.getElementById('dm-inbox-tab-badge');
   if (totalUnread > 0) {
     if (!badge) {
@@ -821,50 +813,32 @@ function renderConversationsView(convList, currentEmail, messages, selectedPartn
   (messages || []).forEach((rawMsg) => {
     const msg = decodeDmRow(rawMsg);
     if (!msg) return;
-
     const sender = String(msg.sender_email || '').trim().toLowerCase();
     const recipient = String(msg.recipient_email || '').trim().toLowerCase();
     if (!sender || !recipient) return;
-
     const partnerEmail = sender === currentEmail ? recipient : sender;
     if (!partnerEmail || partnerEmail === currentEmail) return;
-
     const summaryText = msg.cleanText || (msg.attachments?.length ? `📷 ${msg.attachments.length} Bild(er)` : '');
-
     if (!conversationsMap.has(partnerEmail)) {
-      conversationsMap.set(partnerEmail, {
-        partnerEmail,
-        lastMessage: summaryText,
-        lastTime: msg.created_at || '',
-        lastSender: sender,
-        unreadCount: 0
-      });
+      conversationsMap.set(partnerEmail, { partnerEmail, lastMessage: summaryText, lastTime: msg.created_at || '', lastSender: sender, unreadCount: 0 });
     }
-
     const convEntry = conversationsMap.get(partnerEmail);
     const isIncoming = sender === partnerEmail && recipient === currentEmail;
-    const isCurrentlyOpen = isInboxVisible && selectedPartner === partnerEmail;
-
+    const isCurrentlyOpen = isInboxVisible && selectedPartner === partnerEmail && (!isMobileViewport() || dmMobileView === 'thread');
     if (isIncoming && !isCurrentlyOpen && parseTimestamp(msg.created_at) > parseTimestamp(readMap[partnerEmail])) {
       convEntry.unreadCount += 1;
     }
   });
 
   if (selectedPartner && selectedPartner !== currentEmail && !conversationsMap.has(selectedPartner)) {
-    conversationsMap.set(selectedPartner, {
-      partnerEmail: selectedPartner,
-      lastMessage: 'Neue Konversation starten',
-      lastTime: '',
-      lastSender: '',
-      unreadCount: 0
-    });
+    conversationsMap.set(selectedPartner, { partnerEmail: selectedPartner, lastMessage: 'Neue Konversation starten', lastTime: '', lastSender: '', unreadCount: 0 });
   }
 
   const conversations = [...conversationsMap.values()];
   updateInboxTabBadge(conversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0));
 
   if (conversations.length === 0) {
-    convList.innerHTML = '<p style="color: var(--text-muted); font-size: 11px; text-align: center; padding: 14px;">Noch keine Konversationen vorhanden. Trage rechts eine E-Mail ein, um zu starten.</p>';
+    convList.innerHTML = '<p style="color: var(--text-muted); font-size: 11px; text-align: center; padding: 14px;">Noch keine Konversationen vorhanden. Starte einen neuen Chat über eine E-Mail.</p>';
     return conversations;
   }
 
@@ -880,33 +854,27 @@ function renderConversationsView(convList, currentEmail, messages, selectedPartn
 
     const itemBtn = document.createElement('button');
     itemBtn.type = 'button';
+    itemBtn.className = `dm-conv-item${isSelected ? ' is-selected' : ''}${hasUnread ? ' has-unread' : ''}`;
     itemBtn.dataset.partnerEmail = conv.partnerEmail;
     itemBtn.setAttribute('aria-pressed', String(isSelected));
-    itemBtn.style.cssText = [
-      'width: 100%; text-align: left; padding: 9px 10px; border-radius: 10px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; transition: background 0.15s ease, border-color 0.15s ease;',
-      isSelected
-        ? 'background: rgba(99, 102, 241, 0.22); border: 1px solid rgba(129, 140, 248, 0.65); color: #fff;'
-        : hasUnread
-          ? 'background: rgba(236, 72, 153, 0.10); border: 1px solid rgba(236, 72, 153, 0.45); color: var(--text);'
-          : 'background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border); color: var(--text);'
-    ].join('');
 
     itemBtn.innerHTML = `
-      <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
-        <span class="conv-display-name" style="font-size: 12px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(displayName)}</span>
-        <div style="display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;">
-          ${hasUnread ? `<span aria-label="${escapeHtml(unreadLabel)} ungelesene Nachrichten" style="display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #ec4899; color: #fff; font-size: 10px; font-weight: 900; line-height: 1;">${escapeHtml(unreadLabel)}</span>` : ''}
-          <span style="font-size: 9px; color: ${hasUnread ? '#f472b6' : 'var(--text-muted)'}; font-weight: ${hasUnread ? '700' : '400'};">${escapeHtml(timeLabel)}</span>
+      <div class="dm-conv-item-top">
+        <span class="conv-display-name dm-conv-item-name">${escapeHtml(displayName)}</span>
+        <div class="dm-conv-item-badges">
+          ${hasUnread ? `<span class="dm-conv-unread-pill" aria-label="${escapeHtml(unreadLabel)} ungelesene Nachrichten">${escapeHtml(unreadLabel)}</span>` : ''}
+          <span class="dm-conv-time">${escapeHtml(timeLabel)}</span>
         </div>
       </div>
-      <div style="font-size: 10px; color: #818cf8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(conv.partnerEmail)}</div>
-      <div style="font-size: 11px; color: ${hasUnread ? '#f8fafc' : 'var(--text-muted)'}; font-weight: ${hasUnread ? '700' : '400'}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(previewText)}</div>
+      <div class="dm-conv-email">${escapeHtml(conv.partnerEmail)}</div>
+      <div class="dm-conv-preview">${escapeHtml(previewText)}</div>
     `;
 
     itemBtn.addEventListener('click', async () => {
       activeRecipientEmail = conv.partnerEmail;
       const recipientInput = document.getElementById('dm-recipient');
       if (recipientInput) recipientInput.value = conv.partnerEmail;
+      setDmMobileView('thread');
       setLocalReadTimestamp(currentEmail, conv.partnerEmail, conv.lastTime);
       await updateActivePartnerHeader(conv.partnerEmail);
       await loadConversationsList(true);
@@ -920,9 +888,6 @@ function renderConversationsView(convList, currentEmail, messages, selectedPartn
   return conversations;
 }
 
-/**
- * Lädt alle Konversationen des aktuellen Nutzers inklusive Ungelesen-Zähler & Offline-Fallback
- */
 export async function loadConversationsList(silent = false) {
   if (isLoadingConversations) return;
   const layout = ensureInboxLayout();
@@ -961,11 +926,12 @@ export async function loadConversationsList(silent = false) {
       .limit(300);
 
     if (error) throw error;
-
     renderOfflineBanner(false);
     writeCachedDmMessages(currentEmail, messages || []);
 
-    if (isInboxVisible && selectedPartner) setLocalReadTimestamp(currentEmail, selectedPartner);
+    if (isInboxVisible && selectedPartner && (!isMobileViewport() || dmMobileView === 'thread')) {
+      setLocalReadTimestamp(currentEmail, selectedPartner);
+    }
 
     const conversations = renderConversationsView(convList, currentEmail, messages || [], selectedPartner, isInboxVisible);
 
@@ -983,14 +949,11 @@ export async function loadConversationsList(silent = false) {
     if (offline) {
       renderOfflineBanner(true);
       const cached = readCachedDmMessages(currentEmail);
-      if (cached.length > 0) {
-        renderConversationsView(convList, currentEmail, cached, selectedPartner, isInboxVisible);
-        return;
-      }
+      if (cached.length > 0) { renderConversationsView(convList, currentEmail, cached, selectedPartner, isInboxVisible); return; }
     }
     if (!hasExistingItems) {
       convList.innerHTML = `
-        <div style="color: #ef4444; font-size: 11px; text-align: center; padding: 14px;">
+        <div style="color: var(--danger); font-size: 11px; text-align: center; padding: 14px;">
           <div>${offline ? '📡 Offline – Konversationen konnten nicht geladen werden.' : 'Konversationen konnten nicht geladen werden.'}</div>
           <button type="button" onclick="window.loadConversationsList(false)" class="btn btn-secondary btn-sm" style="margin-top: 8px;">Erneut versuchen 🔄</button>
         </div>
@@ -1005,12 +968,10 @@ function ensureDmRealtimeSubscription() {
   const currentEmail = String(state.currentUserEmail || '').trim().toLowerCase();
   if (!currentEmail || !isDeviceOnline()) return;
   if (dmRealtimeChannel && dmRealtimeEmail === currentEmail) return;
-
   if (dmRealtimeChannel && typeof _supabase.removeChannel === 'function') {
     _supabase.removeChannel(dmRealtimeChannel);
     dmRealtimeChannel = null;
   }
-
   dmRealtimeEmail = currentEmail;
 
   try {
@@ -1032,7 +993,7 @@ function ensureDmRealtimeSubscription() {
 
         const isInboxVisible = isTabCurrentlyOpen('tab-inbox');
         const currentTarget = String(document.getElementById('dm-recipient')?.value || activeRecipientEmail || '').trim().toLowerCase();
-        const isOpenWithPartner = Boolean(isInboxVisible && currentTarget && (sender === currentTarget || recipient === currentTarget));
+        const isOpenWithPartner = Boolean(isInboxVisible && currentTarget && (sender === currentTarget || recipient === currentTarget) && (!isMobileViewport() || dmMobileView === 'thread'));
 
         if (isOpenWithPartner && partner && sender === partner) setLocalReadTimestamp(currentEmail, partner, row.created_at);
 
@@ -1044,32 +1005,19 @@ function ensureDmRealtimeSubscription() {
   } catch (_err) {}
 }
 
-/**
- * Öffnet das Postfach für eine bestimmte Empfänger-E-Mail (inkl. Punkt-50-Kontaktprüfung)
- */
 export async function openDirectMessageWith(recipientEmail) {
-  if (!state.currentUserEmail) {
-    alert('Bitte logge dich ein, um Direktnachrichten zu schreiben.');
-    return;
-  }
-
+  if (!state.currentUserEmail) { alert('Bitte logge dich ein, um Direktnachrichten zu schreiben.'); return; }
   const normalizedRecipient = String(recipientEmail || '').trim().toLowerCase();
   const normalizedCurrent = String(state.currentUserEmail || '').trim().toLowerCase();
-
-  if (normalizedRecipient === normalizedCurrent) {
-    alert('Du kannst dir nicht selbst Nachrichten schreiben.');
-    return;
-  }
+  if (normalizedRecipient === normalizedCurrent) { alert('Du kannst dir nicht selbst Nachrichten schreiben.'); return; }
 
   if (isDeviceOnline()) {
     const perm = await checkDirectContactPermission(normalizedCurrent, normalizedRecipient);
-    if (!perm.allowed) {
-      alert(perm.reason || getPrivacyLabel('privacyDmBlockedAlert'));
-      return;
-    }
+    if (!perm.allowed) { alert(perm.reason || getPrivacyLabel('privacyDmBlockedAlert')); return; }
   }
 
   activeRecipientEmail = normalizedRecipient;
+  setDmMobileView('thread');
   ensureInboxLayout();
 
   if (typeof window.switchTab === 'function') window.switchTab('inbox');
@@ -1087,24 +1035,20 @@ export async function openDirectMessageWith(recipientEmail) {
 
 function renderDmMessageAttachments(bubble, attachments) {
   if (!Array.isArray(attachments) || attachments.length === 0) return;
-
   const gallery = document.createElement('div');
   const cols = attachments.length === 1 ? 1 : 2;
   gallery.style.cssText = `display: grid; grid-template-columns: repeat(${cols}, minmax(0, 1fr)); gap: 6px; margin-top: 8px;`;
-
   attachments.slice(0, MAX_IMAGES_PER_MESSAGE).forEach((att) => {
     const safeUrl = sanitizeImageUrl(att.url);
     if (!safeUrl) return;
-
     const img = document.createElement('img');
     img.src = safeUrl;
     img.alt = att.name || 'DM-Bild';
     img.loading = 'lazy';
-    img.style.cssText = 'width: 100%; max-height: 180px; object-fit: cover; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.18); cursor: pointer; background: rgba(0, 0, 0, 0.25);';
+    img.className = 'chat-bubble-image';
     img.addEventListener('click', () => openDmImageLightbox(safeUrl));
     gallery.appendChild(img);
   });
-
   if (gallery.children.length > 0) bubble.appendChild(gallery);
 }
 
@@ -1145,21 +1089,21 @@ function renderMessagesThread(chatList, messages, currentEmail, recipientEmail, 
 
     const isMe = String(msg.sender_email || '').toLowerCase() === currentEmail;
     const wrapper = document.createElement('div');
-    wrapper.style.cssText = `display: flex; flex-direction: column; align-items: ${isMe ? 'flex-end' : 'flex-start'}; margin-bottom: 10px; max-width: 82%; align-self: ${isMe ? 'flex-end' : 'flex-start'};`;
+    wrapper.className = `chat-bubble-row ${isMe ? 'is-me' : 'is-other'}`;
 
     const bubble = document.createElement('div');
-    bubble.style.cssText = `width: 100%; padding: 16px 20px; border-radius: 20px; font-size: 14px; line-height: 1.55; word-break: break-word; background: ${isMe ? 'var(--primary)' : 'var(--card)'}; color: #fff; border: 1px solid ${isMe ? 'transparent' : 'var(--border)'}; box-shadow: 0 4px 14px rgba(0,0,0,0.28);`;
+    bubble.className = `chat-bubble ${isMe ? 'chat-bubble--me' : 'chat-bubble--other'}`;
 
     const timeStr = formatMessageTime(msg.created_at);
     const textBlock = msg.cleanText ? `<div>${escapeHtml(msg.cleanText)}</div>` : '';
-    bubble.innerHTML = `${textBlock}<div style="font-size: 10px; opacity: 0.75; text-align: right; margin-top: 8px;">${escapeHtml(timeStr)}</div>`;
+    bubble.innerHTML = `${textBlock}<div class="chat-bubble-time">${escapeHtml(timeStr)}</div>`;
     renderDmMessageAttachments(bubble, msg.attachments);
     wrapper.appendChild(bubble);
 
     if (isMe) {
       const readIso = resolveMessageReadAt(msg, currentEmail);
       const statusRow = document.createElement('div');
-      statusRow.style.cssText = `font-size: 10px; margin-top: 4px; padding-right: 4px; font-weight: 700; color: ${readIso ? '#34d399' : 'var(--text-muted)'};`;
+      statusRow.className = `dm-read-receipt ${readIso ? 'is-read' : ''}`;
       statusRow.textContent = readIso ? `✓✓ Gelesen · ${formatReadDateTime(readIso)}` : '✓ Ungelesen';
       wrapper.appendChild(statusRow);
     }
@@ -1170,9 +1114,6 @@ function renderMessagesThread(chatList, messages, currentEmail, recipientEmail, 
   chatList.scrollTop = chatList.scrollHeight;
 }
 
-/**
- * Lädt die Direktnachrichten zwischen dem aktuellen Nutzer und dem Empfänger
- */
 export async function loadDirectMessages(silent = false) {
   if (isLoadingMessages) return;
   ensureInboxLayout();
@@ -1211,7 +1152,7 @@ export async function loadDirectMessages(silent = false) {
     return;
   }
 
-  setLocalReadTimestamp(currentEmail, recipientEmail);
+  if (!isMobileViewport() || dmMobileView === 'thread') setLocalReadTimestamp(currentEmail, recipientEmail);
 
   const hasExistingMessages = chatList.querySelectorAll('div').length > 0 && !chatList.textContent.includes('Lade Nachrichten...');
   if (!silent && !hasExistingMessages) {
@@ -1227,12 +1168,11 @@ export async function loadDirectMessages(silent = false) {
       .order('created_at', { ascending: true });
 
     if (error) throw error;
-
     renderOfflineBanner(false);
     renderMessagesThread(chatList, messages || [], currentEmail, recipientEmail, false);
 
     const latestMsgTime = (messages && messages.length > 0) ? messages[messages.length - 1]?.created_at : null;
-    markConversationAsRead(recipientEmail, latestMsgTime);
+    if (!isMobileViewport() || dmMobileView === 'thread') markConversationAsRead(recipientEmail, latestMsgTime);
     loadConversationsList(true);
   } catch (err) {
     console.error('Fehler beim Laden der DMs:', err);
@@ -1246,14 +1186,11 @@ export async function loadDirectMessages(silent = false) {
           return (s === currentEmail && r === recipientEmail) || (s === recipientEmail && r === currentEmail);
         })
         .sort((a, b) => parseTimestamp(a.created_at) - parseTimestamp(b.created_at));
-      if (cachedThread.length > 0) {
-        renderMessagesThread(chatList, cachedThread, currentEmail, recipientEmail, true);
-        return;
-      }
+      if (cachedThread.length > 0) { renderMessagesThread(chatList, cachedThread, currentEmail, recipientEmail, true); return; }
     }
     if (!hasExistingMessages) {
       chatList.innerHTML = `
-        <div style="color: #ef4444; font-size: 12px; text-align:center; padding: 20px;">
+        <div style="color: var(--danger); font-size: 12px; text-align:center; padding: 20px;">
           <div>${offline ? '📡 Offline – Nachrichten konnten nicht geladen werden.' : 'Fehler beim Laden der Nachrichten.'}</div>
           <button type="button" onclick="window.loadDirectMessages(false)" class="btn btn-secondary btn-sm" style="margin-top: 8px;">Erneut versuchen 🔄</button>
         </div>
@@ -1276,12 +1213,8 @@ async function insertDirectMessageWithRetry(payloadRow) {
   }
 }
 
-/**
- * Sendet eine Direktnachricht an den Empfänger (inkl. Punkt-50-Datenschutzprüfung, Moderations-Check, bis zu 5 Bildern, Offline-Schutz & Retry)
- */
 export async function sendDirectMessage() {
   if (isSendingDm) return;
-
   const recipientInput = document.getElementById('dm-recipient');
   const input = document.getElementById('dm-input');
   if (!recipientInput || !input) return;
@@ -1293,13 +1226,11 @@ export async function sendDirectMessage() {
 
   if (!recipientEmail) { alert('Bitte gib zuerst eine Empfänger-E-Mail ein.'); return; }
   if (!text && !hasImages) return;
-
   if (!isDeviceOnline()) {
     renderOfflineBanner(true);
     alert('Keine Internetverbindung. Deine Direktnachricht konnte im Offline-Modus nicht gesendet werden.');
     return;
   }
-
   if (text && !validateInputOrAlert(text)) return;
   if (!currentEmail) { alert('Du musst eingeloggt sein.'); return; }
 
@@ -1325,14 +1256,8 @@ export async function sendDirectMessage() {
     };
 
     let inserted = false;
-
     if (supportsAttachmentsColumn) {
-      const withAttachmentsPayload = {
-        ...basePayload,
-        message_text: text || (uploadedAttachments.length > 0 ? '📷 Bildanhang' : ''),
-        attachments: uploadedAttachments
-      };
-
+      const withAttachmentsPayload = { ...basePayload, message_text: text || (uploadedAttachments.length > 0 ? '📷 Bildanhang' : ''), attachments: uploadedAttachments };
       try {
         let attempt = 0;
         while (attempt < 2) {
@@ -1352,7 +1277,6 @@ export async function sendDirectMessage() {
     }
 
     if (!inserted) await insertDirectMessageWithRetry(basePayload);
-
     setLocalReadTimestamp(currentEmail, recipientEmail, nowIso);
 
     try {
@@ -1361,6 +1285,7 @@ export async function sendDirectMessage() {
     } catch (_notifErr) {}
 
     activeRecipientEmail = recipientEmail;
+    setDmMobileView('thread');
     input.value = '';
     clearPendingDmImages();
     await updateActivePartnerHeader(recipientEmail);
@@ -1400,6 +1325,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const inboxBtn = document.getElementById('btn-tab-inbox');
   if (inboxBtn) {
     inboxBtn.addEventListener('click', () => {
+      if (isMobileViewport() && !activeRecipientEmail && !recipientInput?.value.trim()) setDmMobileView('list');
       setTimeout(() => {
         ensureInboxLayout();
         loadConversationsList(true);

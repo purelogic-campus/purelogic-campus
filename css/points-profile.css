@@ -1,0 +1,371 @@
+/* css/points-profile.css - Design-Punkt 8: Punkte-Hub (#tab-points), Profil (#tab-profile) & einheitliche Cyber-Glass-Modals (4 Themes) */
+
+/* 1. Hintergrund-Aura für Punkte-Hub & Profil */
+#tab-points,
+#tab-profile {
+  background: radial-gradient(circle at 18% 16%, var(--cyber-glow-primary) 0%, transparent 48%),
+    radial-gradient(circle at 84% 82%, var(--cyber-glow-accent) 0%, transparent 46%), var(--bg);
+}
+
+/* 2. Einheitliche Topbar & Zentrierung auf Desktop */
+#tab-points .points-hub-shell,
+#tab-profile .page-topbar,
+#tab-profile .profile-header-card,
+#tab-profile .story-highlights-section,
+#tab-profile #profile-feed-search-box,
+#tab-profile #profile-privacy-settings-box,
+#tab-profile #profile-activity-feed,
+#tab-profile .container-box {
+  width: 100%;
+  max-width: 720px !important;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+#tab-points .page-topbar,
+#tab-profile .page-topbar {
+  background: var(--header-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1.5px solid var(--cyber-border-neon);
+  border-radius: 18px;
+  box-shadow: var(--shadow-card), 0 0 22px var(--cyber-glow-primary);
+}
+
+body.theme-light #tab-points .page-topbar,
+body.theme-light #tab-profile .page-topbar {
+  background: rgba(255, 255, 255, 0.92);
+}
+
+#tab-points .page-topbar-title,
+#tab-profile .page-topbar-title {
+  background: var(--gradient-main);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+#tab-points .page-topbar-actions .btn-secondary,
+#tab-profile .page-topbar-actions .btn-secondary {
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  border-color: var(--cyber-border-neon);
+  font-weight: 800;
+}
+
+#tab-points .page-topbar-actions .btn-secondary:hover,
+#tab-profile .page-topbar-actions .btn-secondary:hover {
+  background: var(--card-hover);
+  box-shadow: 0 0 12px var(--cyber-glow-primary);
+}
+
+/* 3. Punkte-Hub (#tab-points): Cyber-Stats & Neon-Kacheln */
+#tab-points .points-hub-stat-card {
+  position: relative;
+  overflow: hidden;
+  background: var(--header-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1.5px solid var(--cyber-border-neon);
+  border-radius: 18px;
+  box-shadow: var(--shadow-card), 0 0 18px var(--cyber-glow-primary);
+}
+
+#tab-points .points-hub-stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--gradient-main);
+}
+
+body.theme-light #tab-points .points-hub-stat-card {
+  background: rgba(255, 255, 255, 0.94);
+}
+
+#tab-points .points-hub-stat-value {
+  font-size: 26px;
+  background: var(--gradient-main);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 10px var(--cyber-glow-primary));
+}
+
+#tab-points .points-hub-section {
+  background: var(--header-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1.5px solid var(--cyber-border-neon);
+  border-radius: 18px;
+  box-shadow: var(--shadow-card), 0 0 20px rgba(124, 58, 237, 0.14);
+}
+
+body.theme-light #tab-points .points-hub-section {
+  background: rgba(255, 255, 255, 0.92);
+}
+
+#tab-points .points-hub-tile {
+  position: relative;
+  background: var(--card);
+  border: 1px solid var(--cyber-border-neon);
+  border-radius: 14px;
+  padding: 13px 15px;
+  box-shadow: inset 3px 0 0 var(--primary), 0 4px 14px rgba(0, 0, 0, 0.18);
+  transition: transform 0.16s ease, border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+#tab-points .points-hub-tile:hover {
+  background: var(--card-hover);
+  border-color: var(--cyber-cyan);
+  box-shadow: inset 3px 0 0 var(--cyber-cyan), 0 8px 22px var(--cyber-glow-primary), 0 0 14px var(--cyber-glow-accent);
+  transform: translateY(-2px);
+}
+
+#tab-points .points-hub-tile-accent {
+  background: linear-gradient(135deg, rgba(236, 72, 153, 0.18), rgba(124, 58, 237, 0.16));
+  border-color: rgba(244, 114, 182, 0.55);
+  box-shadow: inset 3px 0 0 var(--accent), 0 4px 16px var(--cyber-glow-accent);
+}
+
+#tab-points .points-hub-tile-install {
+  background: linear-gradient(135deg, rgba(34, 211, 238, 0.14), rgba(99, 102, 241, 0.18));
+  border-color: rgba(34, 211, 238, 0.5);
+  box-shadow: inset 3px 0 0 var(--cyber-cyan), 0 4px 16px var(--cyber-glow-primary);
+}
+
+body.theme-light #tab-points .points-hub-tile {
+  background: #ffffff;
+  box-shadow: inset 3px 0 0 var(--primary), 0 4px 14px rgba(15, 23, 42, 0.06);
+}
+
+body.theme-light #tab-points .points-hub-tile:hover {
+  background: #f8fafc;
+}
+
+#tab-points .points-hub-earn-list li {
+  background: var(--card);
+  border-color: var(--cyber-border-neon);
+  border-radius: 12px;
+  padding: 10px 12px;
+  transition: border-color 0.16s ease, transform 0.14s ease;
+}
+
+#tab-points .points-hub-earn-list li:hover {
+  border-color: var(--cyber-cyan);
+  transform: translateX(2px);
+}
+
+#tab-points .points-hub-earn-list strong {
+  color: var(--cyber-cyan);
+}
+
+body.theme-light #tab-points .points-hub-earn-list strong {
+  color: var(--success);
+}
+
+/* 4. Profil (#tab-profile): Cyber-Gradient Profil-Header-Card & Glass-Sektionen */
+#tab-profile .container-box {
+  background: var(--header-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1.5px solid var(--cyber-border-neon);
+  border-radius: 18px;
+  box-shadow: var(--shadow-card), 0 0 18px rgba(124, 58, 237, 0.14);
+}
+
+body.theme-light #tab-profile .container-box {
+  background: rgba(255, 255, 255, 0.92);
+}
+
+#tab-profile .profile-header-card {
+  position: relative;
+  overflow: hidden;
+  padding-top: 18px;
+  background: linear-gradient(155deg, rgba(124, 58, 237, 0.18), rgba(236, 72, 153, 0.08) 55%, var(--header-bg));
+  border: 1.5px solid var(--cyber-border-neon);
+  box-shadow: var(--shadow-card), 0 0 26px var(--cyber-glow-primary), 0 0 16px var(--cyber-glow-accent);
+}
+
+#tab-profile .profile-header-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: var(--gradient-main);
+}
+
+body.theme-light #tab-profile .profile-header-card {
+  background: linear-gradient(155deg, rgba(79, 70, 229, 0.09), rgba(219, 39, 119, 0.06) 55%, rgba(255, 255, 255, 0.96));
+}
+
+#tab-profile .profile-avatar-lg {
+  width: 70px;
+  height: 70px;
+  border: 2.5px solid var(--cyber-cyan);
+  box-shadow: 0 0 18px var(--cyber-glow-primary), 0 0 10px rgba(34, 211, 238, 0.35);
+}
+
+#tab-profile #profile-rank-badge {
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.28), rgba(236, 72, 153, 0.2)) !important;
+  border-color: var(--cyber-border-neon) !important;
+  box-shadow: 0 0 12px var(--cyber-glow-primary);
+}
+
+#tab-profile #profile-header-stats-btn,
+#tab-profile #profile-header-qr-btn {
+  border-radius: 999px;
+  border-color: var(--cyber-border-neon);
+  background: var(--card);
+}
+
+#tab-profile #profile-header-stats-btn:hover,
+#tab-profile #profile-header-qr-btn:hover {
+  background: var(--card-hover);
+  border-color: var(--cyber-cyan);
+  box-shadow: 0 0 12px var(--cyber-glow-primary);
+}
+
+#tab-profile #profile-push-controls button {
+  background: var(--card) !important;
+  border: 1px solid var(--cyber-border-neon) !important;
+  color: var(--text) !important;
+}
+
+#tab-profile .profile-grid > * {
+  border-radius: 12px;
+  border: 1px solid var(--cyber-border-neon);
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+}
+
+/* 5. Einheitliche Cyber-Glass-Modals über alle 4 Themes (Live-Fullscreen bleibt Kinobühne) */
+#register-modal,
+#more-points-modal,
+#prof-guide-modal,
+#quiz-modal,
+#active-spots-modal,
+#crush-modal,
+#media-upload-modal,
+#public-profile-modal,
+#impressum-modal,
+#agb-modal,
+#report-modal,
+#content-report-modal,
+.modal-backdrop,
+.qr-modal-overlay,
+.jobs-modal-overlay,
+.mensa-modal-overlay,
+.creator-stats-modal-overlay,
+.moddb-modal-overlay,
+.study-buddy-overlay,
+.gdpr-modal-overlay,
+.story-highlight-builder-backdrop {
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+}
+
+body.theme-light #register-modal,
+body.theme-light #more-points-modal,
+body.theme-light #prof-guide-modal,
+body.theme-light #quiz-modal,
+body.theme-light #active-spots-modal,
+body.theme-light #crush-modal,
+body.theme-light #media-upload-modal,
+body.theme-light #public-profile-modal,
+body.theme-light #impressum-modal,
+body.theme-light #agb-modal,
+body.theme-light #report-modal,
+body.theme-light #content-report-modal {
+  background: rgba(15, 23, 42, 0.56) !important;
+}
+
+#register-modal > .container-box,
+#more-points-modal > .container-box,
+#prof-guide-modal > .container-box,
+#quiz-modal > .container-box,
+#active-spots-modal > .container-box,
+#crush-modal > .container-box,
+#media-upload-modal > .container-box,
+#public-profile-modal > .container-box,
+#impressum-modal > .container-box,
+#agb-modal > .container-box,
+#report-modal > .container-box,
+#content-report-modal > .container-box,
+.modal-panel,
+.qr-card-modal-shell,
+.jobs-modal-shell,
+.mensa-modal-shell,
+.creator-stats-modal-shell,
+.moddb-modal-shell,
+.study-buddy-shell,
+.gdpr-modal-shell,
+.story-highlight-builder-panel {
+  background: var(--header-bg) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1.5px solid var(--cyber-border-neon) !important;
+  border-radius: 20px !important;
+  box-shadow: var(--shadow-auth), 0 0 28px var(--cyber-glow-primary), 0 0 14px var(--cyber-glow-accent) !important;
+  color: var(--text);
+}
+
+body.theme-light #register-modal > .container-box,
+body.theme-light #more-points-modal > .container-box,
+body.theme-light #prof-guide-modal > .container-box,
+body.theme-light #quiz-modal > .container-box,
+body.theme-light #active-spots-modal > .container-box,
+body.theme-light #crush-modal > .container-box,
+body.theme-light #media-upload-modal > .container-box,
+body.theme-light #public-profile-modal > .container-box,
+body.theme-light #impressum-modal > .container-box,
+body.theme-light #agb-modal > .container-box,
+body.theme-light #report-modal > .container-box,
+body.theme-light #content-report-modal > .container-box,
+body.theme-light .modal-panel,
+body.theme-light .qr-card-modal-shell,
+body.theme-light .jobs-modal-shell,
+body.theme-light .mensa-modal-shell,
+body.theme-light .creator-stats-modal-shell,
+body.theme-light .moddb-modal-shell,
+body.theme-light .study-buddy-shell,
+body.theme-light .gdpr-modal-shell,
+body.theme-light .story-highlight-builder-panel {
+  background: rgba(255, 255, 255, 0.95) !important;
+}
+
+#more-points-modal button[onclick*="closeMorePointsModal"] {
+  transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+#more-points-modal button[onclick*="closeMorePointsModal"]:hover {
+  transform: translateY(-1px);
+  border-color: var(--cyber-border-neon) !important;
+  box-shadow: 0 4px 14px var(--cyber-glow-primary);
+}
+
+.qr-modal-close-btn,
+.jobs-close-btn,
+.mensa-close-btn,
+.creator-stats-close-btn,
+.moddb-close-btn,
+.study-buddy-close-btn,
+.gdpr-close-btn,
+.story-highlight-close-btn {
+  border-color: var(--cyber-border-neon);
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+}
+
+.qr-modal-close-btn:hover,
+.jobs-close-btn:hover,
+.mensa-close-btn:hover,
+.creator-stats-close-btn:hover,
+.moddb-close-btn:hover,
+.study-buddy-close-btn:hover,
+.gdpr-close-btn:hover,
+.story-highlight-close-btn:hover {
+  border-color: var(--cyber-cyan);
+  transform: scale(1.06);
+}
