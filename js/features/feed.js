@@ -1,4 +1,4 @@
-// js/features/feed.js - Campus-Feed & Medien Modul (inkl. Engagement-Scoring, Hashtag-Suche, Offline-Fallback, A11y & Punkt 35/36/38/43/45/47/49/51/65)
+// js/features/feed.js - Campus-Feed & Medien Modul (inkl. Batch-Queries Punkt 67, Engagement-Scoring, Hashtag-Suche, Offline-Fallback, A11y & Punkt 35/36/38/43/45/47/49/51/65)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
@@ -477,24 +477,25 @@ window.openLikesModal = async function(postId) {
       }
     }
 
-    const likedByList = postData?.liked_by || [];
+    const likedByList = Array.isArray(postData?.liked_by) ? postData.liked_by.filter(Boolean) : [];
     if (likedByList.length === 0) {
       content.innerHTML = '<p style="color: var(--text-muted); font-size: 12px;">Noch keine Likes für diesen Beitrag.</p>';
       return;
     }
 
-    await prefetchStaffBadges(likedByList);
+    const [usersMap] = await Promise.all([
+      fetchUsersMapByEmails(likedByList),
+      prefetchStaffBadges(likedByList)
+    ]);
+
     content.innerHTML = '<div style="display: flex; flex-direction: column; gap: 8px;"></div>';
     const listContainer = content.firstElementChild;
 
     for (const email of likedByList) {
-      let name = email.split('@')[0];
-      let avatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
-      const { data: userData } = await _supabase.from('users').select('full_name, avatar_url').eq('email', email).single();
-      if (userData) {
-        if (userData.full_name) name = userData.full_name;
-        if (userData.avatar_url) avatar = userData.avatar_url;
-      }
+      const normalizedEmail = String(email).trim().toLowerCase();
+      const userData = usersMap.get(normalizedEmail);
+      const name = userData?.full_name || String(email).split('@')[0];
+      const avatar = userData?.avatar_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
 
       const safeName = escapeHtmlText(name);
       const staffBadge = renderStaffBadgeHtml(email, { compact: true, clickable: false });
@@ -553,17 +554,18 @@ async function loadCommentsForPost(postId) {
       return;
     }
 
-    await prefetchStaffBadges(comments.map(c => c.author_email));
+    const commentAuthors = comments.map((c) => c.author_email).filter(Boolean);
+    const [usersMap] = await Promise.all([
+      fetchUsersMapByEmails(commentAuthors),
+      prefetchStaffBadges(commentAuthors)
+    ]);
     listContainer.innerHTML = '';
 
     for (const c of comments) {
-      let authorName = c.author_email.split('@')[0];
-      let authorAvatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
-      const { data: userData } = await _supabase.from('users').select('full_name, avatar_url').eq('email', c.author_email).single();
-      if (userData) {
-        if (userData.full_name) authorName = userData.full_name;
-        if (userData.avatar_url) authorAvatar = userData.avatar_url;
-      }
+      const normalizedAuthor = String(c.author_email || '').trim().toLowerCase();
+      const userData = usersMap.get(normalizedAuthor);
+      const authorName = userData?.full_name || String(c.author_email || '').split('@')[0];
+      const authorAvatar = userData?.avatar_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
 
       const staffBadge = renderStaffBadgeHtml(c.author_email, { compact: true, clickable: true });
       const commentItem = document.createElement('div');
@@ -699,16 +701,32 @@ function createInfoModal() {
   return modalDiv;
 }
 
-async function calculateEngagementScore(post) {
+async function fetchCommentCountsByPostIds(postIds = []) {
+  const countsMap = new Map();
+  const cleanIds = Array.from(new Set(postIds.map((id) => String(id || '').trim()).filter(Boolean)));
+  if (cleanIds.length === 0 || !isDeviceOnline()) return countsMap;
+
+  try {
+    const { data, error } = await _supabase
+      .from('comments')
+      .select('post_id')
+      .in('post_id', cleanIds);
+
+    if (!error && Array.isArray(data)) {
+      data.forEach((row) => {
+        const pid = row?.post_id ? String(row.post_id).trim() : '';
+        if (!pid) return;
+        countsMap.set(pid, (countsMap.get(pid) || 0) + 1);
+      });
+    }
+  } catch (_e) {}
+  return countsMap;
+}
+
+function calculateEngagementScore(post, commentCountsMap = null) {
   const views = post.views || 0;
   const likes = Array.isArray(post.liked_by) ? post.liked_by.length : 0;
-  let commentsCount = 0;
-  if (isDeviceOnline()) {
-    try {
-      const { count } = await _supabase.from('comments').select('*', { count: 'exact', head: true }).eq('post_id', post.id);
-      commentsCount = count || 0;
-    } catch (_e) {}
-  }
+  const commentsCount = commentCountsMap ? (commentCountsMap.get(String(post.id)) || 0) : 0;
   const ageInHours = Math.max(1, (Date.now() - new Date(post.created_at).getTime()) / (1000 * 60 * 60));
   return ((likes * 5) + (commentsCount * 10) + views) / Math.pow(ageInHours + 2, 1.5);
 }
@@ -754,7 +772,7 @@ async function fetchUsersMapByEmails(emails = []) {
 }
 
 async function renderFeedPostsList(feedContainer, postsList, options = {}) {
-  const { isOfflineFallback = false } = options;
+  const { isOfflineFallback = false, preloadedUsersMap = null, preloadedCommentCounts = null } = options;
   let processedPosts = [...postsList];
 
   if (activeSearchQuery) {
@@ -766,9 +784,11 @@ async function renderFeedPostsList(feedContainer, postsList, options = {}) {
   }
 
   const authorEmails = processedPosts.map((p) => p.author_email).filter(Boolean);
-  const [followingSet, usersMap] = await Promise.all([
+  const postIds = processedPosts.map((p) => p.id).filter(Boolean);
+  const [followingSet, usersMap, commentCountsMap] = await Promise.all([
     !isOfflineFallback ? fetchMyFollowingSet() : Promise.resolve(new Set()),
-    !isOfflineFallback ? fetchUsersMapByEmails(authorEmails) : Promise.resolve(new Map()),
+    !isOfflineFallback ? (preloadedUsersMap ? Promise.resolve(preloadedUsersMap) : fetchUsersMapByEmails(authorEmails)) : Promise.resolve(new Map()),
+    !isOfflineFallback ? (preloadedCommentCounts ? Promise.resolve(preloadedCommentCounts) : fetchCommentCountsByPostIds(postIds)) : Promise.resolve(new Map()),
     !isOfflineFallback ? prefetchStaffBadges(authorEmails) : Promise.resolve()
   ]);
 
@@ -834,14 +854,7 @@ async function renderFeedPostsList(feedContainer, postsList, options = {}) {
     const viewsCount = post.views || 0;
     const likedByList = Array.isArray(post.liked_by) ? post.liked_by : [];
     const likesCount = likedByList.length;
-
-    let commentCount = 0;
-    if (!isOfflineFallback && isDeviceOnline()) {
-      try {
-        const { count } = await _supabase.from('comments').select('*', { count: 'exact', head: true }).eq('post_id', post.id);
-        commentCount = count || 0;
-      } catch (_e) {}
-    }
+    const commentCount = commentCountsMap.get(String(post.id)) || 0;
 
     let authorName = authorEmail.split('@')[0];
     let authorAvatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
@@ -972,26 +985,31 @@ export async function loadCampusFeed(filter = 'foryou') {
     renderOfflineBanner(false);
 
     let processedPosts = [...posts];
-    if (filter !== 'following') {
-      const usersMap = await fetchUsersMapByEmails(processedPosts.map(p => p.author_email).filter(Boolean));
-      const cacheReady = processedPosts.filter((p) => canViewAuthorPosts(usersMap.get(String(p.author_email || '').trim().toLowerCase()) || null, p.author_email)).map((p) => {
-        const u = usersMap.get(String(p.author_email || '').trim().toLowerCase());
+    const [preloadedUsersMap, preloadedCommentCounts] = await Promise.all([
+      filter !== 'following' ? fetchUsersMapByEmails(processedPosts.map(p => p.author_email).filter(Boolean)) : Promise.resolve(null),
+      fetchCommentCountsByPostIds(processedPosts.map(p => p.id).filter(Boolean))
+    ]);
+
+    if (filter !== 'following' && preloadedUsersMap) {
+      const cacheReady = processedPosts.filter((p) => canViewAuthorPosts(preloadedUsersMap.get(String(p.author_email || '').trim().toLowerCase()) || null, p.author_email)).map((p) => {
+        const u = preloadedUsersMap.get(String(p.author_email || '').trim().toLowerCase());
         return u ? { ...p, _authorAccountType: u.account_type, _authorIsVerifiedStudent: u.is_verified_student, _authorAllowNonStudentPosts: u.allow_non_student_posts !== false } : p;
       });
       writeCachedFeedPosts(cacheReady);
     }
 
     if (filter === 'foryou') {
-      const scoredPosts = [];
-      for (const post of processedPosts) {
-        const score = await calculateEngagementScore(post);
-        scoredPosts.push({ post, score });
-      }
-      scoredPosts.sort((a, b) => b.score - a.score);
-      processedPosts = scoredPosts.map(item => item.post);
+      processedPosts = processedPosts
+        .map((post) => ({ post, score: calculateEngagementScore(post, preloadedCommentCounts) }))
+        .sort((a, b) => b.score - a.score)
+        .map((item) => item.post);
     }
 
-    await renderFeedPostsList(feedContainer, processedPosts, { isOfflineFallback: false });
+    await renderFeedPostsList(feedContainer, processedPosts, {
+      isOfflineFallback: false,
+      preloadedUsersMap,
+      preloadedCommentCounts
+    });
   } catch (err) {
     console.error('Fehler beim Laden des Campus-Feeds:', err);
     const offline = isNetworkError(err);
@@ -1043,8 +1061,10 @@ export async function loadMyProfilePosts() {
       return;
     }
 
+    const commentCountsMap = await fetchCommentCountsByPostIds(posts.map((p) => p.id).filter(Boolean));
     grid.innerHTML = '';
-    posts.forEach(async (post) => {
+
+    posts.forEach((post) => {
       const item = document.createElement('div');
       item.style.cssText = 'position: relative; background: #000; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); display: flex; flex-direction: column;';
       item.innerHTML = post.media_type === 'video'
@@ -1054,14 +1074,7 @@ export async function loadMyProfilePosts() {
       const views = post.views || 0;
       const likes = Array.isArray(post.liked_by) ? post.liked_by.length : 0;
       const safePostId = escapeHtmlAttr(post.id);
-
-      let commentsCount = 0;
-      if (isDeviceOnline()) {
-        try {
-          const { count } = await _supabase.from('comments').select('*', { count: 'exact', head: true }).eq('post_id', post.id);
-          commentsCount = count || 0;
-        } catch (_e) {}
-      }
+      const commentsCount = commentCountsMap.get(String(post.id)) || 0;
 
       item.innerHTML += `
         <div style="padding: 6px; font-size: 9px; color: var(--text-muted); display: flex; justify-content: space-between; align-items: center;">

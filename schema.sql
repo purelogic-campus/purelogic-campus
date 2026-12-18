@@ -53,14 +53,8 @@ RETURNS BOOLEAN AS $$
 DECLARE
   v_email TEXT := LOWER(TRIM(COALESCE(NULLIF(p_email, ''), auth.jwt() ->> 'email', '')));
 BEGIN
-  IF v_email = '' THEN
-    RETURN false;
-  END IF;
-
-  IF v_email IN ('office@pure-logic.at', 'admin@pure-logic.at') THEN
-    RETURN true;
-  END IF;
-
+  IF v_email = '' THEN RETURN false; END IF;
+  IF v_email IN ('office@pure-logic.at', 'admin@pure-logic.at') THEN RETURN true; END IF;
   RETURN EXISTS (
     SELECT 1 FROM public.users u
     WHERE LOWER(u.email) = v_email AND COALESCE(u.is_admin, false) = true
@@ -147,10 +141,7 @@ RETURNS TABLE(login_count INT, last_feed_feedback_login_count INT) AS $$
 DECLARE
   v_email TEXT := LOWER(TRIM(COALESCE(auth.jwt() ->> 'email', '')));
 BEGIN
-  IF v_email = '' THEN
-    RAISE EXCEPTION 'Nicht authentifiziert' USING ERRCODE = '42501';
-  END IF;
-
+  IF v_email = '' THEN RAISE EXCEPTION 'Nicht authentifiziert' USING ERRCODE = '42501'; END IF;
   PERFORM set_config('app.allow_protected_user_update', 'on', true);
   RETURN QUERY
   UPDATE public.users u
@@ -166,10 +157,7 @@ DECLARE
   v_email TEXT := LOWER(TRIM(COALESCE(auth.jwt() ->> 'email', '')));
   v_next INT := 0;
 BEGIN
-  IF v_email = '' THEN
-    RAISE EXCEPTION 'Nicht authentifiziert' USING ERRCODE = '42501';
-  END IF;
-
+  IF v_email = '' THEN RAISE EXCEPTION 'Nicht authentifiziert' USING ERRCODE = '42501'; END IF;
   PERFORM set_config('app.allow_protected_user_update', 'on', true);
   UPDATE public.users u
   SET last_feed_feedback_login_count = GREATEST(
@@ -178,7 +166,6 @@ BEGIN
   )
   WHERE LOWER(u.email) = v_email
   RETURNING u.last_feed_feedback_login_count INTO v_next;
-
   RETURN COALESCE(v_next, 0);
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
@@ -190,10 +177,7 @@ DECLARE
   v_delta INT := 0;
   v_next_score INT := 0;
 BEGIN
-  IF v_email = '' THEN
-    RAISE EXCEPTION 'Nicht authentifiziert' USING ERRCODE = '42501';
-  END IF;
-
+  IF v_email = '' THEN RAISE EXCEPTION 'Nicht authentifiziert' USING ERRCODE = '42501'; END IF;
   v_delta := CASE LOWER(TRIM(COALESCE(p_action, '')))
     WHEN 'flash_drop' THEN 50
     WHEN 'quiz_correct' THEN 25
@@ -202,17 +186,12 @@ BEGIN
     WHEN 'bug_report' THEN 5
     ELSE 0
   END;
-
-  IF v_delta <= 0 THEN
-    RAISE EXCEPTION 'Unbekannte Punkte-Aktion' USING ERRCODE = '22023';
-  END IF;
-
+  IF v_delta <= 0 THEN RAISE EXCEPTION 'Unbekannte Punkte-Aktion' USING ERRCODE = '22023'; END IF;
   PERFORM set_config('app.allow_protected_user_update', 'on', true);
   UPDATE public.users u
   SET logic_score = COALESCE(u.logic_score, 0) + v_delta
   WHERE LOWER(u.email) = v_email
   RETURNING u.logic_score INTO v_next_score;
-
   RETURN COALESCE(v_next_score, 0);
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
@@ -226,29 +205,20 @@ DECLARE
   v_already_claimed BOOLEAN := false;
   v_next_score INT := 0;
 BEGIN
-  IF v_email = '' THEN
-    RAISE EXCEPTION 'Nicht authentifiziert' USING ERRCODE = '42501';
-  END IF;
-  IF v_safe_points <= 0 OR NULLIF(TRIM(p_milestone_key), '') IS NULL THEN
-    RAISE EXCEPTION 'Ungültiger Meilenstein' USING ERRCODE = '22023';
-  END IF;
-
+  IF v_email = '' THEN RAISE EXCEPTION 'Nicht authentifiziert' USING ERRCODE = '42501'; END IF;
+  IF v_safe_points <= 0 OR NULLIF(TRIM(p_milestone_key), '') IS NULL THEN RAISE EXCEPTION 'Ungültiger Meilenstein' USING ERRCODE = '22023'; END IF;
   IF to_regclass('public.creator_milestone_claims') IS NOT NULL THEN
     EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.creator_milestone_claims WHERE LOWER(creator_email) = $1 AND milestone_key = $2 AND month_key = $3)'
       INTO v_already_claimed USING v_email, p_milestone_key, v_month_key;
-    IF v_already_claimed THEN
-      RAISE EXCEPTION 'Meilenstein diesen Monat bereits eingelöst' USING ERRCODE = '23505';
-    END IF;
+    IF v_already_claimed THEN RAISE EXCEPTION 'Meilenstein diesen Monat bereits eingelöst' USING ERRCODE = '23505'; END IF;
     EXECUTE 'INSERT INTO public.creator_milestone_claims (id, creator_email, milestone_key, month_key, points_awarded, created_at) VALUES (gen_random_uuid(), $1, $2, $3, $4, NOW())'
       USING v_email, p_milestone_key, v_month_key, v_safe_points;
   END IF;
-
   PERFORM set_config('app.allow_protected_user_update', 'on', true);
   UPDATE public.users u
   SET logic_score = COALESCE(u.logic_score, 0) + v_safe_points
   WHERE LOWER(u.email) = v_email
   RETURNING u.logic_score INTO v_next_score;
-
   RETURN COALESCE(v_next_score, 0);
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
@@ -260,23 +230,14 @@ DECLARE
   v_cost INT := COALESCE(p_cost, 0);
   v_next_score INT;
 BEGIN
-  IF v_email = '' THEN
-    RAISE EXCEPTION 'Nicht authentifiziert' USING ERRCODE = '42501';
-  END IF;
-  IF v_cost <= 0 OR v_cost > 10000 THEN
-    RAISE EXCEPTION 'Ungültiger Prämien-Betrag' USING ERRCODE = '22023';
-  END IF;
-
+  IF v_email = '' THEN RAISE EXCEPTION 'Nicht authentifiziert' USING ERRCODE = '42501'; END IF;
+  IF v_cost <= 0 OR v_cost > 10000 THEN RAISE EXCEPTION 'Ungültiger Prämien-Betrag' USING ERRCODE = '22023'; END IF;
   PERFORM set_config('app.allow_protected_user_update', 'on', true);
   UPDATE public.users u
   SET logic_score = COALESCE(u.logic_score, 0) - v_cost
   WHERE LOWER(u.email) = v_email AND COALESCE(u.logic_score, 0) >= v_cost
   RETURNING u.logic_score INTO v_next_score;
-
-  IF v_next_score IS NULL THEN
-    RAISE EXCEPTION 'Nicht genügend Punkte' USING ERRCODE = '22023';
-  END IF;
-
+  IF v_next_score IS NULL THEN RAISE EXCEPTION 'Nicht genügend Punkte' USING ERRCODE = '22023'; END IF;
   RETURN v_next_score;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
@@ -291,33 +252,21 @@ DECLARE
   v_sender_score INT;
   v_recipient_score INT;
 BEGIN
-  IF v_sender = '' THEN
-    RAISE EXCEPTION 'Nicht authentifiziert' USING ERRCODE = '42501';
-  END IF;
-  IF v_recipient = '' OR v_sender = v_recipient THEN
-    RAISE EXCEPTION 'Ungültiger Empfänger' USING ERRCODE = '22023';
-  END IF;
-  IF v_cost <= 0 OR v_cost > 10000 THEN
-    RAISE EXCEPTION 'Ungültiger Punktbetrag' USING ERRCODE = '22023';
-  END IF;
-
+  IF v_sender = '' THEN RAISE EXCEPTION 'Nicht authentifiziert' USING ERRCODE = '42501'; END IF;
+  IF v_recipient = '' OR v_sender = v_recipient THEN RAISE EXCEPTION 'Ungültiger Empfänger' USING ERRCODE = '22023'; END IF;
+  IF v_cost <= 0 OR v_cost > 10000 THEN RAISE EXCEPTION 'Ungültiger Punktbetrag' USING ERRCODE = '22023'; END IF;
   PERFORM set_config('app.allow_protected_user_update', 'on', true);
   UPDATE public.users u
   SET logic_score = COALESCE(u.logic_score, 0) - v_cost
   WHERE LOWER(u.email) = v_sender AND COALESCE(u.logic_score, 0) >= v_cost
   RETURNING u.logic_score INTO v_sender_score;
-
-  IF v_sender_score IS NULL THEN
-    RAISE EXCEPTION 'Nicht genügend Punkte' USING ERRCODE = '22023';
-  END IF;
-
+  IF v_sender_score IS NULL THEN RAISE EXCEPTION 'Nicht genügend Punkte' USING ERRCODE = '22023'; END IF;
   IF v_bonus > 0 THEN
     UPDATE public.users u
     SET logic_score = COALESCE(u.logic_score, 0) + v_bonus
     WHERE LOWER(u.email) = v_recipient
     RETURNING u.logic_score INTO v_recipient_score;
   END IF;
-
   RETURN jsonb_build_object('ok', true, 'sender_score', v_sender_score, 'recipient_score', COALESCE(v_recipient_score, 0));
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
@@ -329,16 +278,12 @@ DECLARE
   v_host TEXT := LOWER(TRIM(COALESCE(p_host_email, '')));
   v_host_score INT := 0;
 BEGIN
-  IF v_sender = '' OR v_host = '' OR v_sender = v_host THEN
-    RETURN 0;
-  END IF;
-
+  IF v_sender = '' OR v_host = '' OR v_sender = v_host THEN RETURN 0; END IF;
   PERFORM set_config('app.allow_protected_user_update', 'on', true);
   UPDATE public.users u
   SET logic_score = COALESCE(u.logic_score, 0) + 1
   WHERE LOWER(u.email) = v_host
   RETURNING u.logic_score INTO v_host_score;
-
   RETURN COALESCE(v_host_score, 0);
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
@@ -350,20 +295,15 @@ DECLARE
   v_author TEXT;
   v_views INT := 0;
 BEGIN
-  IF NULLIF(TRIM(COALESCE(p_post_id, '')), '') IS NULL THEN
-    RETURN 0;
-  END IF;
-
+  IF NULLIF(TRIM(COALESCE(p_post_id, '')), '') IS NULL THEN RETURN 0; END IF;
   UPDATE public.media_posts
   SET views = COALESCE(views, 0) + 1
   WHERE id::TEXT = p_post_id
   RETURNING views, LOWER(author_email) INTO v_views, v_author;
-
   IF v_author IS NOT NULL AND to_regclass('public.creator_view_events') IS NOT NULL THEN
     INSERT INTO public.creator_view_events (content_type, content_id, author_email, viewer_email, viewed_at)
     VALUES ('post', p_post_id, v_author, NULLIF(v_viewer, ''), NOW());
   END IF;
-
   RETURN COALESCE(v_views, 0);
 EXCEPTION WHEN OTHERS THEN
   RETURN COALESCE(v_views, 0);
@@ -376,19 +316,25 @@ DECLARE
   v_target TEXT := LOWER(TRIM(COALESCE(p_target_email, '')));
   v_next INT := COALESCE(p_points, 0);
 BEGIN
-  IF NOT public.is_app_admin() THEN
-    RAISE EXCEPTION 'Nur für Admins erlaubt' USING ERRCODE = '42501';
-  END IF;
-
+  IF NOT public.is_app_admin() THEN RAISE EXCEPTION 'Nur für Admins erlaubt' USING ERRCODE = '42501'; END IF;
   PERFORM set_config('app.allow_protected_user_update', 'on', true);
   UPDATE public.users u
   SET logic_score = v_next
   WHERE LOWER(u.email) = v_target
   RETURNING u.logic_score INTO v_next;
-
   RETURN COALESCE(v_next, 0);
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+REVOKE ALL ON FUNCTION public.increment_my_login_count() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.mark_my_feed_feedback_done(INT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.award_my_points(TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.claim_creator_milestone_points(TEXT, INT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.redeem_creator_reward_points(INT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.transfer_live_support_points(TEXT, INT, INT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.award_stream_like_point(TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.increment_post_view(TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.admin_set_user_points(TEXT, INT) FROM PUBLIC;
 
 GRANT EXECUTE ON FUNCTION public.increment_my_login_count() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.mark_my_feed_feedback_done(INT) TO authenticated;
@@ -462,20 +408,14 @@ DECLARE
   v_viewer_lower TEXT := LOWER(TRIM(COALESCE(p_viewer_email, '')));
   v_author_lower TEXT := LOWER(TRIM(COALESCE(p_author_email, '')));
 BEGIN
-  IF v_author_lower = '' OR v_viewer_lower = v_author_lower THEN
-    RETURN true;
-  END IF;
-
-  IF public.is_app_admin(v_viewer_lower) THEN
-    RETURN true;
-  END IF;
+  IF v_author_lower = '' OR v_viewer_lower = v_author_lower THEN RETURN true; END IF;
+  IF public.is_app_admin(v_viewer_lower) THEN RETURN true; END IF;
 
   IF v_viewer_lower <> '' THEN
     SELECT account_type, is_verified_student INTO v_viewer
     FROM public.users
     WHERE LOWER(email) = v_viewer_lower
     LIMIT 1;
-
     IF FOUND THEN
       v_viewer_is_student := (COALESCE(v_viewer.is_verified_student, false) AND COALESCE(v_viewer.account_type, 'student') <> 'non_student');
     ELSE
@@ -483,9 +423,7 @@ BEGIN
     END IF;
   END IF;
 
-  IF v_viewer_is_student THEN
-    RETURN true;
-  END IF;
+  IF v_viewer_is_student THEN RETURN true; END IF;
 
   SELECT account_type, is_verified_student, allow_non_student_posts INTO v_author
   FROM public.users
@@ -606,6 +544,59 @@ DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
+-- ============================================================================
+-- Punkt 26: Integrierter Campus-Event-Kalender (campus_events)
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.campus_events (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'Campus-Party',
+  university TEXT NOT NULL DEFAULT 'Alle Wiener Unis',
+  location TEXT DEFAULT '',
+  start_time TIMESTAMP WITH TIME ZONE NOT NULL,
+  description TEXT DEFAULT '',
+  creator_email TEXT NOT NULL,
+  attendees_count INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.campus_events ADD COLUMN IF NOT EXISTS category TEXT DEFAULT 'Campus-Party';
+ALTER TABLE public.campus_events ADD COLUMN IF NOT EXISTS university TEXT DEFAULT 'Alle Wiener Unis';
+ALTER TABLE public.campus_events ADD COLUMN IF NOT EXISTS location TEXT DEFAULT '';
+ALTER TABLE public.campus_events ADD COLUMN IF NOT EXISTS start_time TIMESTAMP WITH TIME ZONE;
+ALTER TABLE public.campus_events ADD COLUMN IF NOT EXISTS description TEXT DEFAULT '';
+ALTER TABLE public.campus_events ADD COLUMN IF NOT EXISTS creator_email TEXT;
+ALTER TABLE public.campus_events ADD COLUMN IF NOT EXISTS attendees_count INT DEFAULT 1;
+ALTER TABLE public.campus_events ADD COLUMN IF NOT EXISTS created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW();
+
+CREATE INDEX IF NOT EXISTS idx_campus_events_start_time ON public.campus_events (start_time ASC);
+
+ALTER TABLE public.campus_events ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "campus_events_select" ON public.campus_events;
+CREATE POLICY "campus_events_select" ON public.campus_events FOR SELECT TO authenticated USING (true);
+
+DROP POLICY IF EXISTS "campus_events_insert" ON public.campus_events;
+CREATE POLICY "campus_events_insert" ON public.campus_events FOR INSERT TO authenticated WITH CHECK (
+  LOWER(creator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+);
+
+DROP POLICY IF EXISTS "campus_events_update" ON public.campus_events;
+CREATE POLICY "campus_events_update" ON public.campus_events FOR UPDATE TO authenticated USING (
+  LOWER(creator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR public.is_app_admin()
+) WITH CHECK (
+  LOWER(creator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR public.is_app_admin()
+);
+
+DROP POLICY IF EXISTS "campus_events_delete" ON public.campus_events;
+CREATE POLICY "campus_events_delete" ON public.campus_events FOR DELETE TO authenticated USING (
+  LOWER(creator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+  OR public.is_app_admin()
+);
 
 -- ============================================================================
 -- Punkt 36: Moderations-Log für gemeldete Beiträge und Kommentare
@@ -1388,42 +1379,43 @@ DROP POLICY IF EXISTS "feed_feedback_select" ON public.feed_feedback;
 CREATE POLICY "feed_feedback_select" ON public.feed_feedback FOR SELECT TO authenticated USING (
   LOWER(user_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
   OR public.is_app_admin()
-);-- =====================================================================
--- Umfragen in Beiträgen & Stories (campus_polls & campus_poll_votes)
--- =====================================================================
+);
+
+-- ============================================================================
+-- Punkt 33: Umfragen in Beiträgen & Stories (campus_polls & campus_poll_votes)
+-- ============================================================================
 
 CREATE TABLE IF NOT EXISTS public.campus_polls (
-  id text PRIMARY KEY,
-  context_type text NOT NULL DEFAULT 'post' CHECK (context_type IN ('post', 'story')),
-  target_id text NOT NULL DEFAULT 'feed-general',
-  question text NOT NULL,
-  options jsonb NOT NULL DEFAULT '[]'::jsonb,
-  creator_email text NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT now()
+  id TEXT PRIMARY KEY,
+  context_type TEXT NOT NULL DEFAULT 'post' CHECK (context_type IN ('post', 'story')),
+  target_id TEXT NOT NULL DEFAULT 'feed-general',
+  question TEXT NOT NULL,
+  options JSONB NOT NULL DEFAULT '[]'::JSONB,
+  creator_email TEXT NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
 
-ALTER TABLE public.campus_polls ADD COLUMN IF NOT EXISTS context_type text DEFAULT 'post';
-ALTER TABLE public.campus_polls ADD COLUMN IF NOT EXISTS target_id text DEFAULT 'feed-general';
-ALTER TABLE public.campus_polls ADD COLUMN IF NOT EXISTS question text;
-ALTER TABLE public.campus_polls ADD COLUMN IF NOT EXISTS options jsonb DEFAULT '[]'::jsonb;
-ALTER TABLE public.campus_polls ADD COLUMN IF NOT EXISTS creator_email text;
-ALTER TABLE public.campus_polls ADD COLUMN IF NOT EXISTS created_at timestamptz DEFAULT now();
+ALTER TABLE public.campus_polls ADD COLUMN IF NOT EXISTS context_type TEXT DEFAULT 'post';
+ALTER TABLE public.campus_polls ADD COLUMN IF NOT EXISTS target_id TEXT DEFAULT 'feed-general';
+ALTER TABLE public.campus_polls ADD COLUMN IF NOT EXISTS question TEXT;
+ALTER TABLE public.campus_polls ADD COLUMN IF NOT EXISTS options JSONB DEFAULT '[]'::JSONB;
+ALTER TABLE public.campus_polls ADD COLUMN IF NOT EXISTS creator_email TEXT;
+ALTER TABLE public.campus_polls ADD COLUMN IF NOT EXISTS created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW();
 
-CREATE INDEX IF NOT EXISTS campus_polls_created_at_idx
-  ON public.campus_polls (created_at DESC);
+CREATE INDEX IF NOT EXISTS campus_polls_created_at_idx ON public.campus_polls (created_at DESC);
 
 CREATE TABLE IF NOT EXISTS public.campus_poll_votes (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  poll_id text NOT NULL,
-  voter_email text NOT NULL,
-  option_id text NOT NULL,
-  updated_at timestamptz NOT NULL DEFAULT now()
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  poll_id TEXT NOT NULL,
+  voter_email TEXT NOT NULL,
+  option_id TEXT NOT NULL,
+  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
 
-ALTER TABLE public.campus_poll_votes ADD COLUMN IF NOT EXISTS poll_id text;
-ALTER TABLE public.campus_poll_votes ADD COLUMN IF NOT EXISTS voter_email text;
-ALTER TABLE public.campus_poll_votes ADD COLUMN IF NOT EXISTS option_id text;
-ALTER TABLE public.campus_poll_votes ADD COLUMN IF NOT EXISTS updated_at timestamptz DEFAULT now();
+ALTER TABLE public.campus_poll_votes ADD COLUMN IF NOT EXISTS poll_id TEXT;
+ALTER TABLE public.campus_poll_votes ADD COLUMN IF NOT EXISTS voter_email TEXT;
+ALTER TABLE public.campus_poll_votes ADD COLUMN IF NOT EXISTS option_id TEXT;
+ALTER TABLE public.campus_poll_votes ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW();
 
 CREATE UNIQUE INDEX IF NOT EXISTS campus_poll_votes_poll_voter_uidx
   ON public.campus_poll_votes (poll_id, voter_email);
@@ -1431,41 +1423,30 @@ CREATE UNIQUE INDEX IF NOT EXISTS campus_poll_votes_poll_voter_uidx
 ALTER TABLE public.campus_polls ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.campus_poll_votes ENABLE ROW LEVEL SECURITY;
 
--- Policies für campus_polls
 DROP POLICY IF EXISTS "campus_polls_select_all" ON public.campus_polls;
-CREATE POLICY "campus_polls_select_all"
-  ON public.campus_polls FOR SELECT
-  TO anon, authenticated
-  USING (true);
+CREATE POLICY "campus_polls_select_all" ON public.campus_polls FOR SELECT TO anon, authenticated USING (true);
 
 DROP POLICY IF EXISTS "campus_polls_insert_own" ON public.campus_polls;
-CREATE POLICY "campus_polls_insert_own"
-  ON public.campus_polls FOR INSERT
-  TO authenticated
-  WITH CHECK (lower(creator_email) = lower(COALESCE(auth.jwt() ->> 'email', '')));
+CREATE POLICY "campus_polls_insert_own" ON public.campus_polls FOR INSERT TO authenticated WITH CHECK (
+  LOWER(creator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+);
 
 DROP POLICY IF EXISTS "campus_polls_delete_own" ON public.campus_polls;
-CREATE POLICY "campus_polls_delete_own"
-  ON public.campus_polls FOR DELETE
-  TO authenticated
-  USING (lower(creator_email) = lower(COALESCE(auth.jwt() ->> 'email', '')));
+CREATE POLICY "campus_polls_delete_own" ON public.campus_polls FOR DELETE TO authenticated USING (
+  LOWER(creator_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+);
 
--- Policies für campus_poll_votes
 DROP POLICY IF EXISTS "campus_poll_votes_select_all" ON public.campus_poll_votes;
-CREATE POLICY "campus_poll_votes_select_all"
-  ON public.campus_poll_votes FOR SELECT
-  TO anon, authenticated
-  USING (true);
+CREATE POLICY "campus_poll_votes_select_all" ON public.campus_poll_votes FOR SELECT TO anon, authenticated USING (true);
 
 DROP POLICY IF EXISTS "campus_poll_votes_insert_own" ON public.campus_poll_votes;
-CREATE POLICY "campus_poll_votes_insert_own"
-  ON public.campus_poll_votes FOR INSERT
-  TO authenticated
-  WITH CHECK (lower(voter_email) = lower(COALESCE(auth.jwt() ->> 'email', '')));
+CREATE POLICY "campus_poll_votes_insert_own" ON public.campus_poll_votes FOR INSERT TO authenticated WITH CHECK (
+  LOWER(voter_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+);
 
 DROP POLICY IF EXISTS "campus_poll_votes_update_own" ON public.campus_poll_votes;
-CREATE POLICY "campus_poll_votes_update_own"
-  ON public.campus_poll_votes FOR UPDATE
-  TO authenticated
-  USING (lower(voter_email) = lower(COALESCE(auth.jwt() ->> 'email', '')))
-  WITH CHECK (lower(voter_email) = lower(COALESCE(auth.jwt() ->> 'email', '')));
+CREATE POLICY "campus_poll_votes_update_own" ON public.campus_poll_votes FOR UPDATE TO authenticated USING (
+  LOWER(voter_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+) WITH CHECK (
+  LOWER(voter_email) = LOWER(COALESCE(auth.jwt() ->> 'email', ''))
+);
