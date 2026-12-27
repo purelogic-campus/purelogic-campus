@@ -515,12 +515,16 @@ window.toggleRegisterPasswordVisibility = function() {
 async function initMainAppSession() {
   const authGate = document.getElementById('auth-gate');
   const mainApp = document.getElementById('main-app');
+  const scoreBtn = document.getElementById('score');
+  const themeBtn = document.getElementById('theme-toggle-btn');
   const logoutBtn = document.getElementById('logout-btn');
   const profileBtn = document.getElementById('header-profile-btn');
   const adminTabBtn = document.getElementById('header-admin-tab-btn');
 
   if (authGate) authGate.classList.add('hidden');
   if (mainApp) mainApp.classList.remove('hidden');
+  if (scoreBtn) scoreBtn.classList.remove('hidden');
+  if (themeBtn) themeBtn.classList.remove('hidden');
   if (logoutBtn) logoutBtn.classList.remove('hidden');
   if (profileBtn) profileBtn.classList.remove('hidden');
 

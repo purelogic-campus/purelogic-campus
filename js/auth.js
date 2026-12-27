@@ -334,6 +334,8 @@ export function togglePasswordVisibility() {
 }
 
 export async function resetUser() {
+  document.getElementById('score')?.classList.add('hidden');
+  document.getElementById('theme-toggle-btn')?.classList.add('hidden');
   await safeAsyncAction(() => _supabase.auth.signOut({ scope: 'global' }), { silent: true });
   resetFeedFeedbackLoginState();
   state.currentUserEmail = null;
@@ -355,6 +357,8 @@ export async function initMainApp() {
 
   document.getElementById('auth-gate')?.classList.add('hidden');
   document.getElementById('main-app')?.classList.remove('hidden');
+  document.getElementById('score')?.classList.remove('hidden');
+  document.getElementById('theme-toggle-btn')?.classList.remove('hidden');
   document.getElementById('logout-btn')?.classList.remove('hidden');
   document.getElementById('header-profile-btn')?.classList.remove('hidden');
 
