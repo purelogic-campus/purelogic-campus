@@ -1,10 +1,10 @@
-const CACHE_NAME = 'pure-logic-v2.2.30';
+const CACHE_NAME = 'pure-logic-v2.2.32';
 
 // Definition aller statischen Assets inkl. Icons, 10 Länderflaggen und aller Module
 const STATIC_ASSETS = [
   './',
   './index.html',
-  './style.css?v=12',
+  './style.css?v=14',
   './css/chat-inbox.css?v=1',
   './css/points-profile.css?v=2',
   './manifest.json',

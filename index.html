@@ -31,7 +31,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=12" />
+  <link rel="stylesheet" href="style.css?v=14" />
   <link rel="stylesheet" href="css/chat-inbox.css?v=1" />
   <link rel="stylesheet" href="css/points-profile.css?v=2" />
 </head>
@@ -208,7 +208,13 @@
             <button type="button" role="tab" aria-selected="false" class="feed-subtab-btn" style="font-size: 12px; font-weight: 800; cursor: pointer; color: var(--text-muted);" id="subtab-discover" onclick="setReelFilter('discover')">🔥 Entdecken</button>
             <button type="button" role="tab" aria-selected="false" class="feed-subtab-btn" style="font-size: 12px; font-weight: 800; cursor: pointer; color: var(--text-muted);" id="subtab-following" onclick="setReelFilter('following')">👥 Gefolgt</button>
             <button type="button" role="tab" aria-selected="false" class="feed-subtab-btn" style="font-size: 12px; font-weight: 800; cursor: pointer; color: var(--danger);" id="subtab-live" onclick="switchTab('live')">🔴 LIVE</button>
+            <button type="button" id="feed-search-toggle-btn" class="feed-subtab-btn feed-search-toggle-btn" aria-expanded="false" aria-controls="feed-search-drawer" aria-label="Feed nach Beiträgen oder #Hashtags durchsuchen" title="Feed durchsuchen" onclick="if(window.toggleFeedSearchBar) window.toggleFeedSearchBar()">🔍</button>
           </div>
+        </div>
+        <div id="feed-search-drawer" class="feed-search-drawer hidden" role="search" aria-label="Feed nach Text, Autor oder Hashtag durchsuchen">
+          <input type="search" id="feed-search-input" class="feed-search-drawer-input" placeholder="Suchbegriff oder #hashtag eingeben..." aria-label="Feed nach Text, Autor oder Hashtag durchsuchen">
+          <button type="button" class="btn btn-sm feed-search-submit-btn" onclick="if(window.runFeedSearch) window.runFeedSearch()" aria-label="Feed durchsuchen">Suchen</button>
+          <button type="button" class="btn btn-secondary btn-sm feed-search-close-btn" onclick="if(window.toggleFeedSearchBar) window.toggleFeedSearchBar(false)" aria-label="Suchleiste schließen">✕</button>
         </div>
         <div class="reel-card-wrapper" id="reels-list">
           <p style="color: var(--text-muted); font-size: 12px; text-align:center; padding: 20px;">Lade Campus-Feeds...</p>
@@ -355,7 +361,7 @@
         </div>
       </div>
 
-      <!-- Punkt 48, UX-Punkt 1 & UX-Punkt 2: Direkte Profil-Seite mit 3 Unter-Tabs ohne doppelte Links -->
+      <!-- Punkt 48, UX-Punkt 1, 2 & 3: Direkte Profil-Seite mit 3 Unter-Tabs ohne Suche & doppelte Links -->
       <div id="tab-profile" class="tab-content hidden">
         <div style="overflow-y: auto; flex: 1; padding: 4px; min-height: 0; height: 100%;">
           <div class="page-topbar container-box" style="margin-bottom: 12px; max-width: 600px;">
@@ -398,13 +404,6 @@
 
           <div id="profile-subpanel-posts" class="profile-subpanel" role="tabpanel" aria-labelledby="profile-subtab-btn-posts">
             <section id="my-profile-highlights-section" class="story-highlights-section container-box" aria-label="Story-Highlights" style="margin-bottom: 12px; max-width: 600px;"></section>
-            <div class="container-box" id="profile-feed-search-box" style="margin-bottom: 12px; max-width: 600px;">
-              <label for="feed-search-input" style="font-size: 11px; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: 6px;">🔍 Feed nach Beiträgen oder #Hashtags durchsuchen:</label>
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <input type="search" id="feed-search-input" placeholder="Suchbegriff oder #hashtag eingeben..." aria-label="Feed nach Text, Autor oder Hashtag durchsuchen" style="flex: 1; margin: 0; padding: 9px 12px; font-size: 12px; border-radius: 10px; background: var(--input-bg); border: 1px solid var(--border); color: var(--text); outline: none;">
-                <button type="button" class="btn btn-sm" onclick="if(window.runFeedSearch) window.runFeedSearch()" aria-label="Feed durchsuchen" style="margin: 0; padding: 9px 14px; font-size: 11px; flex-shrink: 0;">Suchen</button>
-              </div>
-            </div>
             <div id="profile-posts-box" class="container-box" style="max-width: 600px; margin-bottom: 20px;">
               <h4 style="font-size: 14px; font-weight: 800; margin-bottom: 8px;" data-i18n="myPostsHeader">Deine Beiträge</h4>
               <div id="my-profile-posts-grid" class="profile-grid"></div>
@@ -897,7 +896,7 @@
       let tabsRow = bar.querySelector('.feed-tabs-row');
       if (!specialsRow) { specialsRow = document.createElement('div'); specialsRow.className = 'feed-specials-row'; bar.prepend(specialsRow); }
       if (!tabsRow) { tabsRow = document.createElement('div'); tabsRow.className = 'feed-tabs-row'; bar.appendChild(tabsRow); }
-      ['subtab-foryou', 'subtab-discover', 'subtab-following', 'subtab-live'].forEach((id) => {
+      ['subtab-foryou', 'subtab-discover', 'subtab-following', 'subtab-live', 'feed-search-toggle-btn'].forEach((id) => {
         const el = document.getElementById(id);
         if (el && el.parentElement !== tabsRow) tabsRow.appendChild(el);
       });

@@ -1,4 +1,4 @@
-// js/features/feed.js - Campus-Feed & Medien Modul (TikTok-Snap-Feed, Ambient-Backdrop, Batch-Queries Punkt 67, Hashtag-Suche, Offline-Fallback & Punkt 35/36/38/43/45/47/49/51/65)
+// js/features/feed.js - Campus-Feed & Medien Modul (TikTok-Snap-Feed, Ambient-Backdrop, Inline-Suche UX-Punkt 3, Batch-Queries Punkt 67, Hashtag-Suche, Offline-Fallback & Punkt 35/36/38/43/45/47/49/51/65)
 import { _supabase } from '../config.js';
 import { state } from '../state.js';
 import { validateInputOrAlert } from './moderation.js';
@@ -103,7 +103,28 @@ export async function refreshMyFollowerStats() {
 
 function normalizeSearchQuery(rawQuery) { return String(rawQuery || '').trim().toLowerCase(); }
 
+function syncFeedSearchToggleState() {
+  const drawer = document.getElementById('feed-search-drawer');
+  const toggleBtn = document.getElementById('feed-search-toggle-btn');
+  if (!toggleBtn) return;
+  const isOpen = Boolean(drawer && !drawer.classList.contains('hidden'));
+  toggleBtn.setAttribute('aria-expanded', String(isOpen));
+  toggleBtn.classList.toggle('is-active', isOpen || Boolean(activeSearchQuery));
+}
+
+export function toggleFeedSearchBar(forceOpen = null) {
+  const drawer = document.getElementById('feed-search-drawer');
+  const searchInput = document.getElementById('feed-search-input');
+  if (!drawer) return false;
+  const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : drawer.classList.contains('hidden');
+  drawer.classList.toggle('hidden', !shouldOpen);
+  syncFeedSearchToggleState();
+  if (shouldOpen && searchInput) requestAnimationFrame(() => searchInput.focus());
+  return shouldOpen;
+}
+
 function ensureActiveSearchBanner() {
+  syncFeedSearchToggleState();
   const feedList = document.getElementById('reels-list');
   if (!feedList || !feedList.parentElement) return null;
   let banner = document.getElementById('feed-active-search-banner');
@@ -209,6 +230,7 @@ function initFeedKeyboardNavigation() {
 
 export function initFeedSearchControls() {
   initFeedKeyboardNavigation();
+  syncFeedSearchToggleState();
   if (searchListenersInitialized) return;
   const searchInput = document.getElementById('feed-search-input');
   if (!searchInput) return;
@@ -238,6 +260,7 @@ window.clearFeedSearch = function() {
   const searchInput = document.getElementById('feed-search-input');
   if (searchInput) searchInput.value = '';
   activeSearchQuery = '';
+  toggleFeedSearchBar(false);
   loadCampusFeed(state.currentReelFilter || 'foryou');
 };
 
@@ -1201,6 +1224,7 @@ window.closePublicProfileModal = function() { document.getElementById('public-pr
 export function setReelFilter(filterType) {
   state.currentReelFilter = filterType;
   document.querySelectorAll('.feed-filter-bar .feed-subtab-btn').forEach((btn) => {
+    if (btn.id === 'feed-search-toggle-btn') return;
     btn.classList.remove('active');
     btn.setAttribute('aria-selected', 'false');
     if (btn.id !== 'subtab-live') btn.style.color = 'var(--text-muted)';
@@ -1235,3 +1259,4 @@ window.setReelFilter = setReelFilter;
 window.setFilter = setFilter;
 window.claimActiveDrop = claimActiveDrop;
 window.initFeedSearchControls = initFeedSearchControls;
+window.toggleFeedSearchBar = toggleFeedSearchBar;
