@@ -98,7 +98,7 @@
       <button type="button" class="forgot-password" onclick="handleForgotPassword()">Passwort vergessen?</button>
       <button type="button" class="btn" onclick="handleLogin()">Einloggen</button>
       <button type="button" class="btn btn-secondary" onclick="openRegisterModal()" style="margin-top: 8px; background: rgba(99, 102, 241, 0.15); border: 1px solid rgba(99, 102, 241, 0.4); color: var(--primary-text); font-weight: 800;">+ Registrieren (Neuer Account)</button>
-      <button type="button" class="btn btn-secondary hidden" id="install-app-auth-btn" onclick="installPWA()" style="margin-top: 10px; background: rgba(99, 102, 241, 0.15); border: 1px solid rgba(99, 102, 241, 0.4); color: var(--primary-text); font-weight: 800;">📲 App für Homescreen herunterladen</button>
+      <button type="button" class="btn btn-secondary" id="install-app-auth-btn" onclick="installPWA()" style="margin-top: 10px; background: rgba(99, 102, 241, 0.15); border: 1px solid rgba(99, 102, 241, 0.4); color: var(--primary-text); font-weight: 800;">📲 App für Homescreen herunterladen</button>
       <button type="button" class="btn btn-secondary" onclick="openReportModal()" style="margin-top: 10px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); color: var(--danger); font-size: 11px;">⚠️ Fehler / Problem melden (+5 Gratis-Punkte)</button>
     </div>
   </div>
@@ -351,7 +351,7 @@
               <button type="button" class="points-hub-tile" onclick="openCampusQuizModal()"><span class="points-hub-tile-title">🧠 Tägliches Campus-Quiz</span><span class="points-hub-tile-desc">15 Sekunden pro Frage & +25 Bonuspunkte</span></button>
               <button type="button" class="points-hub-tile" onclick="switchTab('ranking'); if(window.loadRankingData) loadRankingData();"><span class="points-hub-tile-title">🏆 Wiener Uni-Duell & Top 100</span><span class="points-hub-tile-desc">Pro-Kopf-Hochschulwertung & Wall of Fame</span></button>
               <button type="button" class="points-hub-tile points-hub-tile-accent" onclick="openMorePointsModal()"><span class="points-hub-tile-title" data-i18n="morePointsTitle">🎁 Mehr Punkte sammeln</span><span class="points-hub-tile-desc">Alle Bonus-Aktionen im Überblick</span></button>
-              <button type="button" class="points-hub-tile points-hub-tile-install hidden" id="install-app-dropdown-btn" onclick="installPWA()"><span class="points-hub-tile-title">📲 App auf Gerät installieren</span><span class="points-hub-tile-desc">PURE LOGIC direkt auf deinem Homescreen</span></button>
+              <button type="button" class="points-hub-tile points-hub-tile-install" id="install-app-dropdown-btn" onclick="installPWA()"><span class="points-hub-tile-title">📲 App auf Gerät installieren</span><span class="points-hub-tile-desc">PURE LOGIC direkt auf deinem Homescreen</span></button>
             </div>
           </section>
           <section class="container-box points-hub-section" aria-labelledby="points-hub-earn-heading">

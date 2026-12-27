@@ -37,6 +37,20 @@ let adminMarkerInstance = null;
 let deferredPrompt = null;
 let lastFocusedBeforeModal = null;
 
+function isRunningAsStandalonePwa() {
+  try {
+    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  } catch {
+    return false;
+  }
+}
+
+function updateInstallButtonsVisibility(forceHide = false) {
+  const hideButtons = forceHide || isRunningAsStandalonePwa();
+  document.getElementById('install-app-auth-btn')?.classList.toggle('hidden', hideButtons);
+  document.getElementById('install-app-dropdown-btn')?.classList.toggle('hidden', hideButtons);
+}
+
 function syncPointsPageSummary(explicitScore = null) {
   const headerScoreEl = document.getElementById('score');
   const pageScoreEl = document.getElementById('points-page-score-badge');
@@ -383,34 +397,38 @@ if ('serviceWorker' in navigator) {
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredPrompt = e;
-  document.getElementById('install-app-auth-btn')?.classList.remove('hidden');
-  document.getElementById('install-app-dropdown-btn')?.classList.remove('hidden');
+  updateInstallButtonsVisibility();
 });
 
 window.addEventListener('appinstalled', () => {
   deferredPrompt = null;
-  document.getElementById('install-app-auth-btn')?.classList.add('hidden');
-  document.getElementById('install-app-dropdown-btn')?.classList.add('hidden');
+  updateInstallButtonsVisibility(true);
   console.log('PURE LOGIC wurde erfolgreich als App installiert! 📲');
 });
 
 window.installPWA = async function() {
   if (!deferredPrompt) {
-    alert('Tippe im Browser-Menü auf „Zum Startbildschirm hinzufügen“, um PURE LOGIC als App zu installieren! 📲');
+    const ua = navigator.userAgent || '';
+    const isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (isIos) {
+      alert('📲 So installierst du PURE LOGIC auf iPhone/iPad:\n1. Tippe unten in Safari auf das Teilen-Symbol (⬆️).\n2. Wähle „Zum Home-Bildschirm“.\n3. Tippe oben rechts auf „Hinzufügen“.');
+    } else {
+      alert('📲 So installierst du PURE LOGIC als App:\nÖffne dein Browser-Menü (⋮ / ⋯) und tippe auf „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.');
+    }
     return;
   }
   deferredPrompt.prompt();
   const { outcome } = await deferredPrompt.userChoice;
   if (outcome === 'accepted') {
     deferredPrompt = null;
-    document.getElementById('install-app-auth-btn')?.classList.add('hidden');
-    document.getElementById('install-app-dropdown-btn')?.classList.add('hidden');
+    updateInstallButtonsVisibility(true);
   }
 };
 
 document.addEventListener('DOMContentLoaded', async () => {
   console.log('PURE LOGIC • App initialisiert & Module geladen 🚀');
 
+  updateInstallButtonsVisibility();
   registerMainAppInitializer(initMainAppSession);
 
   initNetworkMonitor(() => {
