@@ -308,7 +308,7 @@
         </div>
       </div>
 
-      <!-- Punkt 48: Direkte Seite für Punkte & Campus-Hub -->
+      <!-- Punkt 48 & UX-Punkt 2: Aufgeräumter Punkte-Hub ohne redundante Doppel-Links -->
       <div id="tab-points" class="tab-content hidden" aria-label="Punkte und Campus-Hub">
         <div class="points-hub-shell">
           <div class="page-topbar container-box">
@@ -334,20 +334,11 @@
           <section class="container-box points-hub-section" aria-labelledby="points-hub-actions-heading">
             <h3 id="points-hub-actions-heading" class="points-hub-section-title" data-i18n="pointsHubActionsTitle">🧭 Campus-Funktionen & Services</h3>
             <div class="points-hub-actions-grid">
-              <button type="button" class="points-hub-tile" onclick="openStudyBuddyModal()"><span class="points-hub-tile-title" data-i18n="studyBuddyMenuBtn">🤝 Study Buddy Finder</span><span class="points-hub-tile-desc" data-i18n="studyBuddyMenuDesc">Passende Lernpartner nach Fach, Uni & Lernstil finden</span></button>
-              <button type="button" class="points-hub-tile" onclick="openCampusCalendar()"><span class="points-hub-tile-title">📅 Campus-Event-Kalender</span><span class="points-hub-tile-desc">Events entdecken, zusagen & als .ics exportieren</span></button>
-              <button type="button" class="points-hub-tile" onclick="openActiveSpotsModal()"><span class="points-hub-tile-title" data-i18n="activeSpotsTitle">📍 Aktuelle Partner-Spots</span><span class="points-hub-tile-desc">Aktive GPS-Drops & Wiener Partner-Locations</span></button>
-              <button type="button" class="points-hub-tile" onclick="openProfGuideModal()"><span class="points-hub-tile-title" data-i18n="profGuideTitle">📚 Prof-Rating & Survival Guide</span><span class="points-hub-tile-desc">Altklausuren-Tipps & Bewertungen (+15 P)</span></button>
-              <button type="button" class="points-hub-tile" onclick="openBlackboardModal()"><span class="points-hub-tile-title">📌 Schwarzes Brett (Marktplatz)</span><span class="points-hub-tile-desc">WG-Zimmer, Skripten & Lernpartner finden</span></button>
-              <button type="button" class="points-hub-tile" onclick="openCampusJobsModal()"><span class="points-hub-tile-title" data-i18n="jobsMenuBtn">💼 Job- & Praktikumsbörse</span><span class="points-hub-tile-desc">Werkstudentenjobs, Praktika & HiWi-Stellen</span></button>
-              <button type="button" class="points-hub-tile" onclick="openCampusMensaModal()"><span class="points-hub-tile-title" data-i18n="mensaMenuBtn">🍽️ Uni-Mensa Speiseplan</span><span class="points-hub-tile-desc">Tagesmenüs, Studi-Preise & Allergene</span></button>
-              <button type="button" class="points-hub-tile" onclick="openCreatorAnalyticsModal()"><span class="points-hub-tile-title" data-i18n="creatorStatsBtn">📊 Creator-Statistiken</span><span class="points-hub-tile-desc" data-i18n="creatorStatsBtnDesc">Aufrufe über Zeit, Reichweite & Top-Beiträge</span></button>
-              <button type="button" class="points-hub-tile" onclick="openGdprExportModal()"><span class="points-hub-tile-title" data-i18n="gdprBtn">📦 Meine Daten exportieren (DSGVO)</span><span class="points-hub-tile-desc" data-i18n="gdprBtnDesc">DSGVO Art. 15 / 20: Profil, Beiträge, Chats & Aktivitäten herunterladen</span></button>
-              <button type="button" class="points-hub-tile" data-open-group-chats onclick="openLectureGroupChatsModal()"><span class="points-hub-tile-title">🎓 Vorlesungs-Gruppenchats</span><span class="points-hub-tile-desc">Chats für Studiengänge & Lehrveranstaltungen</span></button>
+              <button type="button" class="points-hub-tile points-hub-tile-accent" onclick="openCampusQuizModal()"><span class="points-hub-tile-title">🧠 Tägliches Campus-Quiz</span><span class="points-hub-tile-desc">15 Sekunden pro Frage &amp; +25 Bonuspunkte</span></button>
+              <button type="button" class="points-hub-tile" onclick="openActiveSpotsModal()"><span class="points-hub-tile-title" data-i18n="activeSpotsTitle">📍 Aktuelle Partner-Spots</span><span class="points-hub-tile-desc">Aktive GPS-Drops &amp; Wiener Partner-Locations (+50 P)</span></button>
+              <button type="button" class="points-hub-tile" onclick="openProfGuideModal()"><span class="points-hub-tile-title" data-i18n="profGuideTitle">📚 Prof-Rating &amp; Survival Guide</span><span class="points-hub-tile-desc">Altklausuren-Tipps &amp; Bewertungen (+15 P)</span></button>
+              <button type="button" class="points-hub-tile" onclick="openBlackboardModal()"><span class="points-hub-tile-title">📌 Schwarzes Brett (Marktplatz)</span><span class="points-hub-tile-desc">WG-Zimmer, Skripten &amp; Lernpartner finden</span></button>
               <button type="button" class="points-hub-tile" onclick="toggleLectureMode()"><span class="points-hub-tile-title" data-i18n="lectureModeTitle">🎓 Lecture Mode (Fokus)</span><span class="points-hub-tile-desc">Ablenkungsfreie Notizen mit TXT/PDF-Export</span></button>
-              <button type="button" class="points-hub-tile" onclick="openCampusQuizModal()"><span class="points-hub-tile-title">🧠 Tägliches Campus-Quiz</span><span class="points-hub-tile-desc">15 Sekunden pro Frage & +25 Bonuspunkte</span></button>
-              <button type="button" class="points-hub-tile" onclick="switchTab('ranking'); if(window.loadRankingData) loadRankingData();"><span class="points-hub-tile-title">🏆 Wiener Uni-Duell & Top 100</span><span class="points-hub-tile-desc">Pro-Kopf-Hochschulwertung & Wall of Fame</span></button>
-              <button type="button" class="points-hub-tile points-hub-tile-accent" onclick="openMorePointsModal()"><span class="points-hub-tile-title" data-i18n="morePointsTitle">🎁 Mehr Punkte sammeln</span><span class="points-hub-tile-desc">Alle Bonus-Aktionen im Überblick</span></button>
               <button type="button" class="points-hub-tile points-hub-tile-install" id="install-app-dropdown-btn" onclick="installPWA()"><span class="points-hub-tile-title">📲 App auf Gerät installieren</span><span class="points-hub-tile-desc">PURE LOGIC direkt auf deinem Homescreen</span></button>
             </div>
           </section>
@@ -364,7 +355,7 @@
         </div>
       </div>
 
-      <!-- Punkt 48 & UX-Punkt 1: Direkte Profil-Seite mit 3 kompakten Unter-Tabs -->
+      <!-- Punkt 48, UX-Punkt 1 & UX-Punkt 2: Direkte Profil-Seite mit 3 Unter-Tabs ohne doppelte Links -->
       <div id="tab-profile" class="tab-content hidden">
         <div style="overflow-y: auto; flex: 1; padding: 4px; min-height: 0; height: 100%;">
           <div class="page-topbar container-box" style="margin-bottom: 12px; max-width: 600px;">
@@ -436,11 +427,6 @@
               <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">Teile deinen Status in deiner WhatsApp-Status oder Insta-Story und hol dir Extrapunkte!</p>
               <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
                 <button type="button" class="btn" onclick="shareProfileCard()" style="margin-top: 0; width: auto; background: var(--gradient-main); font-size: 12px; padding: 8px 14px;">📲 Profil in WhatsApp / Insta teilen</button>
-                <button type="button" class="btn btn-secondary" id="open-creator-stats-btn" data-i18n="creatorStatsBtn" onclick="if(window.openCreatorAnalyticsModal) window.openCreatorAnalyticsModal()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">📊 Creator-Statistiken</button>
-                <button type="button" class="btn btn-secondary" id="open-qr-card-btn" data-i18n="qrOpenCardBtn" onclick="if(window.openQrBusinessCardModal) window.openQrBusinessCardModal()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">🪪 QR-Visitenkarte</button>
-                <button type="button" class="btn btn-secondary" data-open-group-chats onclick="openLectureGroupChatsModal()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">🎓 Vorlesungs-Gruppenchats</button>
-                <button type="button" class="btn btn-secondary" id="open-gdpr-export-btn" data-i18n="gdprBtn" onclick="if(window.openGdprExportModal) window.openGdprExportModal()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">📦 Meine Daten exportieren (DSGVO)</button>
-                <button type="button" class="btn btn-secondary" id="push-permission-btn" onclick="requestPushPermission()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">🔔 Push aktivieren</button>
               </div>
             </div>
             <div id="profile-activity-feed" style="max-width: 600px; margin-bottom: 20px;"></div>
@@ -448,6 +434,13 @@
 
           <div id="profile-subpanel-settings" class="profile-subpanel hidden" role="tabpanel" aria-labelledby="profile-subtab-btn-settings">
             <section id="profile-privacy-settings-box" class="container-box hidden" aria-label="Datenschutz-Einstellungen" style="margin-bottom: 12px; max-width: 600px;"></section>
+            <div id="profile-data-export-box" class="container-box" style="margin-bottom: 12px; max-width: 600px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+              <div>
+                <h4 style="font-size: 13px; font-weight: 800; margin-bottom: 2px; color: var(--text);" data-i18n="gdprBtn">📦 Meine Daten exportieren (DSGVO)</h4>
+                <p style="font-size: 11px; color: var(--text-muted); margin: 0;" data-i18n="gdprBtnDesc">DSGVO Art. 15 / 20: Profil, Beiträge, Chats & Aktivitäten herunterladen</p>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="open-gdpr-export-btn" data-i18n="gdprBtn" onclick="if(window.openGdprExportModal) window.openGdprExportModal()" style="margin: 0; font-weight: 800;">📦 Meine Daten exportieren (DSGVO)</button>
+            </div>
             <div id="profile-edit-box" class="container-box" style="max-width: 600px; margin-bottom: 20px;">
               <h4 style="font-size: 14px; font-weight: 800; margin-bottom: 10px; color: var(--primary-text);" data-i18n="profileEditSectionTitle">✏️ Profil bearbeiten</h4>
               <label for="profile-username" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Benutzername (Handle):</label>
@@ -561,15 +554,11 @@
   <div id="more-points-modal" class="hidden tab-content" role="dialog" aria-modal="true" aria-labelledby="more-points-modal-title" style="align-items: center; justify-content: center; position: absolute; top:0; left:0; width:100%; height:100%; background: rgba(9, 13, 22, 0.9); z-index: 100;">
     <div class="container-box" style="width: 100%; max-width: 400px; margin: 10px;">
       <h3 id="more-points-modal-title" style="margin-bottom: 4px; font-weight: 900; color: var(--primary);">🎁 Mehr Punkte sammeln</h3>
-      <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 14px; line-height: 1.4;">Wähle eine Methode, um deinen Punktestand und dein Uni-Ranking zu pushen:</p>
+      <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 14px; line-height: 1.4;">Wähle eine Methode, um deinen Punktestand zu pushen:</p>
       <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px;">
-        <button type="button" onclick="closeMorePointsModal(); openCampusQuizModal();" style="text-align: left; width: 100%; background: rgba(99,102,241,0.15); border: 1px solid rgba(99,102,241,0.3); padding: 12px; border-radius: 12px; cursor: pointer;"><div style="font-weight: 800; font-size: 13px; color: var(--primary-text); margin-bottom: 2px;">🧠 Tägliches Campus- & Allgemein-Quiz</div><div style="font-size: 11px; color: var(--text-muted);">Teste dein Wissen in 15 Sek. pro Frage & hol dir Bonuspunkte!</div></button>
-        <button type="button" onclick="closeMorePointsModal(); openActiveSpotsModal();" style="text-align: left; width: 100%; background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.3); padding: 12px; border-radius: 12px; cursor: pointer;"><div style="font-weight: 800; font-size: 13px; color: var(--admin); margin-bottom: 2px;">📍 Vor-Ort Campus-Drops</div><div style="font-size: 11px; color: var(--text-muted);">Checke aktive Partner-Spots in Wien ab.</div></button>
-        <button type="button" onclick="closeMorePointsModal(); openBlackboardModal();" style="text-align: left; width: 100%; background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.3); padding: 12px; border-radius: 12px; cursor: pointer;"><div style="font-weight: 800; font-size: 13px; color: var(--success); margin-bottom: 2px;">📌 Schwarzes Brett (Marktplatz)</div><div style="font-size: 11px; color: var(--text-muted);">Finde WG-Zimmer, Skripten & Lernpartner.</div></button>
-        <button type="button" onclick="closeMorePointsModal(); openStudyBuddyModal();" style="text-align: left; width: 100%; background: rgba(99,102,241,0.12); border: 1px solid rgba(99,102,241,0.35); padding: 12px; border-radius: 12px; cursor: pointer;"><div style="font-weight: 800; font-size: 13px; color: var(--primary-text); margin-bottom: 2px;" data-i18n="studyBuddyMenuBtn">🤝 Study Buddy Finder</div><div style="font-size: 11px; color: var(--text-muted);" data-i18n="studyBuddyMenuDesc">Passende Lernpartner nach Fach, Uni & Lernstil finden</div></button>
-        <button type="button" onclick="closeMorePointsModal(); openCampusJobsModal();" style="text-align: left; width: 100%; background: rgba(56,189,248,0.15); border: 1px solid rgba(56,189,248,0.3); padding: 12px; border-radius: 12px; cursor: pointer;"><div style="font-weight: 800; font-size: 13px; color: var(--primary-text); margin-bottom: 2px;" data-i18n="jobsMenuBtn">💼 Job- & Praktikumsbörse</div><div style="font-size: 11px; color: var(--text-muted);">Finde Werkstudentenjobs, Praktika & HiWi-Stellen.</div></button>
-        <button type="button" onclick="closeMorePointsModal(); openCampusMensaModal();" style="text-align: left; width: 100%; background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3); padding: 12px; border-radius: 12px; cursor: pointer;"><div style="font-weight: 800; font-size: 13px; color: var(--success); margin-bottom: 2px;" data-i18n="mensaMenuBtn">🍽️ Uni-Mensa Speiseplan</div><div style="font-size: 11px; color: var(--text-muted);">Checke tägliche Menüs, Preise & Allergene deiner Mensa.</div></button>
-        <button type="button" onclick="closeMorePointsModal(); switchTab('profile');" style="text-align: left; width: 100%; background: rgba(236,72,153,0.15); border: 1px solid rgba(236,72,153,0.3); padding: 12px; border-radius: 12px; cursor: pointer;"><div style="font-weight: 800; font-size: 13px; color: var(--accent); margin-bottom: 2px;">📲 Profil & Social Sharing</div><div style="font-size: 11px; color: var(--text-muted);">Teile deine Erfolge in WhatsApp / Insta für Hype-Punkte.</div></button>
+        <button type="button" onclick="closeMorePointsModal(); openCampusQuizModal();" style="text-align: left; width: 100%; background: rgba(99,102,241,0.15); border: 1px solid rgba(99,102,241,0.3); padding: 12px; border-radius: 12px; cursor: pointer;"><div style="font-weight: 800; font-size: 13px; color: var(--primary-text); margin-bottom: 2px;">🧠 Tägliches Campus- & Allgemein-Quiz</div><div style="font-size: 11px; color: var(--text-muted);">Teste dein Wissen in 15 Sek. pro Frage & hol dir +25 P!</div></button>
+        <button type="button" onclick="closeMorePointsModal(); openActiveSpotsModal();" style="text-align: left; width: 100%; background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.3); padding: 12px; border-radius: 12px; cursor: pointer;"><div style="font-weight: 800; font-size: 13px; color: var(--admin); margin-bottom: 2px;">📍 Vor-Ort Campus-Drops</div><div style="font-size: 11px; color: var(--text-muted);">Checke aktive Partner-Spots in Wien ab (+50 P).</div></button>
+        <button type="button" onclick="closeMorePointsModal(); openProfGuideModal();" style="text-align: left; width: 100%; background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.3); padding: 12px; border-radius: 12px; cursor: pointer;"><div style="font-weight: 800; font-size: 13px; color: var(--success); margin-bottom: 2px;">📚 Prof-Rating & Survival Guide</div><div style="font-size: 11px; color: var(--text-muted);">Teile deine Vorlesungs-Tipps (+15 P).</div></button>
       </div>
       <button type="button" class="btn btn-secondary" onclick="closeMorePointsModal()">Schließen</button>
     </div>
