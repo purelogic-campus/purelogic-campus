@@ -182,8 +182,8 @@
       </div>
 
       <div id="tab-live" class="tab-content hidden">
-        <div style="padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; background: var(--surface-subtle);">
-          <div class="category-group" id="live-filter-group" style="margin: 0; overflow-x: auto;">
+        <div style="padding: 10px 16px; display: flex; justify-content: flex-start; align-items: center; flex-shrink: 0; background: var(--surface-subtle);">
+          <div class="category-group" id="live-filter-group" style="margin: 0; overflow-x: auto; width: 100%;">
             <button type="button" class="cat-pill active" onclick="setLiveFilter(this, 'Alle')">Alle</button>
             <button type="button" class="cat-pill" data-i18n="liveFilterPodcast" onclick="setLiveFilter(this, '🎙️ Podcast')">🎙️ Podcast</button>
             <button type="button" class="cat-pill" onclick="setLiveFilter(this, '💬 Plaudern')">💬 Plaudern</button>
@@ -191,7 +191,6 @@
             <button type="button" class="cat-pill" onclick="setLiveFilter(this, '🎵 Musik')">🎵 Musik</button>
             <button type="button" class="cat-pill" onclick="setLiveFilter(this, '📚 Lernen')">📚 Lernen</button>
           </div>
-          <button type="button" class="btn" id="start-stream-btn" style="width: auto; margin: 0; padding: 6px 12px; font-size: 11px;" onclick="handlePreLiveCheck()">+ Start</button>
         </div>
         <div class="reel-card-wrapper" id="live-streams-list" style="flex: 1; overflow-y: auto; scroll-snap-type: y mandatory; padding: 10px 0;">
           <p style="color: var(--text-muted); font-size: 12px; text-align:center; padding: 20px;">Lade aktive Live-Streams...</p>
@@ -343,8 +342,6 @@
               <button type="button" class="points-hub-tile" onclick="openCampusJobsModal()"><span class="points-hub-tile-title" data-i18n="jobsMenuBtn">💼 Job- & Praktikumsbörse</span><span class="points-hub-tile-desc">Werkstudentenjobs, Praktika & HiWi-Stellen</span></button>
               <button type="button" class="points-hub-tile" onclick="openCampusMensaModal()"><span class="points-hub-tile-title" data-i18n="mensaMenuBtn">🍽️ Uni-Mensa Speiseplan</span><span class="points-hub-tile-desc">Tagesmenüs, Studi-Preise & Allergene</span></button>
               <button type="button" class="points-hub-tile" onclick="openCreatorAnalyticsModal()"><span class="points-hub-tile-title" data-i18n="creatorStatsBtn">📊 Creator-Statistiken</span><span class="points-hub-tile-desc" data-i18n="creatorStatsBtnDesc">Aufrufe über Zeit, Reichweite & Top-Beiträge</span></button>
-              <button type="button" class="points-hub-tile" onclick="openStreamerModerationDbModal()"><span class="points-hub-tile-title" data-i18n="modDbHubTitle">🛡️ Streamer Mute- & Bann-Datenbank</span><span class="points-hub-tile-desc" data-i18n="modDbHubDesc">Durchsuche alle ausgesprochenen Mutes, Timeouts & Bans inkl. Gründen</span></button>
-              <button type="button" class="points-hub-tile" onclick="openUnbanAppealModal()"><span class="points-hub-tile-title" data-i18n="unbanAppealModalTitle">🙏 Entbannungsantrag stellen</span><span class="points-hub-tile-desc" data-i18n="unbanAppealModalSubtitle">Gib deine Fallnummer und eine sachliche Nachricht an den Streamer ein.</span></button>
               <button type="button" class="points-hub-tile" onclick="openGdprExportModal()"><span class="points-hub-tile-title" data-i18n="gdprBtn">📦 Meine Daten exportieren (DSGVO)</span><span class="points-hub-tile-desc" data-i18n="gdprBtnDesc">DSGVO Art. 15 / 20: Profil, Beiträge, Chats & Aktivitäten herunterladen</span></button>
               <button type="button" class="points-hub-tile" data-open-group-chats onclick="openLectureGroupChatsModal()"><span class="points-hub-tile-title">🎓 Vorlesungs-Gruppenchats</span><span class="points-hub-tile-desc">Chats für Studiengänge & Lehrveranstaltungen</span></button>
               <button type="button" class="points-hub-tile" onclick="toggleLectureMode()"><span class="points-hub-tile-title" data-i18n="lectureModeTitle">🎓 Lecture Mode (Fokus)</span><span class="points-hub-tile-desc">Ablenkungsfreie Notizen mit TXT/PDF-Export</span></button>
@@ -400,6 +397,16 @@
             </div>
             <div id="profile-staff-verification-box" style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;"></div>
           </div>
+          <section id="profile-live-tools-box" class="container-box" aria-label="Live-Studio, Ranking und Moderation" style="margin-bottom: 12px; max-width: 600px;">
+            <h4 style="font-size: 13px; font-weight: 800; margin-bottom: 4px; color: var(--primary-text);">🎥 Live-Studio, Ranking &amp; Moderation</h4>
+            <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">Verwalte dein Creator-Studio, Streamer-Ranking, deine Straf-DB und Entbannungsanträge direkt hier.</p>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px;">
+              <button type="button" id="profile-unban-appeal-btn" class="btn btn-secondary btn-sm" data-i18n="unbanAppealBtn" onclick="if(window.openUnbanAppealModal) window.openUnbanAppealModal()" style="margin-top: 0; font-weight: 800;">🙏 Entbannungsantrag</button>
+              <button type="button" id="profile-mod-db-btn" class="btn btn-secondary btn-sm" data-i18n="modDbBtn" onclick="if(window.openStreamerModerationDbModal) window.openStreamerModerationDbModal()" style="margin-top: 0; font-weight: 800;">📋 Straf-DB</button>
+              <button type="button" id="profile-creator-studio-btn" class="btn btn-secondary btn-sm" onclick="if(window.openCreatorStudioModal) window.openCreatorStudioModal()" style="margin-top: 0; font-weight: 800;">💎 Studio</button>
+              <button type="button" id="profile-streamer-ranking-btn" class="btn btn-secondary btn-sm" onclick="if(window.openStreamerRankingModal) window.openStreamerRankingModal()" style="margin-top: 0; font-weight: 800;">🏆 Ranking</button>
+            </div>
+          </section>
           <section id="my-profile-highlights-section" class="story-highlights-section container-box" aria-label="Story-Highlights" style="margin-bottom: 12px; max-width: 600px;"></section>
           <div class="container-box" id="profile-feed-search-box" style="margin-bottom: 12px; max-width: 600px;">
             <label for="feed-search-input" style="font-size: 11px; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: 6px;">🔍 Feed nach Beiträgen oder #Hashtags durchsuchen:</label>
@@ -498,7 +505,7 @@
         <button type="button" class="tab-btn active" aria-current="page" onclick="switchTab('reels')" id="btn-tab-reels">✨ Feed</button>
         <button type="button" class="tab-btn" onclick="switchTab('feed')" id="btn-tab-feed">💬 Treffen</button>
         <div class="tab-btn-action-container">
-          <button type="button" class="tab-btn-action" onclick="openUploadModal(); if(window.injectNewPostPollOption) injectNewPostPollOption();" title="Beitrag erstellen" aria-label="Neuen Beitrag erstellen">+</button>
+          <button type="button" class="tab-btn-action" onclick="openUploadModal(); if(window.injectNewPostPollOption) injectNewPostPollOption();" title="Beitrag, Live oder Podcast erstellen" aria-label="Neuen Beitrag, Live oder Podcast erstellen">+</button>
         </div>
         <button type="button" class="tab-btn" onclick="switchTab('global')" id="btn-tab-global">⚡ Chat</button>
         <button type="button" class="tab-btn" onclick="switchTab('inbox')" id="btn-tab-inbox">📬 Postfach</button>
@@ -624,10 +631,15 @@
   <div id="media-upload-modal" class="hidden tab-content" role="dialog" aria-modal="true" aria-labelledby="media-upload-modal-title" style="align-items: center; justify-content: center; position: absolute; top:0; left:0; width:100%; height:100%; background: rgba(9, 13, 22, 0.92); z-index: 150; backdrop-filter: blur(8px);">
     <div class="container-box" style="width: 100%; max-width: 440px; max-height: 90vh; overflow-y: auto; margin: 16px; border: 1px solid rgba(99, 102, 241, 0.4); box-shadow: 0 15px 35px rgba(0, 0, 0, 0.8), 0 0 20px rgba(99, 102, 241, 0.15);">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-        <h3 id="media-upload-modal-title" style="font-size: 16px; font-weight: 900; background: var(--gradient-main); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">🎬 Cyberpunk Media Uploader</h3>
+        <h3 id="media-upload-modal-title" style="font-size: 16px; font-weight: 900; background: var(--gradient-main); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">✨ Neuer Beitrag • Live • Podcast</h3>
         <button type="button" onclick="closeMediaUploadModal()" aria-label="Upload-Modal schließen" style="background: transparent; border: none; color: var(--text-muted); font-size: 16px; cursor: pointer;">✕</button>
       </div>
-      <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 14px; line-height: 1.4;">Teile deine Confession oder Clips im Campus-Feed. Videos werden automatisch auf max. 30 Sekunden optimiert.</p>
+      <div id="create-mode-choice-bar" role="group" aria-label="Erstellungsart wählen" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px;">
+        <button type="button" id="create-choice-post-btn" class="btn btn-sm" aria-pressed="true" style="margin: 0; padding: 9px 6px; font-size: 11px; font-weight: 900; background: var(--gradient-main); border-radius: 10px;">🎬 Beitrag</button>
+        <button type="button" id="create-choice-live-btn" class="btn btn-secondary btn-sm" onclick="closeMediaUploadModal(); if(window.handlePreLiveCheck) window.handlePreLiveCheck('video');" style="margin: 0; padding: 9px 6px; font-size: 11px; font-weight: 900; border-radius: 10px; border: 1px solid rgba(239, 68, 68, 0.45); color: var(--danger);">🔴 Live</button>
+        <button type="button" id="create-choice-podcast-btn" class="btn btn-secondary btn-sm" onclick="closeMediaUploadModal(); if(window.handlePreLiveCheck) window.handlePreLiveCheck('audio');" style="margin: 0; padding: 9px 6px; font-size: 11px; font-weight: 900; border-radius: 10px; border: 1px solid rgba(129, 140, 248, 0.5); color: var(--primary-text);">🎙️ Podcast</button>
+      </div>
+      <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 14px; line-height: 1.4;">Wähle oben zwischen Beitrag (Foto/Video), Video-Live oder Audio-Podcast. Videos werden auf max. 30 Sekunden optimiert.</p>
       <label for="media-file-input" style="font-size: 11px; font-weight: 700; color: var(--primary-text); display: block; margin-bottom: 6px;">Mediendatei auswählen (Video / Foto):</label>
       <div style="border: 2px dashed rgba(99, 102, 241, 0.35); background: var(--surface-subtle); padding: 16px; border-radius: 12px; text-align: center; margin-bottom: 12px;">
         <input type="file" id="media-file-input" accept="video/*,image/*" onchange="handleMediaSelection(event)" style="font-size: 11px; color: var(--text-muted); width: 100%; cursor: pointer;">

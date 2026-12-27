@@ -6,7 +6,6 @@ import { renderOfflineBanner, isNetworkError } from '../network.js';
 import { loadStreamModerators, isStreamModerator, canModerateStream, setLiveModerationContext, clearStreamModerators, subscribeToStreamModerators, unsubscribeFromStreamModerators, syncModeratorsFromBroadcast, openModeratorManagerModal, closeModeratorManagerModal } from './live-moderation.js';
 import { flushPendingModerationEmails } from './live-moderation-mail.js';
 import { openStreamerModerationDbModal, closeStreamerModerationDbModal } from './live-moderation-history.js';
-import { getModDbLabel } from './live-moderation-i18n.js';
 import { openUnbanAppealModal } from './live-unban-appeals.js';
 import { openCreatorStudioModal, closeCreatorStudioModal, openCheerTipModal, closeCheerTipModal } from './creator-rewards.js';
 import { isPodcastStream, initPodcastRoomStage, cleanupPodcastRoom, handlePodcastSignal, setPodcastHostMicState, setPodcastRemoteStream, syncPodcastMuteForAllElements, updatePodcastModerationPermission } from './podcast-room.js';
@@ -15,7 +14,6 @@ import {
   resetLiveSanctionsContext,
   getActiveChatMuteRecord,
   syncViewerChatMuteBannerIfActive,
-  isSanctionCurrentlyActive,
   formatRemainingTimeoutLabel,
   showStreamSanctionConfirmModal,
   closeStreamSanctionConfirmModal,
@@ -269,38 +267,10 @@ async function awardHostLikePoint(hostEmail) {
 }
 
 function ensureLiveRankingButtonInLiveTab() {
-  const startBtn = document.getElementById('start-stream-btn');
-  if (!startBtn || !startBtn.parentElement) return;
-  if (!document.getElementById('open-unban-appeal-btn')) {
-    const appealBtn = document.createElement('button');
-    appealBtn.id = 'open-unban-appeal-btn'; appealBtn.type = 'button'; appealBtn.className = 'btn btn-secondary';
-    appealBtn.setAttribute('data-i18n', 'unbanAppealBtn');
-    appealBtn.textContent = getModDbLabel('unbanAppealBtn', '🙏 Entbannungsantrag');
-    appealBtn.title = getModDbLabel('unbanAppealModalTitle', 'Entbannungsantrag mit Fallnummer stellen');
-    appealBtn.style.cssText = 'width:auto;margin:0 6px 0 0;padding:6px 10px;font-size:11px;flex-shrink:0;';
-    appealBtn.onclick = () => openUnbanAppealModal();
-    startBtn.parentElement.insertBefore(appealBtn, startBtn);
-  }
-  if (!document.getElementById('open-streamer-mod-db-btn')) {
-    const dbBtn = document.createElement('button');
-    dbBtn.id = 'open-streamer-mod-db-btn'; dbBtn.type = 'button'; dbBtn.className = 'btn btn-secondary';
-    dbBtn.setAttribute('data-i18n', 'modDbBtn');
-    dbBtn.textContent = getModDbLabel('modDbBtn', '📋 Straf-DB');
-    dbBtn.title = getModDbLabel('modDbHubTitle', 'Durchsuchbare Datenbank für Mutes & Bans öffnen');
-    dbBtn.style.cssText = 'width:auto;margin:0 6px 0 0;padding:6px 10px;font-size:11px;flex-shrink:0;';
-    dbBtn.onclick = () => openStreamerModerationDbModal();
-    startBtn.parentElement.insertBefore(dbBtn, startBtn);
-  }
-  if (!document.getElementById('open-creator-studio-btn')) {
-    const sBtn = document.createElement('button'); sBtn.id = 'open-creator-studio-btn'; sBtn.type = 'button'; sBtn.className = 'btn btn-secondary'; sBtn.textContent = '💎 Studio';
-    sBtn.title = 'Creator-Studio, Partner-Level & Prämien öffnen'; sBtn.style.cssText = 'width:auto;margin:0 6px 0 0;padding:6px 10px;font-size:11px;flex-shrink:0;';
-    sBtn.onclick = () => openCreatorStudioModal(); startBtn.parentElement.insertBefore(sBtn, startBtn);
-  }
-  if (!document.getElementById('open-streamer-ranking-btn')) {
-    const btn = document.createElement('button'); btn.id = 'open-streamer-ranking-btn'; btn.type = 'button'; btn.className = 'btn btn-secondary'; btn.textContent = '🏆 Ranking';
-    btn.title = 'Monatliches Streamer-Ranking öffnen'; btn.style.cssText = 'width:auto;margin:0 6px 0 0;padding:6px 10px;font-size:11px;flex-shrink:0;';
-    btn.onclick = () => openStreamerRankingModal(); startBtn.parentElement.insertBefore(btn, startBtn);
-  }
+  // Entbannungsantrag, Straf-DB, Studio, Ranking & Start werden nicht mehr in die Live-Leiste injiziert
+  ['open-unban-appeal-btn', 'open-streamer-mod-db-btn', 'open-creator-studio-btn', 'open-streamer-ranking-btn', 'start-stream-btn'].forEach((id) => {
+    document.getElementById(id)?.remove();
+  });
 }
 
 export function openStreamerRankingModal() {
@@ -494,7 +464,7 @@ function initWebRtcSignaling(streamId, isHost) {
     if (String(payload.type || '').startsWith('podcast-')) { await handlePodcastSignal(payload); return; }
     if (isHost) {
       if (payload.type === 'viewer-join' && payload.from) { await createHostPeerForViewer(payload.from); return; }
-      if (payload.type === 'answer' && payload.from && payload.sdp) { const pc = hostPeerConnections.get(payload.from); if (pc) { try { await pc.setRemoteDescription(new RTCIceDescription ? new RTCSessionDescription(payload.sdp) : new RTCSessionDescription(payload.sdp)); await flushPendingIceCandidates(pc, hostPendingCandidates.get(payload.from)); } catch (err) { console.warn('Host setRemoteDescription Fehler:', err); } } return; }
+      if (payload.type === 'answer' && payload.from && payload.sdp) { const pc = hostPeerConnections.get(payload.from); if (pc) { try { await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp)); await flushPendingIceCandidates(pc, hostPendingCandidates.get(payload.from)); } catch (err) { console.warn('Host setRemoteDescription Fehler:', err); } } return; }
       if (payload.type === 'ice' && payload.from && payload.candidate) { const pc = hostPeerConnections.get(payload.from); if (!pc) return; if (pc.remoteDescription) { try { await pc.addIceCandidate(new RTCIceCandidate(payload.candidate)); } catch (_e) {} } else { const q = hostPendingCandidates.get(payload.from) || []; q.push(payload.candidate); hostPendingCandidates.set(payload.from, q); } return; }
       if (payload.type === 'viewer-leave' && payload.from) { closeHostPeerConnection(payload.from); return; }
     } else {
@@ -782,16 +752,27 @@ function triggerGiftAnimationIfNeeded(msg) {
   animatedGiftMsgIds.add(msgKey); playLiveGiftAnimation(msg.message_text, msg.sender_email || 'Jemand');
 }
 
-export async function handlePreLiveCheck() {
+export async function handlePreLiveCheck(preferredMode = 'video') {
   if (!state.currentUserEmail) { alert('Bitte logge dich zuerst ein, um einen Live-Stream oder Podcast-Raum zu starten!'); return; }
   if (!canPollNetwork()) { renderOfflineBanner(true); alert('Du bist aktuell offline. Bitte verbinde dich mit dem Internet, um einen Live-Stream zu starten.'); return; }
-  isHostMicMuted = false; isHostCamHidden = false; currentCameraFacingMode = 'user'; selectedStreamMode = 'video';
-  try {
-    localStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-  } catch (videoErr) {
-    console.warn('Kamera nicht verfügbar, versuche Audio-Only Fallback für Podcast-Raum:', videoErr);
-    try { localStream = await navigator.mediaDevices.getUserMedia({ video: false, audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); selectedStreamMode = 'audio'; }
-    catch (audioErr) { console.warn('Mikrofon-Zugriff verweigert:', audioErr); alert('Für Video-Live werden Kamera & Mikrofon benötigt, für einen Podcast-Raum mindestens das Mikrofon.'); return; }
+  isHostMicMuted = false; isHostCamHidden = false; currentCameraFacingMode = 'user';
+  selectedStreamMode = preferredMode === 'audio' ? 'audio' : 'video';
+  if (selectedStreamMode === 'audio') {
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({ video: false, audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    } catch (audioErr) {
+      console.warn('Mikrofon-Zugriff verweigert:', audioErr);
+      alert('Für einen Podcast-Raum wird Zugriff auf dein Mikrofon benötigt.');
+      return;
+    }
+  } else {
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    } catch (videoErr) {
+      console.warn('Kamera nicht verfügbar, versuche Audio-Only Fallback für Podcast-Raum:', videoErr);
+      try { localStream = await navigator.mediaDevices.getUserMedia({ video: false, audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); selectedStreamMode = 'audio'; }
+      catch (audioErr) { console.warn('Mikrofon-Zugriff verweigert:', audioErr); alert('Für Video-Live werden Kamera & Mikrofon benötigt, für einen Podcast-Raum mindestens das Mikrofon.'); return; }
+    }
   }
   showPreLivePreviewModal();
 }
@@ -943,7 +924,7 @@ export async function loadLiveStreams() {
   }
   if (error || !streams || streams.length === 0) {
     if (error && isNetworkError(error)) renderOfflineBanner(true);
-    liveList.innerHTML = `<div style="text-align:center;padding:40px 20px;"><p style="color:var(--text-muted);font-size:13px;margin-bottom:12px;">Keine Streams oder Podcast-Räume für "${escapeHtml(currentActiveFilter)}".</p><p style="color:var(--text-muted);font-size:11px;">Starte deinen eigenen Video-Stream oder Audio-Podcast mit "+ Start"!</p></div>`;
+    liveList.innerHTML = `<div style="text-align:center;padding:40px 20px;"><p style="color:var(--text-muted);font-size:13px;margin-bottom:12px;">Keine Streams oder Podcast-Räume für "${escapeHtml(currentActiveFilter)}".</p><p style="color:var(--text-muted);font-size:11px;">Starte deinen eigenen Video-Stream oder Audio-Podcast über "+ Neuer Beitrag"!</p></div>`;
     return;
   }
   const followedSet = await loadCombinedFollowingSet(), nowMs = Date.now();
@@ -1373,5 +1354,6 @@ window.playGiftSound = playGiftSound;
 window.openStreamerRankingModal = openStreamerRankingModal;
 window.closeStreamerRankingModal = closeStreamerRankingModal;
 window.loadMonthlyStreamerRanking = loadMonthlyStreamerRanking;
+window.openCreatorStudioModal = openCreatorStudioModal;
 window.resetLiveInactivityTimer = resetLiveInactivityTimer;
 window.getLiveInactivityStatus = () => ({ activeStreamId, activeStreamMode, isHost: inactivityIsHost, idleMs: Date.now() - lastLiveActivityAt, remainingMs: Math.max(0, INACTIVITY_TIMEOUT_MS - (Date.now() - lastLiveActivityAt)) });

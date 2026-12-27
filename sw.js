@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pure-logic-v2.2.26';
+const CACHE_NAME = 'pure-logic-v2.2.27';
 
 // Definition aller statischen Assets inkl. Icons, 10 Länderflaggen und aller Module
 const STATIC_ASSETS = [
@@ -105,10 +105,7 @@ function createOfflineFallbackResponse(request) {
   const acceptsJson = (request.headers.get('accept') || '').includes('application/json');
   if (acceptsJson) {
     return new Response(
-      JSON.stringify({
-        offline: true,
-        error: 'Keine Internetverbindung. Bitte verbinde dich erneut, um Live-Daten abzurufen.'
-      }),
+      JSON.stringify({ offline: true, error: 'Keine Internetverbindung. Bitte verbinde dich erneut, um Live-Daten abzurufen.' }),
       { status: 503, headers: { 'Content-Type': 'application/json; charset=utf-8' } }
     );
   }
