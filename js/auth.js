@@ -8,9 +8,18 @@ import { getAccountTypeLabel } from './features/account-type-i18n.js';
 import { recordUserLoginForFeedFeedback, loadFeedFeedbackLoginState, resetFeedFeedbackLoginState } from './features/feed-feedback.js';
 
 let mainAppSessionInitializer = null;
+let recoveryPromptActive = false;
 
 export function registerMainAppInitializer(fn) {
   mainAppSessionInitializer = typeof fn === 'function' ? fn : null;
+}
+
+function getAuthRedirectUrl() {
+  try {
+    const { origin, pathname } = window.location;
+    if (origin && /^https?:\/\//i.test(origin)) return `${origin}${pathname || '/'}`;
+  } catch {}
+  return undefined;
 }
 
 function isValidEmailFormat(email) {
@@ -70,6 +79,26 @@ export function showRegMsg(text, type = 'error') {
     msgBox.style.background = 'rgba(16, 185, 129, 0.1)';
     msgBox.style.color = '#10b981';
     msgBox.style.border = '1px solid rgba(16, 185, 129, 0.2)';
+  }
+}
+
+export async function resendConfirmationEmail(explicitEmail = '') {
+  const targetEmail = (explicitEmail || document.getElementById('reg-email')?.value || document.getElementById('email')?.value || '').trim();
+  if (!isValidEmailFormat(targetEmail)) {
+    showRegMsg('Bitte gib zuerst eine gültige E-Mail-Adresse ein.', 'error');
+    return;
+  }
+  try {
+    const emailRedirectTo = getAuthRedirectUrl();
+    const { error } = await _supabase.auth.resend({
+      type: 'signup',
+      email: targetEmail,
+      options: emailRedirectTo ? { emailRedirectTo } : undefined
+    });
+    if (error) throw error;
+    showRegMsg('Bestätigungs-Link wurde erneut an ' + targetEmail + ' gesendet! Bitte prüfe auch deinen Spam-Ordner.', 'success');
+  } catch (err) {
+    showRegMsg('Erneutes Senden fehlgeschlagen (evtl. E-Mail-Limit in Supabase erreicht): ' + (err?.message || 'Unbekannter Fehler'), 'error');
   }
 }
 
@@ -145,37 +174,73 @@ export async function submitRegistration() {
 
   try {
     const resolved = resolveAccountMeta(email, { account_type: accountType, university, full_name: fullName });
-    const { data, error } = await _supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          full_name: resolved.fullName,
-          account_type: resolved.accountType,
-          university: resolved.university
-        }
+    const emailRedirectTo = getAuthRedirectUrl();
+    const signUpOptions = {
+      data: {
+        full_name: resolved.fullName,
+        account_type: resolved.accountType,
+        university: resolved.university
       }
-    });
+    };
+    if (emailRedirectTo) signUpOptions.emailRedirectTo = emailRedirectTo;
+
+    const { data, error } = await _supabase.auth.signUp({ email, password, options: signUpOptions });
     if (error) throw error;
 
+    // Supabase sendet bei bereits existierenden E-Mails keine Mail und liefert identities: []
+    if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      showRegMsg('Diese E-Mail-Adresse ist bereits registriert. Bitte logge dich ein oder nutze „Passwort vergessen?“.', 'error');
+      return;
+    }
+
     if (data?.user?.email && data?.session) {
-      await checkAndCreateUserRecord(data.user.email, {
+      const activeEmail = data.user.email;
+      state.currentUserEmail = activeEmail;
+      await checkAndCreateUserRecord(activeEmail, {
         account_type: resolved.accountType,
         university: resolved.university,
         full_name: resolved.fullName
       });
+      await recordUserLoginForFeedFeedback(activeEmail);
+      showRegMsg(
+        accountType === 'student'
+          ? 'Studenten-Account erstellt! Du wirst direkt angemeldet... 🚀'
+          : 'Community-Account erstellt! Du wirst direkt angemeldet... 🚀',
+        'success'
+      );
+      setTimeout(() => {
+        if (typeof window.closeRegisterModal === 'function') window.closeRegisterModal();
+        else document.getElementById('register-modal')?.classList.add('hidden');
+        initMainApp();
+      }, 1000);
+      return;
     }
 
     const msg = accountType === 'student'
-      ? 'Studenten-Account erstellt! Bitte bestätige deine .ac.at-E-Mail-Adresse im Postfach.'
-      : 'Community-Account erstellt! Bitte bestätige deine E-Mail-Adresse im Postfach.';
+      ? 'Studenten-Account erstellt! Bitte bestätige deine .ac.at-E-Mail-Adresse im Postfach (auch Spam-Ordner prüfen).'
+      : 'Community-Account erstellt! Bitte bestätige den Link in deinem E-Mail-Postfach (auch Spam-Ordner prüfen).';
     showRegMsg(msg, 'success');
-    setTimeout(() => {
-      if (typeof window.closeRegisterModal === 'function') window.closeRegisterModal();
-      else document.getElementById('register-modal')?.classList.add('hidden');
-    }, 3000);
+
+    const msgBox = document.getElementById('reg-msg');
+    if (msgBox) {
+      const resendBtn = document.createElement('button');
+      resendBtn.type = 'button';
+      resendBtn.className = 'btn btn-secondary btn-sm';
+      resendBtn.style.marginTop = '8px';
+      resendBtn.textContent = '📩 Bestätigungs-Link erneut senden';
+      resendBtn.onclick = () => resendConfirmationEmail(email);
+      msgBox.appendChild(document.createElement('br'));
+      msgBox.appendChild(resendBtn);
+    }
   } catch (err) {
-    showRegMsg('Registrierungs-Fehler: ' + (err?.message || 'Unbekannter Fehler'), 'error');
+    const rawMsg = err?.message || 'Unbekannter Fehler';
+    const isRateLimit = /rate limit|too many|429/i.test(rawMsg);
+    showRegMsg(
+      isRateLimit
+        ? 'Zu viele E-Mails in kurzer Zeit (Supabase E-Mail-Limit). Bitte warte kurz oder konfiguriere eigenes SMTP im Supabase-Dashboard.'
+        : 'Registrierungs-Fehler: ' + rawMsg,
+      'error'
+    );
   }
 }
 
@@ -220,34 +285,41 @@ export async function handleSignup(options = {}) {
     sessionStorage.clear();
     state.currentUserEmail = null;
 
-    const { data, error } = await _supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          email_confirm: true,
-          full_name: resolved.fullName,
-          account_type: resolved.accountType,
-          university: resolved.university
-        }
+    const emailRedirectTo = getAuthRedirectUrl();
+    const signUpOptions = {
+      data: {
+        email_confirm: true,
+        full_name: resolved.fullName,
+        account_type: resolved.accountType,
+        university: resolved.university
       }
-    });
+    };
+    if (emailRedirectTo) signUpOptions.emailRedirectTo = emailRedirectTo;
+
+    const { data, error } = await _supabase.auth.signUp({ email, password, options: signUpOptions });
     if (error) throw error;
 
+    if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      showAuthMsg('Diese E-Mail-Adresse ist bereits registriert. Bitte logge dich ein oder nutze „Passwort vergessen?“.', 'error');
+      return;
+    }
+
     const userEmail = data.user?.email || email;
-    state.currentUserEmail = userEmail;
-    await checkAndCreateUserRecord(userEmail, {
-      account_type: resolved.accountType,
-      university: resolved.university,
-      full_name: resolved.fullName
-    });
+    if (data?.session) {
+      state.currentUserEmail = userEmail;
+      await checkAndCreateUserRecord(userEmail, {
+        account_type: resolved.accountType,
+        university: resolved.university,
+        full_name: resolved.fullName
+      });
+    }
 
     const successMsg = resolved.isStudent
       ? 'Account erfolgreich erstellt! .ac.at Studenten-Status erkannt 🎓. Bitte E-Mail bestätigen.'
       : 'Community-Account erfolgreich erstellt! 👤 Bitte E-Mail-Adresse bestätigen.';
     showAuthMsg(successMsg, 'success');
 
-    setTimeout(() => { initMainApp(); }, 1500);
+    if (data?.session) setTimeout(() => { initMainApp(); }, 1500);
   } catch (err) {
     console.error('Signup-Fehler Details:', err);
     showAuthMsg('Registrierungs-Fehler: ' + (err?.message || 'Unbekannter Fehler'), 'error');
@@ -298,8 +370,8 @@ export async function handleForgotPassword() {
   }
 
   try {
-    const redirectTo = window.location.origin + window.location.pathname;
-    const { error } = await _supabase.auth.resetPasswordForEmail(email, { redirectTo });
+    const redirectTo = getAuthRedirectUrl();
+    const { error } = await _supabase.auth.resetPasswordForEmail(email, redirectTo ? { redirectTo } : undefined);
     if (error) throw error;
     showAuthMsg('Passwort-Zurücksetzen-Link wurde an deine E-Mail gesendet! 💌', 'success');
   } catch (err) {
@@ -307,23 +379,45 @@ export async function handleForgotPassword() {
   }
 }
 
-export async function checkPasswordRecoveryFlow() {
-  const hash = window.location.hash;
-  if (hash && hash.includes('type=recovery')) {
-    const newPassword = prompt('Bitte gib dein neues, sicheres Passwort ein (min. 8 Zeichen):');
-    if (!newPassword || newPassword.length < 8) {
-      alert('Das Passwort muss mindestens 8 Zeichen lang sein.');
+async function promptAndApplyNewPassword() {
+  if (recoveryPromptActive) return;
+  recoveryPromptActive = true;
+  try {
+    const newPassword = prompt('Bitte gib dein neues, sicheres Passwort ein (min. 8 Zeichen, 1 Zahl, 1 Sonderzeichen):');
+    if (!newPassword) return;
+    const missing = getPasswordPolicyErrors(newPassword);
+    if (missing.length > 0) {
+      alert('Das Passwort erfüllt nicht alle Kriterien. Es fehlt: ' + missing.join(', ') + '.');
       return;
     }
 
-    try {
-      const { error } = await _supabase.auth.updateUser({ password: newPassword });
-      if (error) throw error;
-      alert('Passwort erfolgreich aktualisiert! Du kannst dich jetzt einloggen. 🚀');
-      window.location.href = window.location.pathname;
-    } catch (err) {
-      alert('Fehler beim Aktualisieren des Passworts: ' + err.message);
+    const { error } = await _supabase.auth.updateUser({ password: newPassword });
+    if (error) throw error;
+    alert('Passwort erfolgreich aktualisiert! Du kannst dich jetzt einloggen. 🚀');
+    window.location.href = window.location.pathname;
+  } catch (err) {
+    alert('Fehler beim Aktualisieren des Passworts: ' + (err?.message || 'Unbekannter Fehler'));
+  } finally {
+    recoveryPromptActive = false;
+  }
+}
+
+export async function checkPasswordRecoveryFlow() {
+  const hashParams = new URLSearchParams((window.location.hash || '').replace(/^#/, ''));
+  const queryParams = new URLSearchParams(window.location.search || '');
+  const urlError = hashParams.get('error_description') || queryParams.get('error_description');
+  if (urlError) {
+    showAuthMsg('Bestätigungs- oder Reset-Link ungültig/abgelaufen: ' + decodeURIComponent(urlError.replace(/\+/g, ' ')), 'error');
+  }
+
+  _supabase.auth.onAuthStateChange((event) => {
+    if (event === 'PASSWORD_RECOVERY') {
+      promptAndApplyNewPassword();
     }
+  });
+
+  if (hashParams.get('type') === 'recovery' || queryParams.get('type') === 'recovery') {
+    await promptAndApplyNewPassword();
   }
 }
 
@@ -408,6 +502,7 @@ export async function initMainApp() {
 window.handleLogin = handleLogin;
 window.handleSignup = handleSignup;
 window.submitRegistration = submitRegistration;
+window.resendConfirmationEmail = resendConfirmationEmail;
 window.handleForgotPassword = handleForgotPassword;
 window.togglePasswordVisibility = togglePasswordVisibility;
 window.resetUser = resetUser;
