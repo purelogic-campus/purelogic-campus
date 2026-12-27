@@ -33,7 +33,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="stylesheet" href="style.css?v=12" />
   <link rel="stylesheet" href="css/chat-inbox.css?v=1" />
-  <link rel="stylesheet" href="css/points-profile.css?v=1" />
+  <link rel="stylesheet" href="css/points-profile.css?v=2" />
 </head>
 <body>
 <div class="app-card">
@@ -364,7 +364,7 @@
         </div>
       </div>
 
-      <!-- Punkt 48: Direkte Profil-Seite -->
+      <!-- Punkt 48 & UX-Punkt 1: Direkte Profil-Seite mit 3 kompakten Unter-Tabs -->
       <div id="tab-profile" class="tab-content hidden">
         <div style="overflow-y: auto; flex: 1; padding: 4px; min-height: 0; height: 100%;">
           <div class="page-topbar container-box" style="margin-bottom: 12px; max-width: 600px;">
@@ -377,6 +377,7 @@
               <button type="button" class="btn btn-secondary btn-sm" onclick="switchTab('reels')" data-i18n="backToFeedBtn">← Zurück</button>
             </div>
           </div>
+
           <div class="profile-header-card container-box" style="margin-bottom: 12px; max-width: 600px;">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
               <div style="display:flex; align-items:center; gap:12px; min-width:0;">
@@ -397,63 +398,80 @@
             </div>
             <div id="profile-staff-verification-box" style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;"></div>
           </div>
-          <section id="profile-live-tools-box" class="container-box" aria-label="Live-Studio, Ranking und Moderation" style="margin-bottom: 12px; max-width: 600px;">
-            <h4 style="font-size: 13px; font-weight: 800; margin-bottom: 4px; color: var(--primary-text);">🎥 Live-Studio, Ranking &amp; Moderation</h4>
-            <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">Verwalte dein Creator-Studio, Streamer-Ranking, deine Straf-DB und Entbannungsanträge direkt hier.</p>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px;">
-              <button type="button" id="profile-unban-appeal-btn" class="btn btn-secondary btn-sm" data-i18n="unbanAppealBtn" onclick="if(window.openUnbanAppealModal) window.openUnbanAppealModal()" style="margin-top: 0; font-weight: 800;">🙏 Entbannungsantrag</button>
-              <button type="button" id="profile-mod-db-btn" class="btn btn-secondary btn-sm" data-i18n="modDbBtn" onclick="if(window.openStreamerModerationDbModal) window.openStreamerModerationDbModal()" style="margin-top: 0; font-weight: 800;">📋 Straf-DB</button>
-              <button type="button" id="profile-creator-studio-btn" class="btn btn-secondary btn-sm" onclick="if(window.openCreatorStudioModal) window.openCreatorStudioModal()" style="margin-top: 0; font-weight: 800;">💎 Studio</button>
-              <button type="button" id="profile-streamer-ranking-btn" class="btn btn-secondary btn-sm" onclick="if(window.openStreamerRankingModal) window.openStreamerRankingModal()" style="margin-top: 0; font-weight: 800;">🏆 Ranking</button>
+
+          <nav class="profile-subtabs-bar" role="tablist" aria-label="Profil-Bereiche">
+            <button type="button" role="tab" id="profile-subtab-btn-posts" class="profile-subtab-btn active" data-profile-subtab="posts" aria-selected="true" aria-controls="profile-subpanel-posts" onclick="if(window.switchProfileSubTab) window.switchProfileSubTab('posts')">📸 <span data-i18n="profileSubtabPosts">Beiträge</span></button>
+            <button type="button" role="tab" id="profile-subtab-btn-tools" class="profile-subtab-btn" data-profile-subtab="tools" aria-selected="false" aria-controls="profile-subpanel-tools" onclick="if(window.switchProfileSubTab) window.switchProfileSubTab('tools')">🛠️ <span data-i18n="profileSubtabTools">Creator &amp; Tools</span></button>
+            <button type="button" role="tab" id="profile-subtab-btn-settings" class="profile-subtab-btn" data-profile-subtab="settings" aria-selected="false" aria-controls="profile-subpanel-settings" onclick="if(window.switchProfileSubTab) window.switchProfileSubTab('settings')">⚙️ <span data-i18n="profileSubtabSettings">Einstellungen</span></button>
+          </nav>
+
+          <div id="profile-subpanel-posts" class="profile-subpanel" role="tabpanel" aria-labelledby="profile-subtab-btn-posts">
+            <section id="my-profile-highlights-section" class="story-highlights-section container-box" aria-label="Story-Highlights" style="margin-bottom: 12px; max-width: 600px;"></section>
+            <div class="container-box" id="profile-feed-search-box" style="margin-bottom: 12px; max-width: 600px;">
+              <label for="feed-search-input" style="font-size: 11px; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: 6px;">🔍 Feed nach Beiträgen oder #Hashtags durchsuchen:</label>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <input type="search" id="feed-search-input" placeholder="Suchbegriff oder #hashtag eingeben..." aria-label="Feed nach Text, Autor oder Hashtag durchsuchen" style="flex: 1; margin: 0; padding: 9px 12px; font-size: 12px; border-radius: 10px; background: var(--input-bg); border: 1px solid var(--border); color: var(--text); outline: none;">
+                <button type="button" class="btn btn-sm" onclick="if(window.runFeedSearch) window.runFeedSearch()" aria-label="Feed durchsuchen" style="margin: 0; padding: 9px 14px; font-size: 11px; flex-shrink: 0;">Suchen</button>
+              </div>
             </div>
-          </section>
-          <section id="my-profile-highlights-section" class="story-highlights-section container-box" aria-label="Story-Highlights" style="margin-bottom: 12px; max-width: 600px;"></section>
-          <div class="container-box" id="profile-feed-search-box" style="margin-bottom: 12px; max-width: 600px;">
-            <label for="feed-search-input" style="font-size: 11px; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: 6px;">🔍 Feed nach Beiträgen oder #Hashtags durchsuchen:</label>
-            <div style="display: flex; align-items: center; gap: 8px;">
-              <input type="search" id="feed-search-input" placeholder="Suchbegriff oder #hashtag eingeben..." aria-label="Feed nach Text, Autor oder Hashtag durchsuchen" style="flex: 1; margin: 0; padding: 9px 12px; font-size: 12px; border-radius: 10px; background: var(--input-bg); border: 1px solid var(--border); color: var(--text); outline: none;">
-              <button type="button" class="btn btn-sm" onclick="if(window.runFeedSearch) window.runFeedSearch()" aria-label="Feed durchsuchen" style="margin: 0; padding: 9px 14px; font-size: 11px; flex-shrink: 0;">Suchen</button>
-            </div>
-          </div>
-          <div class="container-box" style="background: linear-gradient(135deg, rgba(99,102,241,0.15), rgba(236,72,153,0.15)); margin-bottom: 12px; max-width: 600px; text-align: center;">
-            <h4 style="font-size: 13px; font-weight: 800; margin-bottom: 4px; color: var(--text);">🚀 Zeig dein Campus-Level!</h4>
-            <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">Teile deinen Status in deiner WhatsApp-Status oder Insta-Story und hol dir Extrapunkte!</p>
-            <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
-              <button type="button" class="btn" onclick="shareProfileCard()" style="margin-top: 0; width: auto; background: var(--gradient-main); font-size: 12px; padding: 8px 14px;">📲 Profil in WhatsApp / Insta teilen</button>
-              <button type="button" class="btn btn-secondary" id="open-creator-stats-btn" data-i18n="creatorStatsBtn" onclick="if(window.openCreatorAnalyticsModal) window.openCreatorAnalyticsModal()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">📊 Creator-Statistiken</button>
-              <button type="button" class="btn btn-secondary" id="open-qr-card-btn" data-i18n="qrOpenCardBtn" onclick="if(window.openQrBusinessCardModal) window.openQrBusinessCardModal()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">🪪 QR-Visitenkarte</button>
-              <button type="button" class="btn btn-secondary" data-open-group-chats onclick="openLectureGroupChatsModal()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">🎓 Vorlesungs-Gruppenchats</button>
-              <button type="button" class="btn btn-secondary" id="open-gdpr-export-btn" data-i18n="gdprBtn" onclick="if(window.openGdprExportModal) window.openGdprExportModal()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">📦 Meine Daten exportieren (DSGVO)</button>
-              <button type="button" class="btn btn-secondary" id="push-permission-btn" onclick="requestPushPermission()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">🔔 Push aktivieren</button>
+            <div id="profile-posts-box" class="container-box" style="max-width: 600px; margin-bottom: 20px;">
+              <h4 style="font-size: 14px; font-weight: 800; margin-bottom: 8px;" data-i18n="myPostsHeader">Deine Beiträge</h4>
+              <div id="my-profile-posts-grid" class="profile-grid"></div>
             </div>
           </div>
-          <section id="profile-privacy-settings-box" class="container-box hidden" aria-label="Datenschutz-Einstellungen" style="margin-bottom: 12px; max-width: 600px;"></section>
-          <div id="profile-activity-feed" style="max-width: 600px; margin-bottom: 14px;"></div>
-          <div class="container-box" style="max-width: 600px; margin-bottom: 20px;">
-            <h4 style="font-size: 14px; font-weight: 800; margin-bottom: 10px; color: var(--primary-text);" data-i18n="profileEditSectionTitle">✏️ Profil bearbeiten</h4>
-            <label for="profile-username" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Benutzername (Handle):</label>
-            <input type="text" id="profile-username" placeholder="z. B. johndoe">
-            <label for="profile-fullname" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Anzeigename:</label>
-            <input type="text" id="profile-fullname" placeholder="z. B. John Doe">
-            <label for="profile-university" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Deine Universität / Status:</label>
-            <select id="profile-university">
-              <option value="Universität Wien">Universität Wien</option>
-              <option value="TU Wien">TU Wien</option>
-              <option value="Wirtschaftsuniversität Wien (WU)">WU Wien</option>
-              <option value="MedUni Wien">MedUni Wien</option>
-              <option value="boku">BOKU Wien</option>
-              <option value="FH Wien">FH Wien</option>
-              <option value="Community / Nicht-Studierend" data-i18n="uniCommunityLabel">Community / Nicht-Studierend</option>
-            </select>
-            <label for="profile-bio" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Bio / Über mich:</label>
-            <textarea id="profile-bio" rows="2" placeholder="Dein Studiengang, Vibe, Hobbys..."></textarea>
-            <label for="profile-avatar" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Profilbild URL:</label>
-            <input type="text" id="profile-avatar" placeholder="https://beispiel.de/bild.jpg" oninput="document.getElementById('my-profile-avatar-preview').src = this.value; document.getElementById('header-avatar-preview').src = this.value;">
-            <label for="profile-interests" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Interessen (mit Komma getrennt):</label>
-            <input type="text" id="profile-interests" placeholder="Programmieren, Kaffee, Fitness, Musik">
-            <button type="button" class="btn" onclick="saveMyProfile()" style="margin-bottom: 14px;">Profil speichern (+10 P)</button>
-            <h4 style="font-size: 14px; font-weight: 800; margin-top: 14px; margin-bottom: 6px;">Deine Beiträge</h4>
-            <div id="my-profile-posts-grid" class="profile-grid"></div>
+
+          <div id="profile-subpanel-tools" class="profile-subpanel hidden" role="tabpanel" aria-labelledby="profile-subtab-btn-tools">
+            <section id="profile-live-tools-box" class="container-box" aria-label="Live-Studio, Ranking und Moderation" style="margin-bottom: 12px; max-width: 600px;">
+              <h4 style="font-size: 13px; font-weight: 800; margin-bottom: 4px; color: var(--primary-text);">🎥 Live-Studio, Ranking &amp; Moderation</h4>
+              <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">Verwalte dein Creator-Studio, Streamer-Ranking, deine Straf-DB und Entbannungsanträge direkt hier.</p>
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px;">
+                <button type="button" id="profile-unban-appeal-btn" class="btn btn-secondary btn-sm" data-i18n="unbanAppealBtn" onclick="if(window.openUnbanAppealModal) window.openUnbanAppealModal()" style="margin-top: 0; font-weight: 800;">🙏 Entbannungsantrag</button>
+                <button type="button" id="profile-mod-db-btn" class="btn btn-secondary btn-sm" data-i18n="modDbBtn" onclick="if(window.openStreamerModerationDbModal) window.openStreamerModerationDbModal()" style="margin-top: 0; font-weight: 800;">📋 Straf-DB</button>
+                <button type="button" id="profile-creator-studio-btn" class="btn btn-secondary btn-sm" onclick="if(window.openCreatorStudioModal) window.openCreatorStudioModal()" style="margin-top: 0; font-weight: 800;">💎 Studio</button>
+                <button type="button" id="profile-streamer-ranking-btn" class="btn btn-secondary btn-sm" onclick="if(window.openStreamerRankingModal) window.openStreamerRankingModal()" style="margin-top: 0; font-weight: 800;">🏆 Ranking</button>
+              </div>
+            </section>
+            <div id="profile-share-tools-box" class="container-box" style="background: linear-gradient(135deg, rgba(99,102,241,0.15), rgba(236,72,153,0.15)); margin-bottom: 12px; max-width: 600px; text-align: center;">
+              <h4 style="font-size: 13px; font-weight: 800; margin-bottom: 4px; color: var(--text);">🚀 Zeig dein Campus-Level!</h4>
+              <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">Teile deinen Status in deiner WhatsApp-Status oder Insta-Story und hol dir Extrapunkte!</p>
+              <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
+                <button type="button" class="btn" onclick="shareProfileCard()" style="margin-top: 0; width: auto; background: var(--gradient-main); font-size: 12px; padding: 8px 14px;">📲 Profil in WhatsApp / Insta teilen</button>
+                <button type="button" class="btn btn-secondary" id="open-creator-stats-btn" data-i18n="creatorStatsBtn" onclick="if(window.openCreatorAnalyticsModal) window.openCreatorAnalyticsModal()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">📊 Creator-Statistiken</button>
+                <button type="button" class="btn btn-secondary" id="open-qr-card-btn" data-i18n="qrOpenCardBtn" onclick="if(window.openQrBusinessCardModal) window.openQrBusinessCardModal()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">🪪 QR-Visitenkarte</button>
+                <button type="button" class="btn btn-secondary" data-open-group-chats onclick="openLectureGroupChatsModal()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">🎓 Vorlesungs-Gruppenchats</button>
+                <button type="button" class="btn btn-secondary" id="open-gdpr-export-btn" data-i18n="gdprBtn" onclick="if(window.openGdprExportModal) window.openGdprExportModal()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">📦 Meine Daten exportieren (DSGVO)</button>
+                <button type="button" class="btn btn-secondary" id="push-permission-btn" onclick="requestPushPermission()" style="margin-top: 0; width: auto; font-size: 12px; padding: 8px 14px;">🔔 Push aktivieren</button>
+              </div>
+            </div>
+            <div id="profile-activity-feed" style="max-width: 600px; margin-bottom: 20px;"></div>
+          </div>
+
+          <div id="profile-subpanel-settings" class="profile-subpanel hidden" role="tabpanel" aria-labelledby="profile-subtab-btn-settings">
+            <section id="profile-privacy-settings-box" class="container-box hidden" aria-label="Datenschutz-Einstellungen" style="margin-bottom: 12px; max-width: 600px;"></section>
+            <div id="profile-edit-box" class="container-box" style="max-width: 600px; margin-bottom: 20px;">
+              <h4 style="font-size: 14px; font-weight: 800; margin-bottom: 10px; color: var(--primary-text);" data-i18n="profileEditSectionTitle">✏️ Profil bearbeiten</h4>
+              <label for="profile-username" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Benutzername (Handle):</label>
+              <input type="text" id="profile-username" placeholder="z. B. johndoe">
+              <label for="profile-fullname" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Anzeigename:</label>
+              <input type="text" id="profile-fullname" placeholder="z. B. John Doe">
+              <label for="profile-university" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Deine Universität / Status:</label>
+              <select id="profile-university">
+                <option value="Universität Wien">Universität Wien</option>
+                <option value="TU Wien">TU Wien</option>
+                <option value="Wirtschaftsuniversität Wien (WU)">WU Wien</option>
+                <option value="MedUni Wien">MedUni Wien</option>
+                <option value="boku">BOKU Wien</option>
+                <option value="FH Wien">FH Wien</option>
+                <option value="Community / Nicht-Studierend" data-i18n="uniCommunityLabel">Community / Nicht-Studierend</option>
+              </select>
+              <label for="profile-bio" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Bio / Über mich:</label>
+              <textarea id="profile-bio" rows="2" placeholder="Dein Studiengang, Vibe, Hobbys..."></textarea>
+              <label for="profile-avatar" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Profilbild URL:</label>
+              <input type="text" id="profile-avatar" placeholder="https://beispiel.de/bild.jpg" oninput="document.getElementById('my-profile-avatar-preview').src = this.value; document.getElementById('header-avatar-preview').src = this.value;">
+              <label for="profile-interests" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Interessen (mit Komma getrennt):</label>
+              <input type="text" id="profile-interests" placeholder="Programmieren, Kaffee, Fitness, Musik">
+              <button type="button" class="btn" onclick="saveMyProfile()" style="margin-bottom: 4px;">Profil speichern (+10 P)</button>
+            </div>
           </div>
         </div>
       </div>
@@ -547,7 +565,7 @@
       <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px;">
         <button type="button" onclick="closeMorePointsModal(); openCampusQuizModal();" style="text-align: left; width: 100%; background: rgba(99,102,241,0.15); border: 1px solid rgba(99,102,241,0.3); padding: 12px; border-radius: 12px; cursor: pointer;"><div style="font-weight: 800; font-size: 13px; color: var(--primary-text); margin-bottom: 2px;">🧠 Tägliches Campus- & Allgemein-Quiz</div><div style="font-size: 11px; color: var(--text-muted);">Teste dein Wissen in 15 Sek. pro Frage & hol dir Bonuspunkte!</div></button>
         <button type="button" onclick="closeMorePointsModal(); openActiveSpotsModal();" style="text-align: left; width: 100%; background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.3); padding: 12px; border-radius: 12px; cursor: pointer;"><div style="font-weight: 800; font-size: 13px; color: var(--admin); margin-bottom: 2px;">📍 Vor-Ort Campus-Drops</div><div style="font-size: 11px; color: var(--text-muted);">Checke aktive Partner-Spots in Wien ab.</div></button>
-        <button type="button" onclick="closeMorePointsModal(); openBlackboardModal();" style="text-align: left; width: 100%; background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.3); padding: 12px; border-radius: 12px; cursor: pointer;"><div style="font-weight: 800; font-size: 13px; color: var(--success); margin-bottom: 2px;">📌 Schwarzes Brett (Marktplatz)</div><div style="font-size: 11px; color: var(--text-muted);">Finde WG-Zimmer, Lernpartner und Skripten.</div></button>
+        <button type="button" onclick="closeMorePointsModal(); openBlackboardModal();" style="text-align: left; width: 100%; background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.3); padding: 12px; border-radius: 12px; cursor: pointer;"><div style="font-weight: 800; font-size: 13px; color: var(--success); margin-bottom: 2px;">📌 Schwarzes Brett (Marktplatz)</div><div style="font-size: 11px; color: var(--text-muted);">Finde WG-Zimmer, Skripten & Lernpartner.</div></button>
         <button type="button" onclick="closeMorePointsModal(); openStudyBuddyModal();" style="text-align: left; width: 100%; background: rgba(99,102,241,0.12); border: 1px solid rgba(99,102,241,0.35); padding: 12px; border-radius: 12px; cursor: pointer;"><div style="font-weight: 800; font-size: 13px; color: var(--primary-text); margin-bottom: 2px;" data-i18n="studyBuddyMenuBtn">🤝 Study Buddy Finder</div><div style="font-size: 11px; color: var(--text-muted);" data-i18n="studyBuddyMenuDesc">Passende Lernpartner nach Fach, Uni & Lernstil finden</div></button>
         <button type="button" onclick="closeMorePointsModal(); openCampusJobsModal();" style="text-align: left; width: 100%; background: rgba(56,189,248,0.15); border: 1px solid rgba(56,189,248,0.3); padding: 12px; border-radius: 12px; cursor: pointer;"><div style="font-weight: 800; font-size: 13px; color: var(--primary-text); margin-bottom: 2px;" data-i18n="jobsMenuBtn">💼 Job- & Praktikumsbörse</div><div style="font-size: 11px; color: var(--text-muted);">Finde Werkstudentenjobs, Praktika & HiWi-Stellen.</div></button>
         <button type="button" onclick="closeMorePointsModal(); openCampusMensaModal();" style="text-align: left; width: 100%; background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3); padding: 12px; border-radius: 12px; cursor: pointer;"><div style="font-weight: 800; font-size: 13px; color: var(--success); margin-bottom: 2px;" data-i18n="mensaMenuBtn">🍽️ Uni-Mensa Speiseplan</div><div style="font-size: 11px; color: var(--text-muted);">Checke tägliche Menüs, Preise & Allergene deiner Mensa.</div></button>

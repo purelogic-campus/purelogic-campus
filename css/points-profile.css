@@ -1,4 +1,4 @@
-/* css/points-profile.css - Design-Punkt 8: Punkte-Hub (#tab-points), Profil (#tab-profile) & einheitliche Cyber-Glass-Modals (4 Themes) */
+/* css/points-profile.css - Design-Punkt 8 & UX-Punkt 1: Punkte-Hub (#tab-points), Profil (#tab-profile) mit 3 Unter-Tabs & Cyber-Glass-Modals (4 Themes) */
 
 /* 1. Hintergrund-Aura für Punkte-Hub & Profil */
 #tab-points,
@@ -11,6 +11,8 @@
 #tab-points .points-hub-shell,
 #tab-profile .page-topbar,
 #tab-profile .profile-header-card,
+#tab-profile .profile-subtabs-bar,
+#tab-profile .profile-subpanel,
 #tab-profile .story-highlights-section,
 #tab-profile #profile-feed-search-box,
 #tab-profile #profile-privacy-settings-box,
@@ -164,7 +166,7 @@ body.theme-light #tab-points .points-hub-earn-list strong {
   color: var(--success);
 }
 
-/* 4. Profil (#tab-profile): Cyber-Gradient Profil-Header-Card & Glass-Sektionen */
+/* 4. Profil (#tab-profile): Cyber-Gradient Profil-Header-Card, 3 Unter-Tabs & Glass-Sektionen */
 #tab-profile .container-box {
   background: var(--header-bg);
   backdrop-filter: blur(14px);
@@ -226,6 +228,84 @@ body.theme-light #tab-profile .profile-header-card {
   background: var(--card-hover);
   border-color: var(--cyber-cyan);
   box-shadow: 0 0 12px var(--cyber-glow-primary);
+}
+
+/* 4b. Kompakte Profil-Unter-Tabs (UX-Punkt 1) */
+#tab-profile .profile-subtabs-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 6px;
+  margin-bottom: 12px;
+  background: var(--header-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1.5px solid var(--cyber-border-neon);
+  border-radius: 16px;
+  box-shadow: var(--shadow-card), 0 0 16px rgba(124, 58, 237, 0.14);
+}
+
+body.theme-light #tab-profile .profile-subtabs-bar {
+  background: rgba(255, 255, 255, 0.94);
+}
+
+#tab-profile .profile-subtab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.14s ease;
+}
+
+#tab-profile .profile-subtab-btn:hover {
+  background: var(--surface-subtle);
+  color: var(--text);
+  border-color: var(--cyber-border-neon);
+}
+
+#tab-profile .profile-subtab-btn.active {
+  background: var(--gradient-main);
+  color: #ffffff;
+  border-color: rgba(34, 211, 238, 0.45);
+  box-shadow: 0 4px 16px var(--cyber-glow-primary), 0 0 10px var(--cyber-glow-accent);
+}
+
+#tab-profile .profile-subtab-btn:focus-visible {
+  outline: 2px solid var(--cyber-cyan);
+  outline-offset: 2px;
+}
+
+#tab-profile .profile-subpanel {
+  display: flex;
+  flex-direction: column;
+}
+
+#tab-profile .profile-subpanel.hidden {
+  display: none !important;
+}
+
+@media (max-width: 480px) {
+  #tab-profile .profile-subtabs-bar {
+    gap: 5px;
+    padding: 5px;
+  }
+
+  #tab-profile .profile-subtab-btn {
+    padding: 8px 6px;
+    font-size: 11px;
+    gap: 4px;
+  }
 }
 
 #tab-profile #profile-push-controls button {
